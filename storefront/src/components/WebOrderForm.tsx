@@ -1,3 +1,4 @@
+import { AddressSearch, type AddressChoice } from './AddressSearch';
 import { DeliveryLocation, locationSuffix, type DeliveryPoint } from './DeliveryLocation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Product } from '../data/contracts';
@@ -7,6 +8,8 @@ type Line = {p: Product; n: number};
 export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:string)=>void}) {
   const [open,setOpen]=useState(false);
   const [location,setLocation]=useState<DeliveryPoint|null>(null);
+  const [mapSelection,setMapSelection]=useState<{point:DeliveryPoint;zoom:number}|null>(null);
+  const chosenAddress=useRef<AddressChoice|null>(null);
   const [address,setAddress]=useState('');
   const [suggestion,setSuggestion]=useState('');
   const [geoStatus,setGeoStatus]=useState('');
@@ -16,9 +19,23 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
   const addressRef=useRef('');
   useEffect(()=>()=>lookup.current?.abort(),[]);
   function updateAddress(value:string){addressRef.current=value;setAddress(value);}
+  function chooseAddress(choice:AddressChoice){
+    lookup.current?.abort();lookup.current=null;
+    setLocation(null);setSuggestion('');setGeoBusy(false);
+    chosenAddress.current=choice;
+    const point={lat:choice.lat,lng:choice.lng};
+    setMapSelection({point,zoom:['building','amenity'].includes(choice.precision)?18:choice.precision==='street'?16:14});
+    lastAuto.current=choice.address;updateAddress(choice.address);
+    setGeoStatus('Dirección seleccionada. Confirma el punto de entrega en el mapa.');
+  }
   function selectLocation(p:DeliveryPoint|null){
     lookup.current?.abort();lookup.current=null;
     setLocation(p);setSuggestion('');setGeoStatus('');setGeoBusy(false);
+    const chosen=chosenAddress.current;
+    chosenAddress.current=null;setMapSelection(null);
+    if(p&&chosen&&Math.abs(p.lat-chosen.lat)<0.000001&&Math.abs(p.lng-chosen.lng)<0.000001){
+      setGeoStatus('Punto confirmado. Verifica la dirección y añade referencias.');return;
+    }
     if(lastAuto.current&&addressRef.current===lastAuto.current)updateAddress('');
     lastAuto.current='';
     if(!p)return;
@@ -73,7 +90,8 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
       <label>Nombre completo<input name="name" autoComplete="name" required minLength={2} maxLength={160}/></label>
       <label>Teléfono / WhatsApp<input name="phone" type="tel" autoComplete="tel" required minLength={8} maxLength={30}/></label>
       <label>Correo electrónico (opcional)<input name="email" type="email" autoComplete="email" maxLength={254}/></label>
-      <DeliveryLocation value={location} onChange={selectLocation} disabled={busy}/>
+      <AddressSearch onSelect={chooseAddress} disabled={busy}/>
+      <DeliveryLocation value={location} onChange={selectLocation} selection={mapSelection} disabled={busy}/>
       <label>Dirección de entrega<textarea name="address" autoComplete="street-address" placeholder="Calle, número, sector y referencia de entrega" required minLength={5} maxLength={location?900:1000} rows={3} value={address} onChange={e=>updateAddress(e.target.value)}/></label>
       {geoStatus&&<small role="status">{geoStatus}</small>}
       {suggestion&&<div><small>{suggestion}</small><button type="button" className="commerce-secondary" onClick={()=>{lastAuto.current=suggestion;updateAddress(suggestion);setSuggestion('');setGeoStatus('Verifica la calle y añade el número y las referencias.');}}>Usar dirección sugerida</button></div>}

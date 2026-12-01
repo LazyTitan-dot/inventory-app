@@ -34,13 +34,19 @@ const css=`
 .delivery-location .loc-zoom button{width:44px;height:44px;padding:0;background:#fff;font-size:22px}
 .loc-error{color:#9b2638;font-size:13px}
 `;
-export function DeliveryLocation({value,onChange,disabled=false}:{value:DeliveryPoint|null;onChange:(p:DeliveryPoint|null)=>void;disabled?:boolean}){
+export function DeliveryLocation({value,onChange,selection,disabled=false}:{value:DeliveryPoint|null;onChange:(p:DeliveryPoint|null)=>void;selection?:{point:DeliveryPoint;zoom:number}|null;disabled?:boolean}){
  const [center,setCenter]=useState<DeliveryPoint>(value??initial),[zoom,setZoom]=useState(value?17:13);
  const [candidate,setCandidate]=useState(Boolean(value));
  const [size,setSize]=useState({w:0,h:0}),[offset,setOffset]=useState({x:0,y:0});
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[tileError,setTileError]=useState(false);
  const map=useRef<HTMLDivElement>(null),drag=useRef<{id:number;x:number;y:number}|null>(null),request=useRef(0);
  useEffect(()=>{return()=>{request.current++;}},[]);
+ useEffect(()=>{
+  if(!selection)return;
+  request.current++;drag.current=null;setBusy(false);setOffset({x:0,y:0});
+  setCenter(selection.point);setZoom(selection.zoom);setCandidate(true);setTileError(false);
+  setMessage('Dirección localizada. Ajusta el marcador y confirma el punto exacto.');
+ },[selection]);
  useEffect(()=>{const el=map.current;if(!el)return;const update=()=>setSize({w:el.clientWidth,h:el.clientHeight});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
  const moveBy=(dx:number,dy:number)=>{if(disabled)return;request.current++;setBusy(false);setCandidate(true);onChange(null);setMessage('');setCenter(p=>{const a=project(p,zoom);return unproject(a.x+dx,a.y+dy,zoom);});setTileError(false);};
  const changeZoom=(delta:number)=>{setZoom(z=>clamp(z+delta,3,19));setTileError(false);};
@@ -92,7 +98,7 @@ export function DeliveryLocation({value,onChange,disabled=false}:{value:Delivery
     <div className="loc-zoom"><button type="button" aria-label="Acercar" disabled={zoom>=19} onClick={()=>changeZoom(1)}>+</button><button type="button" aria-label="Alejar" disabled={zoom<=3} onClick={()=>changeZoom(-1)}>−</button></div>
     <div className="loc-attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</div>
    </div>
-   <small>{value?'Ubicación confirmada: '+coords(value):candidate?'Marcador: '+coords(center):'Selecciona tu ubicación por GPS o tocando el mapa.'}</small>
+   <small>{value?'Ubicación confirmada: '+coords(value):candidate?'Marcador: '+coords(center):'Busca una dirección, usa GPS o toca el mapa.'}</small>
    {message&&<small role="status">{message}</small>}
    {tileError&&<p className="loc-error" role="status">El mapa no está disponible por completo. Puedes usar GPS o continuar con la dirección escrita.</p>}
    <div className="loc-row">
