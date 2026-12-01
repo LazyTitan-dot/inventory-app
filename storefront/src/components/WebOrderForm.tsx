@@ -40,8 +40,8 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
       <label>Nombre completo<input name="name" autoComplete="name" required minLength={2} maxLength={160}/></label>
       <label>Teléfono / WhatsApp<input name="phone" type="tel" autoComplete="tel" required minLength={8} maxLength={30}/></label>
       <label>Correo electrónico (opcional)<input name="email" type="email" autoComplete="email" maxLength={254}/></label>
-      <label>Dirección de entrega<textarea name="address" autoComplete="street-address" required minLength={5} maxLength={1000} rows={3}/></label>
-      <DeliveryLocation value={location} onChange={setLocation}/>
+      <DeliveryLocation value={location} onChange={setLocation} disabled={busy}/>
+      <label>Dirección de entrega<textarea name="address" autoComplete="street-address" placeholder="Calle, número, sector y referencia de entrega" required minLength={5} maxLength={1000} rows={3}/></label>
       <label className="web-order-consent"><input name="consent" type="checkbox" required/> Autorizo a S-mart Living a utilizar estos datos exclusivamente para gestionar mi pedido y contactarme.</label>
       <p>No ingreses datos de tarjetas. El pedido queda pendiente de confirmación.</p>
       <button className="commerce-primary web-order-submit" type="submit">{busy?'Enviando…':'Enviar pedido'}</button>
