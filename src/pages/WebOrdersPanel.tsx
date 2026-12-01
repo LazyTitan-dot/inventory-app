@@ -8,6 +8,13 @@ import { SaleSerialPicker } from '../components/SerialSalePicker';
 
 type Item={variant_id:string;label:string;quantity:number;price_minor:number};
 type Order={id:string;status:'pending'|'confirmed'|'cancelled'|'converted';customer_name:string;phone:string;email:string;address:string;total_minor:number;created_at:string;sale_id:string|null;items:Item[]};
+function deliveryNavigation(address:string){
+ const match=address.match(/\nUbicación de entrega: (-?\d{1,2}\.\d{6}), (-?\d{1,3}\.\d{6})$/);
+ if(!match)return null;
+ const lat=Number(match[1]),lng=Number(match[2]);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+ return {address:address.slice(0,match.index),url:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(lat+','+lng)+'&travelmode=driving'};
+}
 const labels={pending:'Pendiente',confirmed:'Reservado',cancelled:'Cancelado',converted:'Convertido a venta'} as const;
 const readOrders=async():Promise<Order[]>=>{
  if(!supabase)throw Error('Conexión no disponible.');
@@ -23,6 +30,7 @@ function OrderDetail({order,onClose,onChange}:{order:Order;onClose:()=>void;onCh
  const [serials,setSerials]=useState<Record<string,string[]>>({});
  const [currentStatus,setCurrentStatus]=useState(order.status);
  const [saleId,setSaleId]=useState(order.sale_id);
+ const location=deliveryNavigation(order.address);
  async function command(action:'confirm'|'cancel'|'convert'){
   if(busy)return;
   setBusy(true);setError('');
@@ -41,7 +49,7 @@ function OrderDetail({order,onClose,onChange}:{order:Order;onClose:()=>void;onCh
  }
  return <Modal title="Pedido web" onClose={()=>{if(!busy)onClose();}} wide>
   <div style={{display:'grid',gap:16,minWidth:0}}>
-   <div style={{overflowWrap:'anywhere'}}><strong>{labels[currentStatus]}</strong><p>Referencia: {order.id}</p><p>{order.customer_name} · {order.phone}</p>{order.email&&<p>{order.email}</p>}<p>Entrega: {order.address}</p></div>
+   <div style={{overflowWrap:'anywhere'}}><strong>{labels[currentStatus]}</strong><p>Referencia: {order.id}</p><p>{order.customer_name} · {order.phone}</p>{order.email&&<p>{order.email}</p>}<p>Entrega: {location?.address??order.address}</p>{location&&<a className="button secondary" href={location.url} target="_blank" rel="noopener noreferrer">Navegar con Google Maps</a>}</div>
    {order.items.map(i=><div key={i.variant_id} style={{display:'grid',gap:6,borderTop:'1px solid var(--line)',paddingTop:12}}>
      <strong>{i.label}</strong><span>{i.quantity} × {money(i.price_minor/100)} = {money(i.quantity*i.price_minor/100)}</span>
      {currentStatus==='confirmed'&&<SaleSerialPicker variantId={i.variant_id} quantity={i.quantity} selected={serials[i.variant_id]??[]} onChange={ids=>setSerials(old=>({...old,[i.variant_id]:ids}))} disabled={busy}/>}

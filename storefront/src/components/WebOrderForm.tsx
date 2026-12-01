@@ -1,3 +1,4 @@
+import { DeliveryLocation, locationSuffix, type DeliveryPoint } from './DeliveryLocation';
 import { useRef, useState, type FormEvent } from 'react';
 import type { Product } from '../data/contracts';
 const styles="/* Scoped to the new checkout form; no changes to accepted catalog geometry. */\n.web-order-form{display:grid;gap:12px;margin-top:16px;min-width:0;color:inherit}\n.web-order-form fieldset{border:0;padding:0;margin:0;display:grid;gap:12px;min-width:0}\n.web-order-form label{display:grid;gap:6px;font-size:14px;text-align:left;min-width:0}\n.web-order-form input:not([type=checkbox]),.web-order-form textarea{font:inherit;box-sizing:border-box;width:100%;min-width:0;border:1px solid #abbfd0;background:#fff;color:#13283e;border-radius:10px;padding:11px;min-height:44px}\n.web-order-form textarea{resize:vertical}\n.web-order-form input:focus-visible,.web-order-form textarea:focus-visible,.web-order-submit:focus-visible{outline:3px solid #21bee7;outline-offset:2px}\n.web-order-form .web-order-consent{display:flex;gap:8px;align-items:flex-start}\n.web-order-consent input{flex:none;margin-top:3px;width:18px;height:18px}\n.web-order-submit{width:100%;min-height:44px;background:#0a64bb;color:#fff;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:600;cursor:pointer}\n.web-order-submit:disabled{opacity:.6;cursor:wait}\n.web-order-error{color:#b52d42;overflow-wrap:anywhere}\n";
@@ -5,6 +6,7 @@ const styles="/* Scoped to the new checkout form; no changes to accepted catalog
 type Line = {p: Product; n: number};
 export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:string)=>void}) {
   const [open,setOpen]=useState(false);
+  const [location,setLocation]=useState<DeliveryPoint|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const attempt=useRef<{body:string;id:string}|null>(null);
@@ -14,7 +16,8 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
     e.preventDefault(); if(running.current||!valid)return;
     const f=new FormData(e.currentTarget);
     const items=lines.map(({p,n})=>({variantId:p.variantId,quantity:n,priceMinor:p.priceMinor}));
-    const input={name:String(f.get('name')??'').trim(),phone:String(f.get('phone')??'').trim(),email:String(f.get('email')??'').trim(),address:String(f.get('address')??'').trim(),items,expectedTotalMinor:items.reduce((a,i)=>a+i.quantity*(i.priceMinor??0),0)};
+    const input={name:String(f.get('name')??'').trim(),phone:String(f.get('phone')??'').trim(),email:String(f.get('email')??'').trim(),address:String(f.get('address')??'').trim()+(location?locationSuffix(location):''),items,expectedTotalMinor:items.reduce((a,i)=>a+i.quantity*(i.priceMinor??0),0)};
+    if(input.address.length>1000){setError('Reduce la longitud de la dirección para incluir la ubicación.');return;}
     if(!f.get('consent')) {setError('Autoriza el uso de tus datos para gestionar el pedido.');return;}
     const body=JSON.stringify(input);
     if(attempt.current?.body!==body)attempt.current={body,id:crypto.randomUUID()};
@@ -38,6 +41,7 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
       <label>Teléfono / WhatsApp<input name="phone" type="tel" autoComplete="tel" required minLength={8} maxLength={30}/></label>
       <label>Correo electrónico (opcional)<input name="email" type="email" autoComplete="email" maxLength={254}/></label>
       <label>Dirección de entrega<textarea name="address" autoComplete="street-address" required minLength={5} maxLength={1000} rows={3}/></label>
+      <DeliveryLocation value={location} onChange={setLocation}/>
       <label className="web-order-consent"><input name="consent" type="checkbox" required/> Autorizo a S-mart Living a utilizar estos datos exclusivamente para gestionar mi pedido y contactarme.</label>
       <p>No ingreses datos de tarjetas. El pedido queda pendiente de confirmación.</p>
       <button className="commerce-primary web-order-submit" type="submit">{busy?'Enviando…':'Enviar pedido'}</button>

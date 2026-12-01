@@ -17,7 +17,7 @@ const config: NextConfig = {
             value:
               "connect-src 'self'; frame-ancestors 'none'; form-action 'none'; object-src 'none'; base-uri 'self'",
           },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
         ],
       },
     ];
