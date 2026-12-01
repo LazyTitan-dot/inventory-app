@@ -30,15 +30,23 @@ export async function POST(req:Request){
   const ip=(req.headers.get('x-vercel-forwarded-for')??req.headers.get('x-forwarded-for')??'unknown').split(',')[0].trim().slice(0,80);
   if(!allow(ip))return reply({error:'Demasiadas consultas'},429);
   const url=new URL('https://api.geoapify.com/v1/geocode/reverse');
-  url.search=new URLSearchParams({lat:lat.toFixed(6),lon:lng.toFixed(6),format:'json',lang:'es',limit:'1',apiKey:key}).toString();
+  url.search=new URLSearchParams({lat:lat.toFixed(6),lon:lng.toFixed(6),format:'json',lang:'es',type:'street',limit:'5',apiKey:key}).toString();
   const r=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000)});
   if(!r.ok)return reply({error:'Dirección automática no disponible'},r.status===429?429:503);
   const data:unknown=await r.json();
   const results=data&&typeof data==='object'&&'results' in data&&Array.isArray(data.results)?data.results:[];
-  const item=results[0];
-  const address=typeof item?.formatted==='string'?item.formatted.trim().slice(0,900):'';
-  if(address.length<5)return reply({address:null},200);
-  return reply({address},200);
+  // A nearby numbered building may be on another street. Prefer the nearest
+  // named street, never infer a house number, and reject weak/distant matches.
+  const candidates=results.filter(item=>item?.result_type==='street'&&typeof item.street==='string'&&item.street.trim().length>2&&typeof item.distance==='number'&&Number.isFinite(item.distance)&&item.distance>=0&&item.distance<=60&&(typeof item.rank?.confidence_street_level!=='number'||item.rank.confidence_street_level>=0.5)).sort((a,b)=>a.distance-b.distance);
+  const item=candidates[0];
+  if(!item)return reply({address:null,reason:'no_nearby_street'},200);
+  const name=(v:unknown)=>typeof v==='string'?v.trim():'';
+  const normalized=(v:unknown)=>name(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+  const rival=candidates.find(other=>normalized(other.street)!==normalized(item.street));
+  if(rival&&rival.distance-item.distance<=8)return reply({address:null,reason:'ambiguous_street'},200);
+  const parts=[item.street,item.suburb??item.district,item.city??item.county,item.state,item.country].map(name).filter(Boolean);
+  const address=parts.filter((part,i)=>parts.findIndex(p=>normalized(p)===normalized(part))===i).join(', ').slice(0,900);
+  return reply({address,distanceMeters:Math.round(item.distance),precision:'street'},200);
  }catch{return reply({error:'Dirección automática no disponible'},503);}
  finally{reader.releaseLock();}
 }

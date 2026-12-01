@@ -19,6 +19,8 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
   function selectLocation(p:DeliveryPoint|null){
     lookup.current?.abort();lookup.current=null;
     setLocation(p);setSuggestion('');setGeoStatus('');setGeoBusy(false);
+    if(lastAuto.current&&addressRef.current===lastAuto.current)updateAddress('');
+    lastAuto.current='';
     if(!p)return;
     const controller=new AbortController();lookup.current=controller;setGeoBusy(true);setGeoStatus('Buscando dirección aproximada…');
     void (async()=>{
@@ -28,11 +30,11 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
         const data:unknown=await response.json();
         if(controller.signal.aborted||lookup.current!==controller)return;
         const found=data&&typeof data==='object'&&'address' in data&&typeof data.address==='string'?data.address:'';
-        if(!found){setGeoStatus('No encontramos una dirección. Escríbela manualmente.');return;}
+        if(!found){setGeoStatus('No pudimos identificar una calle cercana con suficiente precisión. El punto está guardado; escribe la dirección manualmente.');return;}
         if(!addressRef.current.trim()||addressRef.current===lastAuto.current){
-          lastAuto.current=found;updateAddress(found);setGeoStatus('Dirección aproximada completada. Verifica el número y las referencias.');
+          lastAuto.current=found;updateAddress(found);setGeoStatus('Calle sugerida según el mapa. Verifica el nombre y añade el número y las referencias.');
         }else{
-          setSuggestion(found);setGeoStatus('Dirección encontrada. Puedes usarla o conservar lo que escribiste.');
+          setSuggestion(found);setGeoStatus('Calle sugerida. Compara con el mapa antes de usarla; puedes conservar lo que escribiste.');
         }
       }catch{if(!controller.signal.aborted)setGeoStatus('No se pudo obtener la dirección. Puedes escribirla manualmente.');}
       finally{if(lookup.current===controller&&!controller.signal.aborted)setGeoBusy(false);}
@@ -74,7 +76,7 @@ export function WebOrderForm({lines,onReceipt}:{lines:Line[];onReceipt:(id:strin
       <DeliveryLocation value={location} onChange={selectLocation} disabled={busy}/>
       <label>Dirección de entrega<textarea name="address" autoComplete="street-address" placeholder="Calle, número, sector y referencia de entrega" required minLength={5} maxLength={location?900:1000} rows={3} value={address} onChange={e=>updateAddress(e.target.value)}/></label>
       {geoStatus&&<small role="status">{geoStatus}</small>}
-      {suggestion&&<div><small>{suggestion}</small><button type="button" className="commerce-secondary" onClick={()=>{lastAuto.current=suggestion;updateAddress(suggestion);setSuggestion('');setGeoStatus('Verifica la dirección y añade referencias.');}}>Usar dirección sugerida</button></div>}
+      {suggestion&&<div><small>{suggestion}</small><button type="button" className="commerce-secondary" onClick={()=>{lastAuto.current=suggestion;updateAddress(suggestion);setSuggestion('');setGeoStatus('Verifica la calle y añade el número y las referencias.');}}>Usar dirección sugerida</button></div>}
       <small>Dirección aproximada por <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</small>
       <label className="web-order-consent"><input name="consent" type="checkbox" required/> Autorizo a S-mart Living a utilizar estos datos exclusivamente para gestionar mi pedido y contactarme.</label>
       <p>No ingreses datos de tarjetas. El pedido queda pendiente de confirmación.</p>
