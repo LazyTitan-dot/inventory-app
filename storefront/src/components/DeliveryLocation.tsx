@@ -82,7 +82,7 @@ export function DeliveryLocation({value,onChange,disabled=false}:{value:Delivery
  }
  return <section className="delivery-location" aria-label="Ubicación de entrega opcional"><style>{css}</style>
   <strong>Ubicación en el mapa (opcional)</strong>
-  <small>Usa el GPS para encontrar tu ubicación y ajusta el marcador si es necesario. OpenStreetMap recibe las solicitudes de imágenes y puede conocer la zona aproximada del mapa.</small>
+  <small>Usa el GPS y ajusta el marcador si es necesario. Al confirmar, se envían las coordenadas a Geoapify para sugerir la dirección. OpenStreetMap recibe las solicitudes de imágenes y puede conocer la zona aproximada del mapa.</small>
    <button type="button" className="loc-confirm" disabled={busy||disabled} onClick={gps}>{busy?'Buscando ubicación…':'Usar mi ubicación GPS'}</button>
    <div ref={map} className="loc-map" tabIndex={0} role="group" aria-label="Mapa de entrega. Usa flechas para mover y más o menos para acercar." onKeyDown={keys} onPointerDown={start}
     onPointerMove={e=>{const d=drag.current;if(d?.id===e.pointerId)setOffset({x:e.clientX-d.x,y:e.clientY-d.y});}}
