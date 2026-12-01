@@ -41,7 +41,7 @@ export async function POST(req:Request){
   const item=candidates[0];
   if(!item)return reply({address:null,reason:'no_nearby_street'},200);
   const name=(v:unknown)=>typeof v==='string'?v.trim():'';
-  const normalized=(v:unknown)=>name(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+  const normalized=(v:unknown)=>name(v).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   const rival=candidates.find(other=>normalized(other.street)!==normalized(item.street));
   if(rival&&rival.distance-item.distance<=8)return reply({address:null,reason:'ambiguous_street'},200);
   const parts=[item.street,item.suburb??item.district,item.city??item.county,item.state,item.country].map(name).filter(Boolean);
