@@ -101,6 +101,21 @@ const commercialHeroStyles=`
 .phone .commercial-play svg{filter:drop-shadow(0 0 2px #061734) drop-shadow(0 1px 2px #061734)}
 
 .shipping-banner .shipping-fleet{object-fit:contain;align-self:center;height:auto;width:100%;max-width:none}
+
+/* The approved iPhone cover has a large manufacturer canvas. Frame only this
+   exact published variant and cover asset; keep all other images unchanged. */
+.product[data-card="481663ec-27d7-4bcf-b374-180b463ca8f5"] .image {overflow:hidden}
+.product[data-card="481663ec-27d7-4bcf-b374-180b463ca8f5"] .image > img[src="/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7"],
+.product[data-card="481663ec-27d7-4bcf-b374-180b463ca8f5"]:hover .image > img[src="/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7"] {
+  transform:scale(2.65);transform-origin:center;
+}
+.mobile-product[data-card="481663ec-27d7-4bcf-b374-180b463ca8f5"] > img[src="/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7"],
+.mobile-product[data-card="481663ec-27d7-4bcf-b374-180b463ca8f5"]:hover > img[src="/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7"] {
+  transform:scale(2.65);transform-origin:center;
+  clip-path:inset(31.1321%);
+  transition:none;
+}
+
 `;
 
 interface HomeProps {
