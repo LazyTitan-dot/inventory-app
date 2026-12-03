@@ -242,6 +242,26 @@
     border-radius:15px;
     background:var(--gl-lens);
   }
+  /* Inventory card imagery: reserve a genuine thumbnail area on mobile.
+     Keep manufacturer files intact; only compensate for the padded Apple render. */
+  @media (max-width:800px) {
+    .app-layout .inventory-visual-v1 .catalog-mobile-top > .product-thumbnail {
+      flex:0 0 clamp(68px,24vw,96px);
+      width:clamp(68px,24vw,96px);
+      height:clamp(68px,24vw,96px);
+      padding:4px;
+      box-sizing:border-box;
+    }
+    .app-layout .inventory-visual-v1 .catalog-mobile-top > span:not(.product-thumbnail) {
+      flex:1 1 0;
+      min-width:0;
+    }
+    .app-layout .inventory-visual-v1 .catalog-mobile-top > svg { flex-shrink:0; }
+    .app-layout .inventory-visual-v1 .catalog-mobile-top > .product-thumbnail img[src*="iphone-17-pro-finish-select-202509-6-9inch-deepblue"] {
+      transform:scale(1.9);
+      transform-origin:center;
+    }
+  }
   .inventory-visual-v1 .catalog-mobile-product:focus-visible { border-color:var(--gl-accent); }
   /* Inventory details and product editor: identical modal grammar to Clientes. */
   .app-layout .modal:is(.inventory-detail-v1,.inventory-editor-v1) {
