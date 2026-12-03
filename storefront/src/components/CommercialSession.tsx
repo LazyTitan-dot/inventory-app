@@ -8,6 +8,7 @@ import { validateSnapshot } from '../data/commercial/repository';
 import { commercialPayloads } from '../data/commercial/payload';
 import { sameCatalog, reconcileSession, REVALIDATE_MS } from '../data/commercial/revalidation';
 import { SessionShell } from './SessionShell';
+import { productAtPath } from '../integration/product-links';
 import { CampaignContext, readCampaigns, type Campaigns } from '../data/commercial/campaigns';
 interface Props {
   catalog?: boolean;
@@ -53,14 +54,17 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
           };
           if (initial && !previous) {
             next.seed.mode = window.innerWidth <= 830 ? 'iphone' : 'desktop';
-            const variant = productSlug && data.products.find((p) => p.slug === productSlug);
-            if (variant) {
-              next.seed.route = 'detail';
-              next.seed.value = variant.id;
-            } else if (catalog || productSlug) {
-              next.seed.route = 'category';
-              next.seed.value = 'Todos';
-            }
+          }
+          // Revalidation must retain a published detail instead of sending customers home.
+          const path = window.location.pathname + window.location.search;
+          const variant = productAtPath(path, data.products);
+          if (variant) {
+            next.seed.route = 'detail';
+            next.seed.value = variant.id;
+          } else if (window.location.pathname.startsWith('/producto/') ||
+              (initial && !previous && (catalog || productSlug || window.location.pathname === '/catalogo'))) {
+            next.seed.route = 'category';
+            next.seed.value = 'Todos';
           }
           session.current = null;
           latest.current = next;

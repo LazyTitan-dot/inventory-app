@@ -276,6 +276,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
             <Detail
               key={current.id}
               p={current}
+              allProducts={products}
               variants={
                 isCommercial(current)
                   ? products.filter((x) => x.productId === current.productId)

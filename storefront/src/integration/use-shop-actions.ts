@@ -6,6 +6,7 @@ import type { SessionBridge } from './session';
 import { changeQuantity, type NativeDispatch, type CheckoutAction } from './shop-actions';
 import type { Mode, Route } from './controller';
 import { galleryImages } from './gallery-model';
+import { productPath, productAtPath } from './product-links';
 export type ShopApi = {
   mode(m: Mode): void;
   snapshot(): { count: number; favorites: string[] };
@@ -56,10 +57,41 @@ export function useShopActions(o: ShopActionOptions) {
     [],
   );
   const filters = () => setSubmenu(null);
+  // Keep the existing session and shop mounted: URL history is a projection of navigation.
+  const historyPending = React.useRef(false);
+  const restoring = React.useRef(false);
+  const mounted = React.useRef(false);
+  const syncLocation = () => {
+    if (historyPending.current) return;
+    historyPending.current = true;
+    queueMicrotask(() => {
+      historyPending.current = false;
+      if (!mounted.current) return;
+      const f = flow();
+      const home = session.read().route === 'home';
+      const view = home ? 'home' : f.commerceActive ? 'cart' : f.currentProduct ? 'detail' : 'catalog';
+      const path = home ? '/' : view === 'detail' && f.currentProduct
+        ? productPath(f.currentProduct, products) : '/catalogo';
+      if (!path) return;
+      const current = window.location.pathname + window.location.search;
+      const priorView = window.history.state?.smlView;
+      if (restoring.current) {
+        restoring.current = false;
+        if (current !== path) window.history.replaceState({ smlView: view }, '', path);
+        return;
+      }
+      if (current === path && (!priorView || priorView === view)) {
+        if (!priorView) window.history.replaceState({ smlView: view }, '', path);
+        return;
+      }
+      window.history.pushState({ smlView: view }, '', path);
+    });
+  };
   const back = (restore = true) => {
     const before = flow();
     if (!before.currentProduct) return;
     commit(() => send({ type: 'detail-close' }));
+    syncLocation();
     if (restore) {
       scrollPhone(before.savedPhoneScroll);
       const target = q(`[data-product="${before.currentProduct.id}"]`);
@@ -73,6 +105,7 @@ export function useShopActions(o: ShopActionOptions) {
   };
   const exitCommerce = () => {
     commit(() => send({ type: 'commerce-close' }));
+    syncLocation();
     scrollTop();
   };
   const openDetail = (id: string, origin: string) => {
@@ -82,11 +115,13 @@ export function useShopActions(o: ShopActionOptions) {
     commit(() =>
       send({ type: 'detail-open', product, origin, scroll: readPhoneScroll() }),
     );
+    syncLocation();
     scrollTop();
   };
   const openCommerce = (step = 'cart') => {
     back(false);
     commit(() => send({ type: 'commerce-open', step }));
+    syncLocation();
     scrollTop();
   };
   const toggle = (id: string) =>
@@ -165,6 +200,7 @@ export function useShopActions(o: ShopActionOptions) {
     }
     if (kind === 'favoritos') {
       openDialog('favoritos');
+      syncLocation();
       return;
     }
     send({ type: 'filter-reset' });
@@ -172,7 +208,41 @@ export function useShopActions(o: ShopActionOptions) {
     if (kind === 'search') send({ type: 'filter-patch', patch: { search: value || '' } });
     if (kind === 'ofertas') send({ type: 'filter-patch', patch: { offers: true } });
     filters();
+    syncLocation();
   };
+  React.useEffect(() => {
+    mounted.current = true;
+    const stop = session.subscribe(() => {
+      if (session.read().route === 'home') syncLocation();
+    });
+    const pop = (event: PopStateEvent) => {
+      const path = window.location.pathname + window.location.search;
+      const product = productAtPath(path, products);
+      restoring.current = true;
+      setViewer(false);
+      patch({ dialog: null, viewerZoomed: false });
+      if (state().sheet) send({ type: 'sheet-close' });
+      if (product) {
+        route('detail', product.id);
+      } else if (window.location.pathname === '/') {
+        route('home');
+        syncLocation();
+      } else if (event.state?.smlView === 'cart') {
+        route('carrito');
+      } else if (session.read().route !== 'home' && !flow().commerceActive) {
+        back();
+        syncLocation();
+      } else {
+        route('category', 'Todos');
+      }
+    };
+    window.addEventListener('popstate', pop);
+    return () => {
+      mounted.current = false;
+      stop();
+      window.removeEventListener('popstate', pop);
+    };
+  }, []);
   const apiRef = React.useRef<ShopApi>({ mode, go, snapshot: session.snapshot });
   apiRef.current = { mode, go, snapshot: session.snapshot };
   React.useLayoutEffect(() => {
@@ -251,6 +321,7 @@ export function useShopActions(o: ShopActionOptions) {
         return;
       case 'category':
         if (f.commerceActive) exitCommerce();
+        if (!f.draft) back(false);
         send({
           type: 'category',
           category: action.category,

@@ -1,0 +1,16 @@
+import type { Product } from '../data/contracts';
+export const storeOrigin = 'https://s-mart-living-storefront.vercel.app';
+export const validSlug = (slug: string) => slug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+export function productPath(p: Product, products: readonly Product[] = []): string | null {
+  if (!p.slug || !validSlug(p.slug)) return null;
+  // A public variant identifier disambiguates any shared product slug.
+  const duplicate = products.some(other => other.id !== p.id && other.slug === p.slug);
+  return '/producto/' + p.slug + (duplicate ? '?variante=' + encodeURIComponent(p.id) : '');
+}
+export function productAtPath(path: string, products: readonly Product[]): Product | undefined {
+  const url = new URL(path, storeOrigin);
+  const slug = /^\/producto\/([a-z0-9-]+)\/?$/.exec(url.pathname)?.[1];
+  if (!slug || !validSlug(slug)) return undefined;
+  const id = url.searchParams.get('variante');
+  return products.find(p => p.slug === slug && (!id || p.id === id));
+}

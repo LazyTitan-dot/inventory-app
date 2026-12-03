@@ -4,6 +4,7 @@ import { selectProducts } from '../integration/shop-actions';
 import type { CatalogFlowStore } from '../integration/catalog-flow-model';
 import { commercialMoney, isCommercial } from '../data/commercial/contract';
 import type { Product } from '../data/contracts';
+import { productPath, storeOrigin } from '../integration/product-links';
 const noopSubscribe = (_fn: () => void) => () => {};
 const noSnapshot = () => undefined;
 export interface HomeProduct {
@@ -297,10 +298,12 @@ export function Detail({
   onQuantity,
   store,
   variants = [],
+  allProducts = [],
 }: {
   p: Product;
   related: Product[];
   variants?: Product[];
+  allProducts?: Product[];
   images: string[];
   view: number;
   qty: number;
@@ -454,6 +457,7 @@ export function Detail({
             <Icon name="heart" size="large" />
           </ActionButton>
         </div>
+        <ProductSharing p={p} variants={allProducts} />
       </div>
     </div>,
     <div key="lower" className="pdp-lower">
@@ -503,4 +507,35 @@ export function Detail({
       ) : null}
     </div>,
   ];
+}
+
+function ProductSharing({ p, variants }: { p: Product; variants: Product[] }) {
+  const [message, setMessage] = React.useState('');
+  const path = productPath(p, variants);
+  if (!path) return null;
+  const url = storeOrigin + path;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage('Enlace copiado');
+    } catch {
+      setMessage('No se pudo copiar automáticamente.');
+      window.prompt('Copia el enlace del producto:', url);
+    }
+  };
+  const share = async () => {
+    if (!navigator.share) return copy();
+    try {
+      await navigator.share({ title: p.brand + ' ' + p.name, text: priceOf(p), url });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) await copy();
+    }
+  };
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
+      <button type="button" className="pdp-secondary" onClick={copy} style={{ minHeight: 40, cursor: 'pointer', padding: '8px 12px', border: '1px solid #cedce9', borderRadius: 10, background: 'transparent', color: 'inherit' }}>Copiar enlace</button>
+      <button type="button" className="pdp-secondary" onClick={share} style={{ minHeight: 40, cursor: 'pointer', padding: '8px 12px', border: '1px solid #cedce9', borderRadius: 10, background: 'transparent', color: 'inherit' }}>Compartir</button>
+      <span role="status" style={{ fontSize: 12 }}>{message}</span>
+    </div>
+  );
 }
