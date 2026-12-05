@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "next dev",
     "typecheck": "tsc --noEmit",
+    "test:brand": "node --test scripts/brand-assets.test.mjs",
+    "prebuild": "npm run test:brand",
     "build": "next build",
     "start": "next start"
   },
