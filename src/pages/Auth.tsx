@@ -122,7 +122,7 @@ export function AuthPage({
     <main className="auth-glass" data-theme={theme}>
       <header className="auth-glass-header">
         <div className="auth-glass-brand">
-          <img src="/brand/primary_dark.png" alt="S-Mart Living" width={200} height={80} />
+          <img src="/brand/official-v1-login.png" alt="S-Mart Living" width={200} height={80} />
         </div>
         <button
           type="button"

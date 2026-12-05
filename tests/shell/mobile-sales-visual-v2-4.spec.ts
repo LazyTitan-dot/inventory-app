@@ -12,19 +12,19 @@ for(const [width,theme] of [[320,'light'],[375,'dark'],[390,'dark'],[430,'light'
   const modal=page.getByRole('dialog',{name:'VEN-PRUEBA-001'});
   const logo=modal.getByRole('img',{name:'S-mart Living',exact:true});
   await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('src','/brand/alternate_light.png');
+  await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
   const info=await logo.evaluate(el=>{
    const cs=getComputedStyle(el);
    return {content:cs.content,background:cs.backgroundColor,padding:cs.paddingLeft};
   });
   if(theme==='dark'){
-   expect(info.content).toContain('primary_dark.png');
+   expect(info.content).toContain('official-v1-header.png');
    expect(info.background).toBe('rgba(0, 0, 0, 0)');
    expect(parseFloat(info.padding)).toBe(0);
-   const asset=await page.request.get('/brand/primary_dark.png');
+   const asset=await page.request.get('/brand/official-v1-header.png');
    expect(asset.ok()).toBe(true);
   }else{
-   expect(info.content).not.toContain('primary_dark.png');
+   expect(info.content).not.toContain('official-v1-header.png');
    expect(info.background).toBe('rgb(255, 255, 255)');
   }
   await page.screenshot({path:testInfo.outputPath('mobile-receipt-screen-'+width+'-'+theme+'.png'),fullPage:true});
@@ -35,9 +35,9 @@ for(const [width,theme] of [[320,'light'],[375,'dark'],[390,'dark'],[430,'light'
    background:getComputedStyle(el).backgroundColor,
    replacement:getComputedStyle(el).content,
   }));
-  expect(print.original).toBe('/brand/alternate_light.png');
+  expect(print.original).toBe('/brand/official-v1-master.png');
   expect(print.background).toBe('rgb(255, 255, 255)');
-  expect(print.replacement).not.toContain('primary_dark.png');
+  expect(print.replacement).not.toContain('official-v1-header.png');
   await expect(page.locator('.sales-detail-v1 .retail-print')).toContainText('No es un comprobante fiscal');
   await expect(page.locator('.sales-detail-v1 .retail-print')).toContainText('9,440.00');
  });

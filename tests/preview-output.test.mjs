@@ -189,37 +189,56 @@ test('CLI generates the preview and rebuild removes stale generated files', asyn
 });
 
 
-test('Brand Icon Cleanup V1 uses exact full-frame V4 assets at every public compatibility path', async () => {
+test('Official Brand Kit V1.0 uses exact full-frame V4 assets at every public compatibility path', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const asset = (file) => path.join(root, file);
-  const image192 = await readFile(asset('public/icons/s-mart-living-v4-192.png'));
-  const image512 = await readFile(asset('public/icons/s-mart-living-v4-512.png'));
+  const image192 = await readFile(asset('public/icons/official-v1-full-192.png'));
+  const image512 = await readFile(asset('public/icons/official-v1-full-512.png'));
   for (const [size, image] of [[192,image192],[512,image512]]) {
     assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     assert.equal(image.readUInt32BE(16),size);
     assert.equal(image.readUInt32BE(20),size);
     for (const legacy of ['public/icons/icon-', 'icons/icon-']) {
       assert.deepEqual(await readFile(asset(legacy+size+'.png')),image,
-        'Old icon route '+legacy+size+' must use the EXACT approved V4 artwork');
+        'Old icon route '+legacy+size+' must use the EXACT official full-logo artwork');
     }
   }
   assert.deepEqual(await readFile(asset('public/brand/square_icon.png')),image512,
     'Even legacy square_icon fallback must no longer contain white margins');
+  const { createHash } = await import('node:crypto');
+  const expected = {
+    "public/icons/official-v1-full-180.png": "078c3133965a1c817903782463d00faee54ffbcf",
+    "public/icons/official-v1-full-192.png": "037376d75b73165a015602bcfb17b3b723d355b2",
+    "public/icons/official-v1-full-512.png": "831414b00573d35de56e4ef83e0a2238a290b613",
+    "public/brand/official-v1-header.png": "3fc4fe386a9f4f36c46d63e3ea24917b198d6928",
+    "public/brand/official-v1-login.png": "204e0399e1a28b518c041dc5df08853d15894dcb",
+    "public/brand/official-v1-master.png": "a20ba973e01d5c27f5870d1731a86d44288734ec",
+    "public/icons/official-v1-symbol-32.png": "ea54219e1b7bdedbce7f8cd5d6907121f7eb3b58",
+    "public/icons/official-v1-symbol-192.png": "a366d2796376e08e9dc62dbbc0790f829e61a116",
+    "public/icons/official-v1-maskable-512.png": "f54000176d960da5891f44a9f5043c0d7e54f194"
+  };
+  for (const [file, hash] of Object.entries(expected)) {
+    const bytes = await readFile(asset(file));
+    const gitHash = createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+    assert.equal(gitHash,hash,'Exact original Brand Kit bytes: '+file);
+  }
   const manifest = JSON.parse(await readFile(asset('public/manifest.json'),'utf8'));
   assert.deepEqual(JSON.parse(await readFile(asset('manifest.json'),'utf8')),manifest);
+  assert.equal(manifest.icons[2].purpose,'maskable');
   assert.deepEqual(manifest.icons.map(icon=>icon.src),[
-    '/icons/s-mart-living-v4-192.png','/icons/s-mart-living-v4-512.png',
+    '/icons/official-v1-full-192.png','/icons/official-v1-full-512.png',
+    '/icons/official-v1-maskable-512.png',
   ]);
   const html = await readFile(asset('index.html'),'utf8');
-  assert.match(html,/rel="icon" href="\/icons\/s-mart-living-v4-192\.png"/);
-  assert.match(html,/rel="apple-touch-icon" href="\/icons\/s-mart-living-v4-180\.png"/);
-  assert.match(html,/class="sl-startup-logo" src="\/icons\/s-mart-living-v4-512\.png"/);
+  assert.match(html,/rel="icon" href="\/icons\/official-v1-symbol-32\.png"/);
+  assert.match(html,/rel="apple-touch-icon" href="\/icons\/official-v1-full-180\.png"/);
+  assert.match(html,/class="sl-startup-logo" src="\/icons\/official-v1-full-512\.png"/);
   assert.doesNotMatch(html,/square_icon|icon-192\.png|favicon\.svg/);
   await assert.rejects(readFile(asset('public/favicon.svg')),{code:'ENOENT'});
   await assert.rejects(readFile(asset('icons/icon.svg')),{code:'ENOENT'});
 });
 
-test('Brand Icon Cleanup V1 has no remaining runtime references to the old white-frame icon', async () => {
+test('Official Brand Kit V1.0 has no remaining runtime references to the old white-frame icon', async () => {
   const { readdir } = await import('node:fs/promises');
   const root = fileURLToPath(new URL('../', import.meta.url));
   const found = [];
@@ -230,12 +249,12 @@ test('Brand Icon Cleanup V1 has no remaining runtime references to the old white
       if (!/\.(?:ts|tsx|js|jsx|mjs|css)$/.test(entry.name) ||
           /\.(?:test|spec)\./.test(entry.name)) continue;
       const body=await readFile(filepath,'utf8');
-      if (/\/brand\/square_icon\.png|\/icons\/icon-(?:192|512)\.png|\/icons\/s-mart-living-v3-/.test(body)) {
+      if (/\/brand\/square_icon\.png|\/icons\/icon-(?:192|512)\.png|\/icons\/s-mart-living-v[34]-|\/brand\/(?:primary_dark|alternate_light|circular_badge)\.png/.test(body)) {
         found.push(path.relative(root,filepath));
       }
     }
   }
   await scan(path.join(root,'src'));
   assert.deepEqual(found,[],
-    'Runtime UI must use the approved V4 icon paths, not deprecated sources.');
+    'Runtime UI must use the official V1.0 icon paths, not deprecated sources.');
 });

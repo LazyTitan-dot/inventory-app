@@ -126,8 +126,8 @@ describe('Phase 5 permission-aware application shell', () => {
   it('retains named controls, a keyboard content target, and the approved brand', () => {
     data = fixture('viewer');
     const html = renderShell();
-    expect(html).toContain('src="/brand/primary_dark.png" alt="S-Mart Living"');
-    expect(html).toContain('src="/icons/s-mart-living-v4-192.png" alt=""');
+    expect(html).toContain('src="/brand/official-v1-header.png" alt="S-Mart Living"');
+    expect(html).toContain('src="/icons/official-v1-full-192.png" alt=""');
     expect(html).not.toContain('/brand/square_icon.png');
     expect(html).toContain('Negocio de prueba');
     expect(html).toContain('href="#contenido"');

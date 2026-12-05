@@ -119,7 +119,7 @@ test('Ventas V1.2 iPhone prepares an actual PDF and shares it only on a second t
  await page.goto(`/ventas?documento=${saleId}`);
  const detail=page.getByRole('dialog',{name:'VEN-PRUEBA-001'});
  const logo=detail.getByRole('img',{name:'S-mart Living',exact:true});
- await expect(logo).toHaveAttribute('src','/brand/alternate_light.png');
+ await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
  await expect.poll(()=>logo.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
  await detail.getByRole('button',{name:'Imprimir',exact:true}).click();
  const ready=detail.getByRole('region',{name:'Recibo PDF'});

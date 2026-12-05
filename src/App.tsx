@@ -163,7 +163,7 @@ export function Shell() {
         aria-label="Menú principal"
       >
         <Link to="/" className="brand sidebar-brand" onClick={() => setMenu(false)}>
-          <img src="/brand/primary_dark.png" alt="S-Mart Living" />
+          <img src="/brand/official-v1-header.png" alt="S-Mart Living" />
         </Link>
         <button
           className="mobile-sidebar-close icon-button"
@@ -174,7 +174,7 @@ export function Shell() {
         </button>
         <div className="business-switch">
           <span className="business-avatar">
-            <img src="/icons/s-mart-living-v4-192.png" alt="" />
+            <img src="/icons/official-v1-full-192.png" alt="" />
           </span>
           <span>
             <strong>{displayBusinessName(data.settings.business_name)}</strong>

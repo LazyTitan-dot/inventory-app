@@ -7,13 +7,13 @@
  * receipt/PDF do not load these overrides. Business logic stays unchanged.
  */
 @media screen and (min-width:801px) {
-  /* The approved light/print logo is navy lettering on white. Use the
+  /* The official master is an integrated dark-background raster. Use the
    * existing approved primary dark brand artwork ONLY on dark desktop,
    * without modifying <img src>, which receipt/PDF generation depends on.
    * CSS content replaces displayed pixels in Chrome/Edge but leaves the
    * receipt's source image and printing semantics unchanged. */
   .app-layout[data-theme="dark"] dialog.sales-detail-v1 .retail-print img.sales-receipt-logo {
-    content:url("/brand/primary_dark.png");
+    content:url("/brand/official-v1-header.png");
     background:transparent;
     padding:0;
     border-radius:0;

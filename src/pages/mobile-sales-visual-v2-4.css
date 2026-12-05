@@ -8,10 +8,10 @@
 @media screen and (max-width:800px) {
   /* Keep the exact approved printable light-logo source. On the screen only,
    * replace its presentation with the already approved navy wordmark.
-   * src remains alternate_light.png for the iOS canvas receipt PDF.
+   * src remains official-v1-master.png for the iOS canvas receipt PDF.
    */
   .app-layout[data-theme="dark"] dialog.sales-detail-v1 .retail-print img.sales-receipt-logo {
-    content:url("/brand/primary_dark.png");
+    content:url("/brand/official-v1-header.png");
     background:transparent;
     padding:0;
     border-radius:0;

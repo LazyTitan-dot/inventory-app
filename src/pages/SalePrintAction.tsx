@@ -3,7 +3,7 @@ import { FileDown, Printer, Share2 } from 'lucide-react';
 import { ErrorNotice } from '../components/ui';
 import { createReceiptPdf } from '../lib/receiptPdf';
 
-export const RECEIPT_LOGO = '/brand/alternate_light.png';
+export const RECEIPT_LOGO = '/brand/official-v1-master.png';
 
 export function ReceiptBrand() {
   return <img className="sales-receipt-logo" src={RECEIPT_LOGO} alt="S-mart Living" decoding="async" />;

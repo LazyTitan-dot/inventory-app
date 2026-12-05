@@ -13,8 +13,8 @@ for(const theme of ['dark','light'] as const){
   const detail=page.getByRole('dialog',{name:'VEN-PRUEBA-001'});
   const logo=detail.getByRole('img',{name:'S-mart Living',exact:true});
   await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('src','/brand/alternate_light.png');
-  const brand=await page.request.get('/brand/primary_dark.png');
+  await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
+  const brand=await page.request.get('/brand/official-v1-header.png');
   expect(brand.ok()).toBe(true);
   expect(brand.headers()['content-type']).toMatch(/image\/png/);
   const screenStyle=await logo.evaluate(el=>{
@@ -22,11 +22,11 @@ for(const theme of ['dark','light'] as const){
    return {content:style.content,background:style.backgroundColor,padding:style.paddingLeft,display:style.display};
   });
   if(theme==='dark'){
-   expect(screenStyle.content).toContain('primary_dark.png');
+   expect(screenStyle.content).toContain('official-v1-header.png');
    expect(screenStyle.background).toBe('rgba(0, 0, 0, 0)');
    expect(parseFloat(screenStyle.padding)).toBe(0);
   }else{
-   expect(screenStyle.content).not.toContain('primary_dark.png');
+   expect(screenStyle.content).not.toContain('official-v1-header.png');
    expect(screenStyle.background).toBe('rgb(255, 255, 255)');
   }
   await page.screenshot({path:testInfo.outputPath('windows-receipt-screen-'+theme+'.png'),fullPage:true});
@@ -38,9 +38,9 @@ for(const theme of ['dark','light'] as const){
    const style=getComputedStyle(el);
    return {content:style.content,background:style.backgroundColor,src:(el as HTMLImageElement).getAttribute('src')};
   });
-  expect(printStyle.content).not.toContain('primary_dark.png');
+  expect(printStyle.content).not.toContain('official-v1-header.png');
   expect(printStyle.background).toBe('rgb(255, 255, 255)');
-  expect(printStyle.src).toBe('/brand/alternate_light.png');
+  expect(printStyle.src).toBe('/brand/official-v1-master.png');
   const receipt=page.locator('.sales-detail-v1 .retail-print');
   await expect(receipt).toContainText('9,440.00');
   await expect(receipt).toContainText('No es un comprobante fiscal');
@@ -80,12 +80,12 @@ test('iPhone dark uses approved navy logo and red cart remove without print chan
  await page.goto('/ventas?documento='+saleId);
  const logo=page.getByRole('dialog',{name:'VEN-PRUEBA-001'})
    .getByRole('img',{name:'S-mart Living',exact:true});
- await expect(logo).toHaveAttribute('src','/brand/alternate_light.png');
- expect(await logo.evaluate(el=>getComputedStyle(el).content)).toContain('primary_dark.png');
+ await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
+ expect(await logo.evaluate(el=>getComputedStyle(el).content)).toContain('official-v1-header.png');
  await page.emulateMedia({media:'print',colorScheme:'dark'});
  const logoInPrint=page.locator('dialog.sales-detail-v1 .retail-print img.sales-receipt-logo');
- expect(await logoInPrint.evaluate(el=>getComputedStyle(el).content)).not.toContain('primary_dark.png');
- await expect(logoInPrint).toHaveAttribute('src','/brand/alternate_light.png');
+ expect(await logoInPrint.evaluate(el=>getComputedStyle(el).content)).not.toContain('official-v1-header.png');
+ await expect(logoInPrint).toHaveAttribute('src','/brand/official-v1-master.png');
  await page.emulateMedia({media:'screen',colorScheme:'dark'});
  await page.goto('/ventas');
  const search=page.getByRole('textbox',{name:'Buscar productos para agregar'});
