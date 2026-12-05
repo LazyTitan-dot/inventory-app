@@ -211,6 +211,7 @@ test('Official Brand Kit V1.0 uses exact full-frame V4 assets at every public co
     "public/icons/official-v1-full-192.png": "037376d75b73165a015602bcfb17b3b723d355b2",
     "public/icons/official-v1-full-512.png": "831414b00573d35de56e4ef83e0a2238a290b613",
     "public/brand/official-v1-header.png": "3fc4fe386a9f4f36c46d63e3ea24917b198d6928",
+    "public/brand/official-v1-sidebar-transparent.png": "7488479dd966c6f56b5387ce01d896adfb7afdf9",
     "public/brand/official-v1-login.png": "204e0399e1a28b518c041dc5df08853d15894dcb",
     "public/brand/official-v1-master.png": "a20ba973e01d5c27f5870d1731a86d44288734ec",
     "public/icons/official-v1-symbol-32.png": "ea54219e1b7bdedbce7f8cd5d6907121f7eb3b58",

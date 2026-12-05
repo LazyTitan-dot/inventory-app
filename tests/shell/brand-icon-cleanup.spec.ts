@@ -14,7 +14,7 @@ for(const width of [390,1440]){
    await expect(business).toHaveAttribute('src','/icons/official-v1-full-192.png');
    await expect.poll(()=>business.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBe(192);
    const brand=page.locator('.sidebar-brand img');
-   await expect(brand).toHaveAttribute('src','/brand/official-v1-header.png');
+   await expect(brand).toHaveAttribute('src','/brand/official-v1-sidebar-transparent.png');
    await expect.poll(()=>brand.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
    const style=await business.evaluate(el=>{
     const s=getComputedStyle(el);
@@ -61,6 +61,7 @@ test('favicon, PWA and document startup reference official V1.0 variants',async(
   '/icons/official-v1-symbol-32.png',
   '/icons/official-v1-maskable-512.png',
   '/brand/official-v1-header.png',
+  '/brand/official-v1-sidebar-transparent.png',
   '/brand/official-v1-login.png',
   '/brand/official-v1-master.png',
   '/brand/square_icon.png',
