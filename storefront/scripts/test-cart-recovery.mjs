@@ -92,7 +92,9 @@ try {
     assert.equal(page.url(), originalUrl);
     assert.ok(await add.isVisible());
     assert.equal(await page.locator('.commerce-summary:visible').count(), 0);
-    const cart = page.locator(mobile ? '#shop [data-mobiletab="carrito"]:visible' : '#shop [data-dialog="carrito"]:visible').first();
+    const cart = page.locator(mobile ? '#shop [data-mobiletab="carrito"]:visible'
+      : displayed ? '#shop button[aria-label="Ver mi carrito"]:visible'
+      : '#shop [data-dialog="carrito"]:visible').first();
     if (mobile) {
       const notice = await toast.boundingBox(), dock = await cart.boundingBox();
       assert.ok(notice && dock && notice.y + notice.height <= dock.y, 'Toast sits above the cart navigation');

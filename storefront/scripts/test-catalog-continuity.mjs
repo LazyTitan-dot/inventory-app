@@ -75,8 +75,8 @@ async function setup(ctx, initialContent) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror', e => errors.push(e.message));
-  const cards = page.locator('#shop [data-card-product]:visible');
-  const card = n => page.locator('#shop [data-card-product="' + id(n) + '"]:visible');
+  const cards = page.locator('#frames[data-ready="true"] #shop [data-card-product]:visible');
+  const card = n => page.locator('#frames[data-ready="true"] #shop [data-card-product="' + id(n) + '"]:visible');
   const selected = page.locator('#shop [data-variant][aria-pressed="true"]:visible');
   const add = page.locator('#shop [data-pdp-add]:visible');
   const retry = page.getByRole('button', { name: 'Reintentar', exact: true });
@@ -129,7 +129,7 @@ async function activeSearch({ page, card, cards, feed, refresh }) {
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('iphone');
   await expect(field).toHaveAttribute('aria-expanded', 'true');
-  assert.deepEqual(await field.evaluate(input => [input.selectionStart,input.selectionEnd]), [2,4]);
+  await expect.poll(() => field.evaluate(input => [input.selectionStart, input.selectionEnd])).toEqual([2, 4]);
 }
 
 async function homeFallback({page}) {
@@ -137,7 +137,7 @@ async function homeFallback({page}) {
   const browse = page.locator('#home .hero-actions a:visible');
   await expect(browse).toHaveAttribute('href', '/catalogo');
   await browse.click();
-  await expect(page.locator('#shop [data-card-product]:visible')).toHaveCount(6);
+  await expect(page.locator('#frames[data-ready="true"] #shop [data-card-product]:visible')).toHaveCount(6);
 }
 
 async function selectTV({ page, card, selected, add }) {
