@@ -6,7 +6,7 @@ import { ActionButton } from './NativeEvents';
 import { coverFraming, Icon } from './NativeCatalog';
 import { commercialMoney } from '../data/commercial/contract';
 import { CheckoutDraftContext, checkoutFulfillment } from './CheckoutDraft';
-import { responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
+import { fulfillmentOptions, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
 
 const cartWhatsAppMessage = 'Hola, necesito ayuda con mi carrito o quisiera facturar mi compra por WhatsApp.';
 
@@ -76,15 +76,17 @@ function CartItem({ p, n }: { p: Product; n: number }) {
     </article>
   );
 }
-export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: number; receipt?: string; onReceipt: (id: string) => void; onDismissReceipt: () => void }) {
-  const draft = useContext(CheckoutDraftContext)?.draft;
-  const fulfillment = draft ? checkoutFulfillment(draft) : null;
+export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: number }) {
+  const { draft, order } = useContext(CheckoutDraftContext)!;
+  const { receipt } = order;
+  const busy = order.phase === 'sending' || order.phase === 'reviewing';
+  const fulfillment = checkoutFulfillment(draft);
   const [checkout, setCheckout] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const summaryId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const changeStep = useRef(false);
-  const step = props.receipt ? 'receipt' : !props.lines.length ? 'empty' : checkout ? 'checkout' : 'cart';
+  const step = receipt ? 'receipt' : !props.lines.length ? 'empty' : (checkout || busy) ? 'checkout' : 'cart';
   const total = commercialMoney(Math.round(props.subtotal * 100));
   const count = props.lines.reduce((sum, line) => sum + line.n, 0);
   useEffect(() => {
@@ -103,7 +105,7 @@ export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: 
       <style>{checkoutStyles}</style>
       <div className="checkout-path" aria-label="Etapas del pedido">
         {step === 'checkout'
-          ? <button className="checkout-back" type="button" onClick={() => go(false)}>‹ Volver al carrito</button>
+          ? <button className="checkout-back" type="button" disabled={busy} onClick={() => go(false)}>‹ Volver al carrito</button>
           : <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="checkout-back">
               {arrow} Volver al catálogo
             </ActionButton>}
@@ -116,13 +118,21 @@ export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: 
       <h2 ref={title} tabIndex={-1} className="checkout-title">
         {step === 'receipt' ? 'Pedido recibido' : step === 'checkout' ? 'Completa tu pedido' : 'Tu carrito'}
       </h2>
-      {step === 'receipt' ? (
+      {receipt ? (
         <div className="checkout-panel checkout-message" role="status">
+          {receipt.lines.map(line => <p key={line.variantId}>
+            <b>{line.name}</b>{line.variant && !line.name.includes(line.variant) ? ' · ' + line.variant : ''}
+            <br />{line.quantity} × {commercialMoney(line.priceMinor)} · {commercialMoney(line.quantity * line.priceMinor)}
+          </p>)}
+          <p><b>Total de productos {commercialMoney(receipt.total)}</b></p>
+          <p>{fulfillmentOptions.find(choice => choice.id === receipt.fulfillment)?.title}
+            {receipt.fulfillment === 'outside' && ' · Envío por cotizar'}
+          </p>
           <p><b>Referencia del pedido</b></p>
-          <p className="checkout-reference">{props.receipt}</p>
+          <p className="checkout-reference">{receipt.id}</p>
           <p>{responseByWhatsApp} Confirmaremos la disponibilidad, la entrega o el retiro y la forma de pago. No se ha realizado ningún cobro.</p>
-          <WhatsAppButton reference={props.receipt} />
-          <button type="button" className="commerce-secondary" onClick={() => { setCheckout(false); props.onDismissReceipt(); }}>Cerrar confirmación</button>
+          <WhatsAppButton reference={receipt.id} />
+          <button type="button" className="commerce-secondary" onClick={() => { setCheckout(false); order.dismiss(); }}>Cerrar confirmación</button>
         </div>
       ) : step === 'empty' ? (
         <div className="checkout-panel checkout-message">
@@ -164,10 +174,10 @@ export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: 
               {step==='checkout'&&fulfillment==='outside'&&<p>Envío por cotizar vía WhatsApp.</p>}
               <WhatsAppButton message={step === 'cart' ? cartWhatsAppMessage : undefined} />
             </div>
-            {step === 'cart' && <button type="button" className="commerce-primary web-order-submit" onClick={() => go(true)}>Continuar con el pedido</button>}
+            {step === 'cart' && <button type="button" className="commerce-primary web-order-submit" disabled={busy} onClick={() => go(true)}>Continuar con el pedido</button>}
           </aside>
           {step === 'checkout' && <section className="checkout-panel checkout-details" aria-label="Contacto y entrega">
-            <WebOrderForm lines={props.lines} total={total} onBack={() => go(false)} onReceipt={props.onReceipt} />
+            <WebOrderForm lines={props.lines} total={total} onBack={() => go(false)} />
           </section>}
         </div>
       )}

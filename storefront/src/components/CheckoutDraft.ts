@@ -1,4 +1,5 @@
 import { createContext, type Dispatch, type SetStateAction } from 'react';
+import type { useOrders } from './useOrders';
 import type { Fulfillment } from './orderFulfillment';
 
 export type CheckoutDraft = {
@@ -37,5 +38,5 @@ export function matchProvince(province: string, code: string) {
 export const CheckoutDraftContext = createContext<{
   draft: CheckoutDraft;
   setDraft: Dispatch<SetStateAction<CheckoutDraft>>;
-  reviewCart: () => Promise<void>;
+  order: ReturnType<typeof useOrders>;
 } | null>(null);

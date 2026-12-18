@@ -3,6 +3,11 @@ import { catalogFromLocation } from '../integration/catalog-facets';
 import * as React from 'react';
 import type { HomePayload } from '../integration/shadow-home';
 import { initialSession, type Session } from '../integration/session-model';
+import { selectionChange } from '../data/commercial/catalog-change';
+import { optionalCampaigns } from '../data/commercial/optional-campaigns';
+import { rememberCatalogFocus } from '../integration/catalog-focus';
+import { afterReceipt } from '../integration/order-attempt';
+import { useOrders } from './useOrders';
 import { cartFromBrowser, saveCartToBrowser, sameCart } from '../integration/cart-recovery';
 import { CheckoutDraftContext, emptyCheckoutDraft } from './CheckoutDraft';
 import type { SessionBridge } from '../integration/session';
@@ -40,23 +45,48 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
   const latest = React.useRef<Current | null>(null),
     session = React.useRef<SessionBridge | null>(null),
     saved = React.useRef<Session | undefined>(undefined),
-    refresh = React.useRef<() => Promise<void>>(async () => {});
+    refresh = React.useRef<(review?: boolean) => Promise<void>>(async () => {}),
+    restoreFocus = React.useRef<ReturnType<typeof rememberCatalogFocus>>(undefined);
+  const order = useOrders(items => {
+    // A response can arrive while a fresh catalog is replacing the shop, or
+    // while the product feed is offline. Settle the latest cart in either case.
+    const bridge = session.current;
+    const state = bridge?.read() ?? saved.current;
+    if (state) {
+      const cart = afterReceipt(state.cart, items);
+      if (bridge) {
+        for (const [id, old] of state.cart) {
+          const quantity = cart.get(id) ?? 0;
+          if (quantity !== old)
+            bridge.dispatch(quantity ? { type: 'cart-set', id, quantity } : { type: 'cart-delete', id });
+        }
+      } else {
+        saved.current = { ...state, cart };
+        if (latest.current) latest.current.seed = saved.current;
+        saveCartToBrowser(cart);
+      }
+    }
+    setDraft(emptyCheckoutDraft());
+  }, () => refresh.current(true));
   React.useEffect(() => {
+    const promotions = optionalCampaigns(readCampaigns, setCampaigns);
     let active = true,
       failedLast = false;
     let inFlight: Promise<void> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const update = () => {
-      if (!active) return Promise.resolve();
-      return inFlight ??= runUpdate();
+    const update = async (review = false): Promise<void> => {
+      // A 409 requires a fresh read started after the rejection, even if a
+      // background request is already in flight.
+      if (review && inFlight) await inFlight;
+      if (!active) return;
+      return inFlight ??= runUpdate(review);
     };
-    const runUpdate = async () => {
+    const runUpdate = async (review: boolean) => {
       try {
-        const [snapshot, content] = await Promise.all([read(), readCampaigns()]);
-        const data = validateSnapshot(snapshot);
+        void promotions.refresh();
+        const data = validateSnapshot(await read());
         if (!active) return;
-        setCampaigns(content);
-        if (!latest.current || failedLast || !sameCatalog(latest.current.data, data)) {
+        if (review || !latest.current || failedLast || !sameCatalog(latest.current.data, data)) {
           const previous = session.current?.read() ?? saved.current;
           const initial = latest.current === null && !failedLast;
           const before = previous ?? { ...initialSession(), cart: cartFromBrowser() };
@@ -70,8 +100,13 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
           }
           // Revalidation must retain a published detail instead of sending customers home.
           const path = window.location.pathname + window.location.search;
+          const last = latest.current?.data;
+          const selected = last && productAtPath(path, last.products);
+          const change = last && selectionChange(last, data, before.cart, selected?.id);
           const variant = productAtPath(path, data.products);
-          if (variant) {
+          if (review) {
+            next.seed.route = 'carrito';
+          } else if (variant && (!selected || selected.id === variant.id)) {
             next.seed.route = 'detail';
             next.seed.value = variant.id;
           } else if (window.location.pathname === '/catalogo') {
@@ -88,13 +123,19 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
           } else if (window.location.pathname === '/') {
             next.seed.route = 'home';
           }
+          restoreFocus.current = !review && !change ? rememberCatalogFocus() : undefined;
           session.current = null;
+          saved.current = next.seed;
           latest.current = next;
           setCurrent(next);
           if (!sameCart(before.cart, next.seed.cart)) {
             setNotice('Ajustamos tu carrito a las existencias actuales. Revisa los artículos y cantidades.');
-          } else if (!initial) {
+          } else if (change === 'withdrawn' || change === 'unavailable') {
+            setNotice('Esta variante ya no está disponible. Revisa tu selección.');
+          } else if (review || change) {
             setNotice('El catálogo se actualizó. Revisa los precios y las cantidades.');
+          } else {
+            setNotice('');
           }
         }
         failedLast = false;
@@ -125,6 +166,7 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
     void update();
     return () => {
       active = false;
+      promotions.cancel();
       clearTimeout(timer);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);
@@ -155,13 +197,14 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
               {notice} <button onClick={() => setNotice('')}>Cerrar</button>
             </aside>
           )}
-          <CheckoutDraftContext.Provider value={{ draft, setDraft, reviewCart: () => refresh.current() }}>
+          <CheckoutDraftContext.Provider value={{ draft, setDraft, order }}>
             <CampaignContext.Provider value={liveCampaigns}>
               <SessionShell
                 key={current.revision}
                 {...commercialPayloads(home, shop, current.data)}
                 initialSession={current.seed}
                 saveCart={(cart) => {
+                  order.cartChanged(cart);
                   saveCartToBrowser(cart);
                   if (!cart.size) setDraft(emptyCheckoutDraft());
                 }}
@@ -172,6 +215,8 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
                   session.current = bridge;
                   saved.current = bridge.read();
                   saveCartToBrowser(saved.current.cart);
+                  restoreFocus.current?.();
+                  restoreFocus.current = undefined;
                 }}
               />
             </CampaignContext.Provider>

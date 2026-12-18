@@ -1,0 +1,232 @@
+// Run from the monorepo after building and starting the local Storefront.
+// TEST_STORE_ORIGIN=http://127.0.0.1:4188 node storefront/scripts/test-order-continuity.mjs
+import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+import { chromium, webkit, expect as baseExpect } from '@playwright/test';
+
+const target = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
+assert.ok(/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/?$/.test(target), 'Loopback origin required');
+const { origin } = new URL(target);
+const engine = process.env.TEST_BROWSER || 'chromium';
+assert.ok(['chromium', 'webkit'].includes(engine), 'TEST_BROWSER must be chromium or webkit');
+const widths = (process.env.TEST_WIDTHS || '390,1440').split(',').map(Number);
+const expect = baseExpect.configure({ timeout: 15_000 });
+
+const contact = { name: 'Cliente de prueba QA', phone: '8095550134', address: 'Calle Ficticia QA 813' };
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const id = uuid(2);
+const img = '/api/catalog/v1/media/' + uuid(3);
+const product = {
+  source: 'commercial', id, variantId: id, productId: uuid(1), slug: 'televisor-prueba',
+  // Keep the variant distinct from the product name to catch missing receipt details.
+  name: 'Televisor QA', variantName: '65 pulgadas · Azul', brand: 'QA', model: 'QA65',
+  cat: 'Televisores', spec: 'Producto de prueba', warrantyMonths: 12, currency: 'DOP',
+  maxQuantity: 5, available: true, featured: true, offer: false, tag: '', img, images: [img],
+};
+const modes = {
+  delayed: ['Pasar a retirar', 'Por coordinar', 'Retiro en tienda. Coordinar punto y horario por WhatsApp.'],
+  retry: ['Envío fuera de Santo Domingo', 'Por cotizar', 'Fuera de Santo Domingo (envío por cotizar): ' + contact.address + ', Santiago, Santiago'],
+  conflict: ['Entrega en Santo Domingo', 'Gratis', 'Entrega en Santo Domingo: ' + contact.address + ', Santo Domingo, Distrito Nacional'],
+};
+const money = n => 'RD$ ' + (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+const cartKey = 'sml.cart.v1';
+
+async function test(browser, width, scenario) {
+  const mobile = width <= 830;
+  const context = await browser.newContext({
+    viewport: { width, height: mobile ? 844 : 900 }, hasTouch: mobile, isMobile: mobile,
+    locale: 'es-DO', serviceWorkers: 'block', reducedMotion: 'reduce',
+  });
+  const orders = [];
+  const errors = [];
+  const [method, estimate, address] = modes[scenario];
+  let priceMinor = 3890025;
+  let holdRefresh = false;
+  const refreshes = [];
+  const snapshot = () => ({
+    mode: 'commercial', products: [{ ...product, priceMinor, price: priceMinor / 100 }],
+  });
+  // Install routes before creating the tab. Only the local document and static assets
+  // can reach a server. Orders, reads, images and response timing belong to this test.
+  await context.routeWebSocket('**/*', socket => socket.close());
+  await context.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin !== origin) return route.abort();
+    if (req.method() === 'POST' && url.pathname === '/api/orders/v1') {
+      orders.push({ route, body: req.postDataJSON() });
+      return;
+    }
+    if (req.method() !== 'GET') {
+      errors.push('Unexpected write blocked');
+      return route.abort();
+    }
+    if (url.pathname === '/api/catalog/v1/products') {
+      if (holdRefresh) { refreshes.push(route); return; }
+      return route.fulfill({ json: snapshot() });
+    }
+    if (url.pathname === '/api/catalog/v1/content') return route.fulfill({ json: { banners: [], promos: [] } });
+    if (req.resourceType() === 'image') {
+      return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"/>' });
+    }
+    if (['/catalogo', '/catalog-visuals/home.json', '/catalog-visuals/shop.json'].includes(url.pathname)
+      || url.pathname.startsWith('/_next/static/')) {
+      return route.fulfill({ response: await route.fetch({ maxRedirects: 0 }) });
+    }
+    return route.abort();
+  });
+
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', () => errors.push('Uncaught error in the storefront'));
+  const shop = page.locator('div#shop');
+  const shell = shop.locator('.checkout-shell:visible');
+  const form = shell.locator('.web-order-form');
+  const back = shell.locator('.checkout-path .checkout-back');
+  const next = shell.getByRole('button', { name: 'Continuar con el pedido', exact: true });
+  const submit = form.locator('[type=submit]');
+  const field = name => form.locator('[name=' + name + ']');
+  const card = shop.locator('[data-card-product="' + id + '"]');
+  const addToCart = async () => {
+    await card.locator('.card-add:visible').click();
+    await shop.locator(mobile ? '[data-mobiletab="carrito"]:visible' : '[data-dialog="carrito"]:visible').first().click();
+    await expect(next).toBeVisible();
+  };
+  const assertBlocked = async () => {
+    // Native validation and the React submit handler are independent of the button's disabled state.
+    await form.evaluate(el => {
+      el.requestSubmit();
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    assert.equal(orders.length, 1, 'A second order escaped the pending or conflict guard');
+  };
+  const checkPrivacy = async () => {
+    const noLeak = await page.evaluate(data => {
+      const persisted = JSON.stringify([localStorage, sessionStorage, document.cookie, location.href, history.state]);
+      const receipt = document.querySelector('div#shop')?.shadowRoot?.querySelector('.checkout-message');
+      const exposed = persisted + (receipt?.outerHTML || '');
+      return Object.values(data).every(value => !exposed.includes(value) && !exposed.includes(encodeURIComponent(value)));
+    }, contact);
+    assert.ok(noLeak, 'Contact or delivery details escaped the private checkout draft');
+  };
+  const send = async () => {
+    const count = orders.length;
+    await submit.click();
+    await expect.poll(() => orders.length).toBe(count + 1);
+    const order = orders[count];
+    const { body } = order;
+    assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'phone']);
+    assert.deepEqual(body.items, [{ variantId: id, quantity: 2, priceMinor }]);
+    assert.equal(body.expectedTotalMinor, priceMinor * 2);
+    assert.ok(body.address === address && body.phone === contact.phone && body.name === contact.name && body.email === '');
+    await expect(submit).toBeDisabled();
+    await checkPrivacy();
+    return order;
+  };
+
+  try {
+    await page.goto(origin + '/catalogo', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    await addToCart();
+    await shell.locator('[data-commerce-qty="1"]').click();
+    await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor * 2));
+    await next.click();
+    if (scenario === 'delayed') {
+      await form.getByRole('button', { name: method }).click();
+    } else {
+      const outside = scenario === 'retry';
+      await field('address').fill(contact.address);
+      await field('city').fill(outside ? 'Santiago' : 'Santo Domingo');
+      await field('province').selectOption(outside ? 'Santiago' : 'Distrito Nacional');
+    }
+    await field('name').fill(contact.name);
+    await field('phone').fill(contact.phone);
+    await expect(shell.locator('.checkout-totals')).toContainText(estimate);
+    await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), cartKey)).toBe(JSON.stringify([[id, 2]]));
+    const first = await send();
+    let accepted = first;
+
+    if (scenario === 'delayed') {
+      await expect(back).toBeDisabled();
+      await expect(form.locator('.checkout-form-back')).toBeDisabled();
+      await back.evaluate(button => button.click());
+      await assertBlocked();
+      await expect(form).toBeVisible();
+    } else if (scenario === 'retry') {
+      await first.route.abort('timedout');
+      await expect(form.getByRole('alert')).toBeVisible();
+      await checkPrivacy();
+      await back.click();
+      await next.click();
+      await expect(field('address')).toHaveValue(contact.address);
+      await expect(field('phone')).toHaveValue(contact.phone);
+      accepted = await send();
+      assert.ok(isDeepStrictEqual(accepted.body, first.body), 'Unchanged retry must reuse the exact request and reference');
+    } else {
+      holdRefresh = true;
+      await first.route.fulfill({ status: 409, json: { error: 'Precio o existencias cambiaron' } });
+      const review = form.getByRole('button', { name: 'Actualizar carrito', exact: true });
+      await expect(review).toBeVisible();
+      await expect(submit).toBeDisabled();
+      await assertBlocked();
+      await review.click();
+      await expect.poll(() => refreshes.length).toBeGreaterThan(0);
+      await expect(submit).toBeDisabled();
+      await assertBlocked();
+      priceMinor += 125;
+      holdRefresh = false;
+      await Promise.all(refreshes.map(route => route.fulfill({ json: snapshot() })));
+      await expect(next).toBeVisible();
+      await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor * 2));
+      await expect(shell.locator('.commerce-item-price')).toHaveText(money(priceMinor));
+      assert.equal(orders.length, 1, 'Refreshing the cart must not submit it');
+      await next.click();
+      await expect(field('phone')).toHaveValue(contact.phone);
+      accepted = await send();
+      assert.notEqual(accepted.body.id, first.body.id, 'Revised terms need a new request ID');
+    }
+
+    const ref = accepted.body.id;
+    await accepted.route.fulfill({ status: 202, json: { id: ref, status: 'received' } });
+    await expect(shell.getByRole('heading', { name: 'Pedido recibido' })).toBeVisible();
+    const receipt = shell.locator('.checkout-message');
+    await expect(receipt.locator('.checkout-reference')).toHaveText(ref);
+    const summary = await receipt.innerText();
+    for (const value of [product.name, product.variantName, money(priceMinor), money(priceMinor * 2), method, 'No se ha realizado ningún cobro']) {
+      assert.ok(summary.includes(value), 'Missing receipt detail: ' + value);
+    }
+    assert.match(summary, /\b2\s*(?:×|x|unidades)|cantidad\s*:?\s*2\b/i, 'Missing submitted quantity');
+    await checkPrivacy();
+    await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), cartKey)).toBeNull();
+
+    // Confirm that a new catalog revision has rendered before comparing the receipt.
+    priceMinor += 500;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(card.locator('.price').first()).toHaveText(money(priceMinor));
+    await expect(receipt).toBeVisible();
+    assert.equal(await receipt.innerText(), summary, 'Price changes must not rewrite a received order');
+    await back.click();
+    await addToCart();
+    await expect(receipt).toHaveCount(0);
+    await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor));
+    await next.click();
+    for (const name of ['name', 'phone', 'address']) await expect(field(name)).toHaveValue('');
+    await checkPrivacy();
+    assert.equal(orders.length, scenario === 'delayed' ? 1 : 2);
+    assert.deepEqual(errors, []);
+    console.log('PASS', engine, width, scenario);
+  } finally {
+    await context.close();
+  }
+}
+
+const browser = await (engine === 'webkit' ? webkit : chromium).launch({
+  executablePath: engine === 'chromium' ? process.env.CHROMIUM_PATH : undefined,
+});
+try {
+  for (const width of widths) {
+    for (const scenario of Object.keys(modes)) await test(browser, width, scenario);
+  }
+} finally {
+  await browser.close();
+}

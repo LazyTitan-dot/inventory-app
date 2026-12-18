@@ -34,7 +34,6 @@ import { useShopActions, type ShopActionOptions } from '../integration/use-shop-
 import { useShopBrowserEffects } from './useShopBrowserEffects';
 export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode[] }) {
   const { tree, store, products, session, root } = options;
-  const [orderReceipt, setOrderReceipt] = React.useState<string | undefined>();
   const actions = useShopActions(options);
   const { dispatch, shell } = actions;
   const { state, flow } = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -357,7 +356,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
       props.hidden = !flow.commerceActive;
       const activeLayout = id === (state.mode === 'iphone' ? 'mobileCommerce' : 'desktopCommerce');
       children = flow.commerceActive && activeLayout
-        ? [<Commerce key="commerce" lines={lines} subtotal={subtotal} receipt={orderReceipt} onReceipt={(id) => { setOrderReceipt(id); session.dispatch({ type: "cart-clear" }); }} onDismissReceipt={() => setOrderReceipt(undefined)} />]
+        ? [<Commerce key="commerce" lines={lines} subtotal={subtotal} />]
         : [];
     }
     if (id === 'desktopCatalogPage' || id === 'mobileCatalogPage')
@@ -515,6 +514,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     <NativeEvents.Provider value={dispatch}>
       <React.Fragment><style>{productSearchStyles + samsungProductStyles + iphoneUltraStyles + hisenseUltraStyles}</style>
         <style>{`@media (max-width: 830px) {
+          .mobile-bottom button > svg, .mobile-bottom button > svg * { pointer-events: none; }
           #conceptToast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); width: max-content; }
         }`}</style>{tree.map((n, i) => render(n, i))}</React.Fragment>
     </NativeEvents.Provider>

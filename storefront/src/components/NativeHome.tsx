@@ -377,7 +377,12 @@ export function NativeHome({ tree, products, catalog, root, mode, session, onRou
       );
     if ('data-count' in p) children = [String(session.count)];
     if (id === 'desktopHero' || id === 'mobileHero') {
-      children = [<RotatingHero key="hero" managed={managed} productHeroes={productHeroes} mobile={id === 'mobileHero'} open={open} route={route} />];
+      children = campaigns
+        ? [<RotatingHero key="hero" managed={managed} productHeroes={productHeroes} mobile={id === 'mobileHero'} open={open} route={route} />]
+        : [<div key="browse" className={id === 'mobileHero' ? 'mobile-hero-copy' : 'desktop-hero-copy'}>
+            <h2>Tecnología y hogar, a tu alcance.</h2>
+            <div className="hero-actions"><a className="actionprimary product-hero-link" href="/catalogo">Ver catálogo <Icon name="chevron-right" /></a></div>
+          </div>];
     }
     if ((id === 'desktopProducts' || id === 'mobileProducts') && featuredCategories.length >= 2 && featured.length >= 4) {
       children.splice(1, 0, <div key="featured-filters" className="home-featured-filters" role="group" aria-label="Filtrar productos destacados">

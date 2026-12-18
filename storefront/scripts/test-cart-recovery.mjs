@@ -71,8 +71,20 @@ try {
     await page.goto(origin+path,{ waitUntil:'domcontentloaded', timeout:30000 });
     const add = page.locator('#shop .pdp-add:visible').first();
     await add.waitFor({state:'visible'});
-    const hint = page.getByText('Entrega gratis en Santo Domingo · Transferencia o efectivo contra entrega',{exact:true}).filter({visible:true});
-    await hint.waitFor({state:'visible'});
+    if (displayed) {
+      // The Burgundy product page separates the delivery summary from payment details.
+      const delivery = page.locator('.pdp-grid:visible .tv-delivery');
+      const summary = delivery.locator('summary');
+      await summary.waitFor({state:'visible'});
+      assert.match(await summary.innerText(), /Entrega gratis en Santo Domingo/);
+      await summary.click();
+      await delivery.locator('p').waitFor({state:'visible'});
+      assert.match(await delivery.locator('p').innerText(), /transferencia o en efectivo contra entrega/i);
+      await summary.click();
+    } else {
+      await page.getByText('Entrega gratis en Santo Domingo · Transferencia o efectivo contra entrega',
+        {exact:true}).filter({visible:true}).waitFor({state:'visible'});
+    }
     const originalUrl = page.url();
     await add.click();
     const toast = page.locator('#conceptToast.visible').filter({ hasText: '1 unidad añadida al carrito' });

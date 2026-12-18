@@ -1,14 +1,14 @@
 import { CheckoutSector } from './CheckoutSector';
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Product } from '../data/contracts';
-import { CheckoutDraftContext, checkoutFulfillment, dominicanProvinces, emptyCheckoutDraft, matchProvince, type CheckoutDraft } from './CheckoutDraft';
+import { CheckoutDraftContext, checkoutFulfillment, dominicanProvinces, matchProvince, type CheckoutDraft } from './CheckoutDraft';
 import { orderDeliveryDetails } from './orderFulfillment';
 type Line = {p: Product; n: number};
-export function WebOrderForm({lines,total,onBack,onReceipt}:{lines:Line[];total:string;onBack:()=>void;onReceipt:(id:string)=>void}) {
-  const shared = useContext(CheckoutDraftContext);
-  const [localDraft,setLocalDraft] = useState(emptyCheckoutDraft);
-  const draft = shared?.draft ?? localDraft;
-  const setDraft = shared?.setDraft ?? setLocalDraft;
+export function WebOrderForm({lines,total,onBack}:{lines:Line[];total:string;onBack:()=>void}) {
+  const { draft, setDraft, order } = useContext(CheckoutDraftContext)!;
+  const busy = order.phase === 'sending';
+  const reviewing = order.phase === 'reviewing';
+  const conflict = order.phase === 'conflict';
   const fulfillment = checkoutFulfillment(draft);
   const [gpsBusy,setGpsBusy] = useState(false);
   const [gpsStatus,setGpsStatus] = useState('');
@@ -84,37 +84,20 @@ export function WebOrderForm({lines,total,onBack,onReceipt}:{lines:Line[];total:
     },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
     if(stopped)geo.clearWatch(watch);
   }
-  const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [conflict,setConflict]=useState(false);
-  const [reviewing,setReviewing]=useState(false);
-  const [reviewed,setReviewed]=useState(false);
-  const attempt=useRef<{body:string;id:string}|null>(null);
-  const running=useRef(false);
   const valid=lines.length>0&&lines.length<=20&&lines.every(({p,n})=>p.source==='commercial'&&typeof p.variantId==='string'&&Number.isSafeInteger(p.priceMinor)&&Number.isInteger(n)&&n>=1&&n<=(p.maxQuantity??0));
   async function submit(e:FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if(running.current||!valid||gpsBusy)return;
+    e.preventDefault(); if(order.phase!=='idle'||!valid||gpsBusy)return;
     const f=new FormData(e.currentTarget);
     const val=(key:string)=>String(f.get(key)??'').trim();
     if(!fulfillment){setError('Selecciona la provincia de entrega.');return;}
     if(fulfillment!=='pickup'&&(val('address').length<5||val('city').length<2)){setError('Completa la dirección y la ciudad.');return;}
     const deliveryAddress=[val('address'),val('unit'),val('sector'),val('city'),val('province'),val('postal')&&'Código postal: '+val('postal')].filter(Boolean).join(', ');
-    const items=lines.map(({p,n})=>({variantId:p.variantId,quantity:n,priceMinor:p.priceMinor}));
+    const items=lines.map(({p,n})=>({variantId:p.variantId!,quantity:n,priceMinor:p.priceMinor!}));
     const input={name:val('name'),phone:val('phone'),email:'',address:orderDeliveryDetails(fulfillment,deliveryAddress),items,expectedTotalMinor:items.reduce((a,i)=>a+i.quantity*(i.priceMinor??0),0)};
     if(input.address.length>1000){setError('Reduce la longitud de la dirección.');return;}
-    const body=JSON.stringify(input);
-    if(attempt.current?.body!==body)attempt.current={body,id:crypto.randomUUID()};
-    const id=attempt.current.id;
-    running.current=true;setBusy(true);setError('');setConflict(false);setReviewed(false);
-    try {
-      const r=await fetch('/api/orders/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,id}),cache:'no-store',signal:AbortSignal.timeout(20000)});
-      if(!r.ok){setConflict(r.status===409);setError(r.status===409?'El precio o las existencias cambiaron. Actualiza tu carrito antes de enviar la solicitud.':r.status===429?'Hay demasiadas solicitudes. Inténtalo más tarde.':'No se pudo enviar el pedido. Inténtalo nuevamente sin cambiar los datos.');return;}
-      const result:unknown=await r.json();
-      if(!result||typeof result!=='object'||!('id' in result)||result.id!==id||!('status' in result)||result.status!=='received')throw Error('Respuesta inválida');
-      setDraft(emptyCheckoutDraft());
-      onReceipt(id);
-    } catch {setError('No se pudo confirmar la recepción. Intenta de nuevo sin cambiar los datos para evitar duplicados.');}
-    finally{running.current=false;setBusy(false);}
+    setError('');
+    await order.submit(input, lines.map(line => line.p), fulfillment);
   }
   if(!valid)return <p role="status">Revisa los artículos y cantidades antes de solicitar un pedido.</p>;
   return <form className="web-order-form" onSubmit={(e)=>void submit(e)}>
@@ -148,18 +131,16 @@ export function WebOrderForm({lines,total,onBack,onReceipt}:{lines:Line[];total:
         </>}
       </section>
     </fieldset>
-    {error&&<p role="alert" className="web-order-error">{error}</p>}
-    {conflict&&shared&&<button type="button" className="commerce-secondary" disabled={reviewing} onClick={async()=>{
-      setReviewing(true);
-      try { await shared.reviewCart(); setConflict(false); setError(''); setReviewed(true); }
-      finally { setReviewing(false); }
-    }}>{reviewing?'Actualizando…':'Actualizar carrito'}</button>}
-    {reviewed&&<p role="status">Revisa los artículos y el total antes de enviar la solicitud.</p>}
+    {(error || order.error) && <p role="alert" className="web-order-error">{error || order.error}</p>}
+    {(conflict || reviewing) && <button type="button" className="commerce-secondary"
+      disabled={reviewing} onClick={() => void order.review()}>
+      {reviewing ? 'Actualizando…' : 'Actualizar carrito'}
+    </button>}
     <div className="checkout-submit">
       <div><span>{fulfillment==='outside'||!fulfillment?'Total de productos':'Total del pedido'}</span><strong>{total}</strong></div>
       <small id="checkout-data-use">Usaremos tus datos solo para gestionar tu pedido y responderte por WhatsApp.</small>
       <button className="commerce-primary web-order-submit" type="submit" aria-describedby="checkout-data-use" disabled={busy||gpsBusy||conflict||reviewing}>{busy?'Enviando…':'Enviar solicitud sin pagar'}</button>
     </div>
-    <button type="button" className="checkout-back checkout-form-back" disabled={busy} onClick={onBack}>Volver</button>
+    <button type="button" className="checkout-back checkout-form-back" disabled={busy||reviewing} onClick={onBack}>Volver</button>
   </form>;
 }

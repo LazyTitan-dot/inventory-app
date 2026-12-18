@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "next dev",
     "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/*.test.mjs",
+    "test:continuity": "node scripts/test-order-continuity.mjs && node scripts/test-catalog-continuity.mjs",
     "test:brand": "node --test scripts/brand-assets.test.mjs",
     "prebuild": "npm run test:brand",
     "build": "next build",
