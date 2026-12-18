@@ -124,6 +124,8 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
             next.seed.route = 'home';
           }
           restoreFocus.current = !review && !change ? rememberCatalogFocus() : undefined;
+          if (next.seed.value === catalogFromLocation)
+            next.seed.searchDraft = restoreFocus.current?.searchDraft;
           session.current = null;
           saved.current = next.seed;
           latest.current = next;
@@ -215,7 +217,7 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
                   session.current = bridge;
                   saved.current = bridge.read();
                   saveCartToBrowser(saved.current.cart);
-                  restoreFocus.current?.();
+                  restoreFocus.current?.restore();
                   restoreFocus.current = undefined;
                 }}
               />

@@ -28,6 +28,9 @@ export function useShopActions(o: ShopActionOptions) {
   const { root, viewport, store, products, session, route, onApi } = o;
   const [submenu, setSubmenu] = React.useState<string | null>(null),
     [viewer, setViewer] = React.useState(false);
+  // The shareable URL trims whitespace. Preserve the in-progress search
+  // only for the first route after remount, never on browser history changes.
+  const searchDraft = React.useRef(session.read().searchDraft);
   const viewerOrigin = React.useRef<HTMLElement | null>(null),
     toastTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel);
@@ -201,6 +204,10 @@ export function useShopActions(o: ShopActionOptions) {
   const go = (kind: Route, value?: string) => {
     if (kind === 'category' && value === catalogFromLocation) {
       const filtersFromLink = catalogOptions(window.location.href, products);
+      if (searchDraft.current !== undefined) {
+        filtersFromLink.search = searchDraft.current;
+        searchDraft.current = undefined;
+      }
       if (flow().commerceActive) exitCommerce();
       send({ type: 'filter-patch', patch: filtersFromLink });
       back();

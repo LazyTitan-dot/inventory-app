@@ -15,7 +15,7 @@ export function rememberCatalogFocus() {
     ? { value: active.value, start: active.selectionStart, end: active.selectionEnd }
     : null;
   const previousPath = location.href;
-  return () => {
+  const restore = () => {
     const host = document.getElementById('shop');
     const root = host?.shadowRoot;
     if (!host || !root) return;
@@ -46,4 +46,5 @@ export function rememberCatalogFocus() {
     }
     requestAnimationFrame(restore);
   };
+  return { restore, searchDraft: selection?.value };
 }

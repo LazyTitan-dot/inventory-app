@@ -3,6 +3,7 @@ export type Session = {
   mode: Mode;
   route: Exclude<Route, 'favorite'>;
   value?: string;
+  searchDraft?: string;
   revision: number;
   cart: ReadonlyMap<string, number>;
   favorites: ReadonlySet<string>;

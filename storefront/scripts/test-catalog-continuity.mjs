@@ -116,10 +116,10 @@ async function continuity(ui, status) {
   await expect(page.locator('aside[role="status"]:visible, [role="alert"]:visible:not(#__next-route-announcer__:empty)')).toHaveCount(0);
 }
 
-async function activeSearch({ page, card, cards, feed, refresh }) {
+async function activeSearch({ page, card, cards, feed, refresh }, query = 'iphone') {
   const field = page.locator('#shop [data-search]:visible');
   if (!await field.count()) await page.locator('#shop [data-mobile-search-toggle]:visible').click();
-  await field.fill('iphone');
+  await field.fill(query);
   await field.evaluate(input => input.setSelectionRange(2, 4));
   await expect(cards).toHaveCount(2);
   await expect(field).toHaveAttribute('aria-expanded', 'true');
@@ -127,7 +127,7 @@ async function activeSearch({ page, card, cards, feed, refresh }) {
   await refresh();
   await expect(card(15).locator('.price')).toContainText('30,200');
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('iphone');
+  await expect(field).toHaveValue(query);
   await expect(field).toHaveAttribute('aria-expanded', 'true');
   await expect.poll(() => field.evaluate(input => [input.selectionStart, input.selectionEnd])).toEqual([2, 4]);
 }
@@ -187,6 +187,7 @@ async function stockFailure(ui) {
 const cases = [
   ['home provides a catalog link without campaigns', 503, homeFallback],
   ['active search input retains text, selection and suggestions', 200, activeSearch],
+  ['active search retains space before the next word', 200, ui => activeSearch(ui, 'iphone ')],
   ['campaign 503 on startup', 503, async ui => expect(ui.card(14)).toBeVisible()],
   ['campaign pending on startup', 'pending', async ui => expect(ui.card(14)).toBeVisible()],
   ['campaign 503 on refresh', 200, ui => continuity(ui, 503)],
