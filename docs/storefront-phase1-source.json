@@ -1,0 +1,924 @@
+{
+  "deployment": "dpl_6Tqk4eZDHhS94gbj5zEhW6Uuvqpk",
+  "base": "259488fca62cd40407623d3e0269f265c76f2778",
+  "algorithm": "SHA-1 of file bytes",
+  "files": [
+    {
+      "path": ".gitignore",
+      "github": "6e939c8ccf3e4283e0e3c6ac80422d4a9b86c9f6",
+      "production": "6e939c8ccf3e4283e0e3c6ac80422d4a9b86c9f6",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/api/catalog/description/[id]/route.ts",
+      "github": null,
+      "production": "f19402c7055a806031b5960954c1e7ddeff6c32a",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "app/api/catalog/v1/[...path]/route.ts",
+      "github": "20e171039bb9b6ac63549170b729e72032b43788",
+      "production": "20e171039bb9b6ac63549170b729e72032b43788",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/api/geocode/autocomplete/route.ts",
+      "github": "5271f2aeb6282957139ad4d009b4555ab7782947",
+      "production": "5271f2aeb6282957139ad4d009b4555ab7782947",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/api/geocode/reverse/route.ts",
+      "github": "09c129c64ef3653f9b75d263fb7faeae53fa1b2c",
+      "production": "35407589cb995c522c2477bceecc7a83998af708",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "app/api/orders/v1/route.ts",
+      "github": "8d2f3db4ae128119557dec5fd7dc7dc946ce2571",
+      "production": "8d2f3db4ae128119557dec5fd7dc7dc946ce2571",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/catalogo/page.tsx",
+      "github": "5271233faed86500eb42f20fa596e2d334880ab9",
+      "production": "5271233faed86500eb42f20fa596e2d334880ab9",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/globals.css",
+      "github": "944abd928df7263fae5fe024421bc1ac379995ea",
+      "production": "944abd928df7263fae5fe024421bc1ac379995ea",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/layout.tsx",
+      "github": "1f9d47970036403ee1c1badf6f4f600a14efabae",
+      "production": "c25d19030e5e98590af06d828af882dc2c7e4944",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "app/not-found.tsx",
+      "github": "100a882901da20ba5da749bf243a73197895d01c",
+      "production": "100a882901da20ba5da749bf243a73197895d01c",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "app/opening.css",
+      "github": null,
+      "production": "0c0a2b04c4354a10a8957187e05e3c13ce5521b9",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "app/page.tsx",
+      "github": "4b12644f54e13a8941ba0a92e900f39edb6b2985",
+      "production": "755c51a65e42770226554ef671f3978b4b11effb",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "app/producto/[slug]/page.tsx",
+      "github": "6a59a7c12dace818b9a077852f29d82597197cab",
+      "production": "6a59a7c12dace818b9a077852f29d82597197cab",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "next-env.d.ts",
+      "github": "915946e261450f4fb6aab2ca862c8b440b748240",
+      "production": "915946e261450f4fb6aab2ca862c8b440b748240",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "next.config.ts",
+      "github": "c51ce8bfeb9028fb72c7acc93a606f16c975076a",
+      "production": "c51ce8bfeb9028fb72c7acc93a606f16c975076a",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "package-lock.json",
+      "github": "5cb6d99f6740f25877ed98f5f8630c3bd849b69b",
+      "production": "5cb6d99f6740f25877ed98f5f8630c3bd849b69b",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "package.json",
+      "github": "a5671a85dcaf59f6ee8ebf2600afffa594750468",
+      "production": "a5671a85dcaf59f6ee8ebf2600afffa594750468",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/apple-touch-icon.png",
+      "github": null,
+      "production": "be65c80de863626e2c4134bfb79f7f478a26c6ae",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/brand/apple-wordmark.png",
+      "github": null,
+      "production": "33ffbdd54a4f70e37fd311de38326bb01cee8795",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/brand/frigidaire.png",
+      "github": "bdedbc6b0b1abae823aa10c2be3dba13dd70f325",
+      "production": "bdedbc6b0b1abae823aa10c2be3dba13dd70f325",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/hisense.png",
+      "github": "a0f4e43107a6641b8fb5f6faa6b9c561c24fd1fa",
+      "production": "a0f4e43107a6641b8fb5f6faa6b9c561c24fd1fa",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/lg.png",
+      "github": "7f3b8e3293e33d5dbcbf0d72f8b9a78af9ff2c4c",
+      "production": "7f3b8e3293e33d5dbcbf0d72f8b9a78af9ff2c4c",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/official-v1-header-transparent.png",
+      "github": "221a29c59f137ef66cae3a51109fc833c3ce0e6c",
+      "production": "221a29c59f137ef66cae3a51109fc833c3ce0e6c",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/s-mart-living.png",
+      "github": "221a29c59f137ef66cae3a51109fc833c3ce0e6c",
+      "production": "221a29c59f137ef66cae3a51109fc833c3ce0e6c",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/samsung.png",
+      "github": "927000d2ba547abb12704889a1353b18371c9154",
+      "production": "927000d2ba547abb12704889a1353b18371c9154",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/brand/whirlpool.png",
+      "github": "2729022272bd18a193a2e2dbc54c95d3e82a67ec",
+      "production": "2729022272bd18a193a2e2dbc54c95d3e82a67ec",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/catalog-visuals/home.json",
+      "github": "a480f206118f8b3d02712f646ee1d175acf10c69",
+      "production": "a480f206118f8b3d02712f646ee1d175acf10c69",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/catalog-visuals/shop.json",
+      "github": "23462afe498019244ceb6f24fcbc188cb0331873",
+      "production": "7e47a34ed2d87ffd66a070e83f3e8f5e69709284",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/cat-air.png",
+      "github": "19e87806e52982b813324856e1699871946f5ef9",
+      "production": "19e87806e52982b813324856e1699871946f5ef9",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/cat-fridge.png",
+      "github": "182624aabb21af238739de062c7eb6bb618fcf82",
+      "production": "182624aabb21af238739de062c7eb6bb618fcf82",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/cat-phone.png",
+      "github": "60bfb7603ec16e074069bf41711d920ee2e137df",
+      "production": "60bfb7603ec16e074069bf41711d920ee2e137df",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/cat-stove.png",
+      "github": "0f186a976e702b1664747c20ea294f1628baa3eb",
+      "production": "0f186a976e702b1664747c20ea294f1628baa3eb",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/cat-tv.png",
+      "github": "66545b60222b1f337b8920d8c9f6e635cc76fd47",
+      "production": "66545b60222b1f337b8920d8c9f6e635cc76fd47",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/fleet.jpg",
+      "github": "2a7d007d86a5625c0f6df0b075d84d1c75325cf9",
+      "production": "2a7d007d86a5625c0f6df0b075d84d1c75325cf9",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/hero.png",
+      "github": "871d0b686a3fc8e7e2c7dafd7f7590c173123435",
+      "production": "871d0b686a3fc8e7e2c7dafd7f7590c173123435",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/promo-air.png",
+      "github": "d8cf8131125868df6c7fbe89777d219558743493",
+      "production": "d8cf8131125868df6c7fbe89777d219558743493",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/promo-fridge.png",
+      "github": "67a8031f7d608b224218c4d1ddd673f708221221",
+      "production": "67a8031f7d608b224218c4d1ddd673f708221221",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/editorial/promo-phone.png",
+      "github": "c4751fb5248a2e390f4d968aa56f508b00c0343e",
+      "production": "c4751fb5248a2e390f4d968aa56f508b00c0343e",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/fonts/manrope-OFL.txt",
+      "github": null,
+      "production": "36afb5df32325c5461f5d1076155754c3bf97bb8",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/fonts/manrope-ultra.woff2",
+      "github": null,
+      "production": "498cf8247b4e46a62c6cb00057601c71d50eec34",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/icons/official-v1-full-180.png",
+      "github": "be65c80de863626e2c4134bfb79f7f478a26c6ae",
+      "production": "be65c80de863626e2c4134bfb79f7f478a26c6ae",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/icons/official-v1-symbol-32.png",
+      "github": "eb07fe5b9d8cc86e92b3410f07acccc242c035a3",
+      "production": "eb07fe5b9d8cc86e92b3410f07acccc242c035a3",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/hisense-ac122ce/ac122ce-flujo.webp",
+      "github": null,
+      "production": "a3379895a09e0eb18645c18caa9d5f0abbce1ba4",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/hisense-ac122ce/ac122ce-golden-fin.webp",
+      "github": null,
+      "production": "becb07e5188c19c38644025ec1e9294a8056be53",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/hisense-ac122ce/ac122ce-habitacion.webp",
+      "github": null,
+      "production": "e7ac37976fc2ae45347d2549b21397d05aed5938",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/hisense-ac122ce/official-front.webp",
+      "github": null,
+      "production": "1fd0c81655b84565b29a552c5fdb44db3412052b",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/apple-burgundy-front-back.webp",
+      "github": null,
+      "production": "1ec258b764214af7b792b49035f9eee7189fd1b0",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/burgundy-camara.webp",
+      "github": null,
+      "production": "9d40aac22a7e130f9cdc4bbf299120d19d4ba2b7",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/burgundy-en-estudio.webp",
+      "github": null,
+      "production": "b90e15068cf2957d11a6d41ee961aa2e26cffd61",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/burgundy-pantalla.webp",
+      "github": null,
+      "production": "bf810907ce2fed6b3012c577b41e3881546f1b82",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/burgundy-unboxing.mp4",
+      "github": null,
+      "production": "5557c6156d8c4406204bb7f95a87188400ae002f",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/iphone-18-pro-max-burgundy/burgundy-unboxing.webp",
+      "github": null,
+      "production": "35ce352c49fce58f9895ebee2a48b40787c34fe7",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/samsung-u8000h/crystal-4k.webp",
+      "github": null,
+      "production": "cc29113b3d037416377d8c1d927c0c7d9ce8f70b",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/samsung-u8000h/official-front.jpg",
+      "github": null,
+      "production": "7ff50d27d9e6b33c0637eacc17804847c5c81b1d",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/samsung-u8000h/one-ui-tizen.webp",
+      "github": null,
+      "production": "158e9953b37421e1177f1eda5ebecbcabfc582d8",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/samsung-u8000h/vision-ai-poster.webp",
+      "github": null,
+      "production": "6a1d58cde5cae2fb61388816bc6d31d083411c9a",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "public/story-media/samsung-u8000h/vision-ai.mp4",
+      "github": null,
+      "production": "fdddf9f5586318144178a12d8522c01911e25cbc",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/brand-assets.test.mjs",
+      "github": "faf7ab46d44941758cdd0a804122dd05151376aa",
+      "production": "ae8fcf339dc14985b6e5c30c2cc513a7e4e6b943",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "scripts/campaigns.test.mjs",
+      "github": null,
+      "production": "0821c2152787a398d00a0ec13566854c000f5edf",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/cart-recovery.test.mjs",
+      "github": null,
+      "production": "20d45ca283835426c326d1cf4e161fa4b9e2be32",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/catalog-facets.test.mjs",
+      "github": null,
+      "production": "d7a59c2567eaa64c8b9ce8b63d5b9a638c732d71",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/isolated-origin.cjs",
+      "github": null,
+      "production": "2bbf1ef4e6cc662b9a4fc862831f8af79e2fdd97",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/product-search.test.mjs",
+      "github": null,
+      "production": "da06bfadcf42ac5f95ec85b8685ab269e6bcc225",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/test-cart-recovery.mjs",
+      "github": null,
+      "production": "d44da6b6418517b97e735f05a96d0e30d25f4419",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/test-owner-storefront.mjs",
+      "github": null,
+      "production": "8cc07db3e5169bfd2469dc4a4a592c65952c91e1",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "scripts/test-storefront-opening.mjs",
+      "github": null,
+      "production": "f9452c337e3cd8a7e48b07b0dc7564d949a64c98",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/AddressSearch.tsx",
+      "github": "8febd543f186d172727653fe17740a3b1385c6bb",
+      "production": "4912b60359c2e4db1a71d04c4119683e3b4776d2",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/ApprovedShell.tsx",
+      "github": "226c8bef0bc93c8540da5b603d820db69e8dbd73",
+      "production": "226c8bef0bc93c8540da5b603d820db69e8dbd73",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/BrandCarousel.tsx",
+      "github": "5529d7be7be75eb1df9a4e7bbb91d0829b155023",
+      "production": "5529d7be7be75eb1df9a4e7bbb91d0829b155023",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/CatalogFacets.tsx",
+      "github": null,
+      "production": "96c32c701f5704232a8041b66ba11afc1a6a64b1",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/CheckoutDraft.ts",
+      "github": null,
+      "production": "c0d3168e207b6390422d7089115e222f03fd21b9",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/CheckoutSector.tsx",
+      "github": null,
+      "production": "1f1789a8e6fdcb7f7ebcc262bf94cd8191508dce",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/CommercialSession.tsx",
+      "github": "7fb02ad0c6d5bf59427e95621e644d397bab7b11",
+      "production": "7fbde927c39102913d7022f8381224d41195e93c",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/DeliveryLocation.tsx",
+      "github": "9e068079b55807a714f171c54fcc45d1abbd06ba",
+      "production": "68c06589c9cf60772c39d84b1ac3f319454170d4",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/EnhancedDescription.tsx",
+      "github": null,
+      "production": "e2e6acd419ecd5740679f8c04b8eaa39f0524c1e",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/HisenseUltraDetails.tsx",
+      "github": null,
+      "production": "30462eeba7395e33e514242cb4b1419f32e7a7ed",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/HomeEditorial.tsx",
+      "github": "3617edb4da6d75181bbc352d2a328651d0156770",
+      "production": "4ae254e89a6e46c842249cab2e4364f20bfe3663",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/IphoneUltraDetails.tsx",
+      "github": null,
+      "production": "d10716d88d0163222c048f9aed77f987581fa3ca",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/ManagedCampaign.tsx",
+      "github": "e329d565b857fa3a60ae892e0e738d91a51df451",
+      "production": "e329d565b857fa3a60ae892e0e738d91a51df451",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/NativeCatalog.tsx",
+      "github": "0dfb0983c89491493a3626e49dfd33fc40b3832a",
+      "production": "f48e482a0a83e3975af18f2fb8ac5b27e3e626c0",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/NativeCommerce.tsx",
+      "github": "a1f189c3434c418fdb6654b436184ad2374e5e48",
+      "production": "7e53e4d3aef70d4ec36018d759518716a6fa0486",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/NativeEvents.tsx",
+      "github": "3a78a057898ce18b90c63e803020f15b410e8980",
+      "production": "3a78a057898ce18b90c63e803020f15b410e8980",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/NativeHome.tsx",
+      "github": "eedc404a994435a8cf032b59e3f430ce9f746366",
+      "production": "e08e29d296c8d59810f5ecaa3e497931526b5e96",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/ProductSearchSuggestions.tsx",
+      "github": null,
+      "production": "09386b0c7776734f4811ff61966c21d93f731a69",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/SamsungMeasurements.tsx",
+      "github": null,
+      "production": "9f33aed0871a56b6c96a3605a171d1231c8bacef",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/SamsungUltraDetails.tsx",
+      "github": null,
+      "production": "f372aa2b948427a3ee2816030ef46ee429f2cdb4",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/SessionShell.tsx",
+      "github": "15ccaa23de9a16c8c41c1581b354e01b2531a75f",
+      "production": "6bbefefd0e7958fd8b89120a4a30d74a207a6f5f",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/ShopControlsShell.tsx",
+      "github": "4e0cc4616536d1f782c4aa88eac5701c0888c947",
+      "production": "f80c9b5cd80964f7dda35d3930c5c3e7eb4c5bb8",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/Storefront.tsx",
+      "github": "714940e9d6ef8f4ff657c19e55f775b2e7b17b3d",
+      "production": "e2ebf7d7bf8203ca901ada06a8687cfc016e5330",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/StorefrontOpening.tsx",
+      "github": null,
+      "production": "d2850d238d4244e58cb11debd56857dd9dfcba00",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/WebOrderForm.tsx",
+      "github": "0dae394e2ff4b14e076caea8cc6492d3376be96f",
+      "production": "b0a5df980ffadfdacf57bb862a62e8335c33936e",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/components/checkoutStyles.ts",
+      "github": null,
+      "production": "cd46da05babad9ddf066b9c43215d4cc2e0cf09d",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/hisenseUltraStyles.ts",
+      "github": null,
+      "production": "92e5b00a27417f647430708e53cad1652a53f3bd",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/iphoneUltraStyles.ts",
+      "github": null,
+      "production": "4fab004e0fb19f49323e51828f06467d4db7d118",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/orderFulfillment.ts",
+      "github": null,
+      "production": "af37a7f1ef8b57282c9e462549305196db6dbd00",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/samsungProductStyles.ts",
+      "github": null,
+      "production": "f19e64aa5959e08a24ef716a5064a65ee1f255f5",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/components/useMobileHeaderSearch.ts",
+      "github": "2aedb786a45280c469e15e505729b0817a746840",
+      "production": "2aedb786a45280c469e15e505729b0817a746840",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/useMobileViewerZoom.ts",
+      "github": "fc8862b562f5dc99800802397a340fb4915a22bb",
+      "production": "fc8862b562f5dc99800802397a340fb4915a22bb",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/components/useShopBrowserEffects.ts",
+      "github": "3b68d949a1bb15302756c7786ac11f11069fbcd2",
+      "production": "3b68d949a1bb15302756c7786ac11f11069fbcd2",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/campaigns.ts",
+      "github": "f98e9a25ebc9544ab23a5baf573f609d1820488a",
+      "production": "f98e9a25ebc9544ab23a5baf573f609d1820488a",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/content.ts",
+      "github": "06cfdf2f7dc23b084f7b3dd302957ff222791286",
+      "production": "ad56faeba971eab140a87b142d5e3c91f7b1a9e1",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/contract.ts",
+      "github": "6f3519dfd0ab6edf6c7abc455b872038ac5bed6b",
+      "production": "6f3519dfd0ab6edf6c7abc455b872038ac5bed6b",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/payload.ts",
+      "github": "8e5edb3912e10b09ad0e4cf6f87474978e0a00be",
+      "production": "a25a99d14d7a03dd268172cb5a56b6c65175a28d",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/repository.ts",
+      "github": "6006519343c971b7c53c6ac4ad5f98b090b1772f",
+      "production": "6ef515e83aaae632221ab4c77bc3013d7cc66155",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/data/commercial/revalidation.ts",
+      "github": "40354b74905dd2c164190e0cc62ea867345e1d2a",
+      "production": "40354b74905dd2c164190e0cc62ea867345e1d2a",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/data/contracts.ts",
+      "github": "73f3a0c7c8caeff6357d20734c182e347a1b9801",
+      "production": "425c7ca3c61c4195b7e0b2b68e530e7a930157cf",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/data/editorial.ts",
+      "github": "fb354dbf13c000b3c3135f522b46cd6739d856f1",
+      "production": "fb354dbf13c000b3c3135f522b46cd6739d856f1",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/data/enhanced.ts",
+      "github": null,
+      "production": "1f3cd78734ae3addd71d4657d5b2301ad7a9ce5e",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/hisense-ultra.ts",
+      "github": null,
+      "production": "1e481e845b7972735f0a7840b9604b2a883a1939",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/iphone-ultra.ts",
+      "github": null,
+      "production": "53d88c4aea8f993296a81318cc6213cbbfc6677b",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/product-search.ts",
+      "github": null,
+      "production": "8faee74c390dcb66d8a8c4106f4cb6a372539916",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/rd-sectors.json",
+      "github": null,
+      "production": "dc4e270918f56ccecddfc0e1a27de35effce96b3",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/rd-sectors.sources.md",
+      "github": null,
+      "production": "a1b39545878369c22c800c68b69b0cfc175e1288",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/samsung-u8000h.ts",
+      "github": null,
+      "production": "1cf9053141e3dac1ea3751737c4713582c1834e9",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/data/story-media.ts",
+      "github": null,
+      "production": "15ffa536e893ee350d6698fab4efec3f57a5d338",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/integration/cart-recovery.ts",
+      "github": null,
+      "production": "7d5f33cfc1ec147e73db215a1f368ecfcefb2670",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/integration/catalog-facets.ts",
+      "github": null,
+      "production": "e43e7b606120e27681048017fed6fb9dc9bc56ca",
+      "status": "added",
+      "verified": true
+    },
+    {
+      "path": "src/integration/catalog-flow-model.ts",
+      "github": "9c212a0db87f9ca57c62b1c8d67a1e31961be4fb",
+      "production": "f6bf8e3b62c6fd7e18b943045a38ffa7e7c74b5e",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/integration/controller.ts",
+      "github": "8683164773e742c66e39ad38ee70455b7620a81b",
+      "production": "8683164773e742c66e39ad38ee70455b7620a81b",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/gallery-model.ts",
+      "github": "0c2b88f0bf67ae73e94c733f56a3d7c8f87a0b39",
+      "production": "0c2b88f0bf67ae73e94c733f56a3d7c8f87a0b39",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/home-model.ts",
+      "github": "efd59d200b2defec98e749b829d743d7b3de6d09",
+      "production": "efd59d200b2defec98e749b829d743d7b3de6d09",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/product-links.ts",
+      "github": "e55f9f3ef67f78fe406c1bff066ee3e7e89b3d7c",
+      "production": "e55f9f3ef67f78fe406c1bff066ee3e7e89b3d7c",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/session-model.ts",
+      "github": "c67608ae49db42ce4ebe7bb3992eb11a73cd2c43",
+      "production": "c67608ae49db42ce4ebe7bb3992eb11a73cd2c43",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/session.ts",
+      "github": "c7c0ec990f6df41f68ec8d86f70fd60495a5bb7d",
+      "production": "b023605b55723e5103e9181671c07e611b1838df",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/integration/shadow-home.ts",
+      "github": "b6793b03bc25dbc349f6fa66e7650bf02846b469",
+      "production": "b6793b03bc25dbc349f6fa66e7650bf02846b469",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/shadow-shop.ts",
+      "github": "b73a4200c82fab0a46d2a4852da8947624c95c0d",
+      "production": "b73a4200c82fab0a46d2a4852da8947624c95c0d",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "src/integration/shop-actions.ts",
+      "github": "5e69e25cfdfc57edd108e8fa746c457c6e9203d7",
+      "production": "1618c5af76478c696f35070d4fca799fc9ddd43e",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/integration/use-shop-actions.ts",
+      "github": "cefe974834723be094dac6d95393ecd025ce8585",
+      "production": "fec81d9ebd5b22a9fd629b98a9880ca4f056dece",
+      "status": "modified",
+      "verified": true
+    },
+    {
+      "path": "src/server/catalog-origin.ts",
+      "github": "3e8882be2749588b1b5c9ac830722597dfea108b",
+      "production": "3e8882be2749588b1b5c9ac830722597dfea108b",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "tsconfig.json",
+      "github": "0e09c274a0c8b983907058efc865c4851a22be71",
+      "production": "0e09c274a0c8b983907058efc865c4851a22be71",
+      "status": "unchanged",
+      "verified": true
+    },
+    {
+      "path": "vercel.json",
+      "github": "dc5bc4adce06a09cb8633d1f5f9e10070cf293c2",
+      "production": "dc5bc4adce06a09cb8633d1f5f9e10070cf293c2",
+      "status": "unchanged",
+      "verified": true
+    }
+  ]
+}

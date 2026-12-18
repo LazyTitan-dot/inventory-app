@@ -1,5 +1,6 @@
 {
   "framework": "vite",
+  "ignoreCommand": "git log -1 --format=%s | grep -Fq '[storefront-only]'",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm ci",
