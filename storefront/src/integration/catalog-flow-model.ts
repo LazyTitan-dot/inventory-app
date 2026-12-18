@@ -1,7 +1,9 @@
+import { facetKeys, type FacetKey, type Facets } from './catalog-facets';
 import type { Product } from '../data/contracts';
 import { brandsFor, changeBrand, changeQuantity } from './shop-actions';
 export type Draft = {
   brands: readonly string[];
+  facets: Facets;
   cat: string;
   budget: number;
   onlyAvailable: boolean;
@@ -33,6 +35,7 @@ export type CatalogFlowAction =
   | { type: 'flow-patch'; patch: Partial<FlowState> }
   | { type: 'draft-patch'; patch: Partial<Draft> }
   | { type: 'brand'; brand: string; selected: boolean; draft: boolean }
+  | { type: 'facet'; key: FacetKey; value?: string; draft: boolean }
   | { type: 'category'; category: string; draft: boolean }
   | { type: 'filter-reset' }
   | { type: 'filter-remove'; key: string }
@@ -49,6 +52,7 @@ export type CatalogFlowAction =
   | { type: 'commerce-step'; step: string };
 const defaults = (): Draft => ({
   brands: [],
+  facets: {},
   cat: 'Todos',
   budget: 80000,
   onlyAvailable: false,
@@ -73,6 +77,7 @@ export const initialCatalogFlow = (): CatalogFlow => ({
 function draftOf(s: FilterState): Draft {
   return {
     brands: [...s.brands],
+    facets: { ...s.facets },
     cat: s.cat,
     budget: s.budget,
     onlyAvailable: s.onlyAvailable,
@@ -106,11 +111,20 @@ export function reduceCatalogFlow(
       const brands = changeBrand(target.brands, a.brand, a.selected);
       return a.draft ? draft({ brands }) : filter({ brands });
     }
+    case 'facet': {
+      const target = a.draft ? v.draft : f;
+      if (!target) return s;
+      const facets = { ...target.facets };
+      if (a.value) facets[a.key] = a.value;
+      else delete facets[a.key];
+      return a.draft ? draft({ facets }) : filter({ facets });
+    }
     case 'category': {
       const target = a.draft ? v.draft : f;
       if (!target) return s;
       const patch = {
         cat: a.category,
+        facets: target.cat === a.category ? target.facets : {},
         brands: target.brands.filter((b) => brandsFor(products, a.category).includes(b)),
       };
       return a.draft ? draft(patch) : filter(patch);
@@ -121,9 +135,15 @@ export function reduceCatalogFlow(
       const k = a.key;
       if (k.startsWith('brand:'))
         return filter({ brands: f.brands.filter((b) => b !== k.slice(6)) });
+      const facet = k.slice(6) as FacetKey;
+      if (k.startsWith('facet:') && facetKeys.includes(facet)) {
+        const facets = { ...f.facets };
+        delete facets[facet];
+        return filter({ facets });
+      }
       switch (k) {
         case 'cat':
-          return filter({ cat: 'Todos' });
+          return filter({ cat: 'Todos', facets: {} });
         case 'budget':
           return filter({ budget: 80000 });
         case 'available':

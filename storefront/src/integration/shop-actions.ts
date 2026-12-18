@@ -1,7 +1,10 @@
+import { facetKeys, productFacets, type FacetKey, type Facets } from './catalog-facets';
+import { productMatchesSearch } from '../data/product-search';
 import type { Product } from '../data/contracts';
 export interface Filters {
   cat: string;
   brands: readonly string[];
+  facets?: Facets;
   budget: number;
   onlyAvailable: boolean;
   offers: boolean;
@@ -22,15 +25,18 @@ export type NativeAction =
   | { type: 'catalog-view'; value: 'grid' | 'list' }
   | { type: 'catalog-clear-search' }
   | { type: 'brand'; brand: string; selected: boolean }
+  | { type: 'catalog-facet'; key: FacetKey; value?: string }
   | { type: 'category'; category: string }
   | { type: 'filter-remove'; key: string }
   | { type: 'filter-reset' }
   | { type: 'favorite'; id: string }
   | { type: 'product'; id: string; assistant?: boolean }
+  | { type: 'detail-variant'; id: string }
   | { type: 'detail-back' }
   | { type: 'detail-zoom' }
   | { type: 'detail-save' }
   | { type: 'detail-add' }
+  | { type: 'card-add'; id: string }
   | { type: 'checkout'; action: CheckoutAction }
   | { type: 'cart-quantity'; id: string; delta: -1 | 1 }
   | { type: 'cart-remove'; id: string };
@@ -43,19 +49,31 @@ export const normalize = (v: unknown) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 export function selectProducts(products: readonly Product[], f: Filters) {
-  const tokens = normalize(f.search).split(' ').filter(Boolean);
+  const activeFacets = facetKeys.filter((key) => f.facets?.[key]);
   const result = products.filter((p) => {
-    const hay = normalize([p.name, p.spec, p.cat, p.brand].join(' '));
+    const specs = activeFacets.length ? productFacets(p) : {};
     return (
       (f.cat === 'Todos' || p.cat === f.cat) &&
       (!f.brands?.length || f.brands.includes(p.brand)) &&
       (f.budget >= 80000 || p.price <= f.budget) &&
       (!f.onlyAvailable || p.available) &&
       (!f.offers || p.offer) &&
-      tokens.every((t) => hay.includes(t))
+      activeFacets.every((key) => specs[key] === f.facets?.[key]) &&
+      productMatchesSearch(p, f.search)
     );
   });
-  if (f.sort === 'priceAsc') result.sort((a, b) => a.price - b.price);
+  if (f.sort === 'featured') {
+    // The feed already carries the Inventory Manager positions. The stable
+    // partition keeps that ordering within the featured and regular groups.
+    result.sort((a, b) => Number(b.featured === true) - Number(a.featured === true));
+  } else if (f.sort === 'newest') {
+    const stamp = (p: Product) => {
+      const time = p.publishedAt ? Date.parse(p.publishedAt) : Number.NaN;
+      return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
+    };
+    result.sort((a, b) => (stamp(b) - stamp(a)) || 0);
+  }
+  else if (f.sort === 'priceAsc') result.sort((a, b) => a.price - b.price);
   else if (f.sort === 'priceDesc') result.sort((a, b) => b.price - a.price);
   else if (f.sort === 'name') result.sort((a, b) => a.name.localeCompare(b.name, 'es'));
   return result;

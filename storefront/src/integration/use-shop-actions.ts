@@ -1,3 +1,4 @@
+import { catalogFromLocation, catalogOptions, catalogPath } from './catalog-facets';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import type { Product } from '../data/contracts';
@@ -5,6 +6,7 @@ import type { CatalogFlowStore, CatalogFlowAction } from './catalog-flow-model';
 import type { SessionBridge } from './session';
 import { changeQuantity, type NativeDispatch, type CheckoutAction } from './shop-actions';
 import type { Mode, Route } from './controller';
+import { samsungSize, samsungU8000h } from '../data/samsung-u8000h';
 import { galleryImages } from './gallery-model';
 import { productPath, productAtPath } from './product-links';
 export type ShopApi = {
@@ -31,7 +33,15 @@ export function useShopActions(o: ShopActionOptions) {
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel);
   const flow = () => store.getSnapshot().flow;
   const state = () => store.getSnapshot().state;
-  const send = (a: CatalogFlowAction) => store.dispatch(a);
+  const send = (a: CatalogFlowAction) => {
+    const next = store.dispatch(a);
+    if ((a.type === 'filter-patch' && Object.keys(a.patch).some((k) => k !== 'mode')) ||
+        a.type === 'filter-reset' || a.type === 'filter-remove' || a.type === 'sheet-apply' ||
+        ((a.type === 'brand' || a.type === 'category' || a.type === 'facet') && !a.draft)) {
+      syncLocation(true);
+    }
+    return next;
+  };
   const patch = (p: Partial<ReturnType<typeof flow>>) => send({ type: 'flow-patch', patch: p });
   const commit = (fn: () => void) => flushSync(fn);
   const focus = (sel: string) => q(sel)?.focus({ preventScroll: true });
@@ -61,7 +71,7 @@ export function useShopActions(o: ShopActionOptions) {
   const historyPending = React.useRef(false);
   const restoring = React.useRef(false);
   const mounted = React.useRef(false);
-  const syncLocation = () => {
+  const syncLocation = (facetChange = false) => {
     if (historyPending.current) return;
     historyPending.current = true;
     queueMicrotask(() => {
@@ -71,7 +81,7 @@ export function useShopActions(o: ShopActionOptions) {
       const home = session.read().route === 'home';
       const view = home ? 'home' : f.commerceActive ? 'cart' : f.currentProduct ? 'detail' : 'catalog';
       const path = home ? '/' : view === 'detail' && f.currentProduct
-        ? productPath(f.currentProduct, products) : '/catalogo';
+        ? productPath(f.currentProduct, products) : view === 'cart' ? '/catalogo' : catalogPath(state());
       if (!path) return;
       const current = window.location.pathname + window.location.search;
       const priorView = window.history.state?.smlView;
@@ -84,7 +94,11 @@ export function useShopActions(o: ShopActionOptions) {
         if (!priorView) window.history.replaceState({ smlView: view }, '', path);
         return;
       }
-      window.history.pushState({ smlView: view }, '', path);
+      if (facetChange && priorView === 'catalog' && view === 'catalog') {
+        window.history.replaceState({ smlView: view }, '', path);
+      } else {
+        window.history.pushState({ smlView: view }, '', path);
+      }
     });
   };
   const back = (restore = true) => {
@@ -185,6 +199,15 @@ export function useShopActions(o: ShopActionOptions) {
     send({ type: 'filter-patch', patch: { mode: m } });
   };
   const go = (kind: Route, value?: string) => {
+    if (kind === 'category' && value === catalogFromLocation) {
+      const filtersFromLink = catalogOptions(window.location.href, products);
+      if (flow().commerceActive) exitCommerce();
+      send({ type: 'filter-patch', patch: filtersFromLink });
+      back();
+      filters();
+      syncLocation();
+      return;
+    }
     if (kind === 'favorite') {
       if (value) toggle(value);
       return;
@@ -229,11 +252,8 @@ export function useShopActions(o: ShopActionOptions) {
         syncLocation();
       } else if (event.state?.smlView === 'cart') {
         route('carrito');
-      } else if (session.read().route !== 'home' && !flow().commerceActive) {
-        back();
-        syncLocation();
       } else {
-        route('category', 'Todos');
+        route('category', catalogFromLocation);
       }
     };
     window.addEventListener('popstate', pop);
@@ -319,6 +339,12 @@ export function useShopActions(o: ShopActionOptions) {
           draft: !!(f.draft && source.closest('#mobileFilterSheet')),
         });
         return;
+      case 'catalog-facet':
+        send({
+          type: 'facet', key: action.key, value: action.value,
+          draft: !!(f.draft && source.closest('#mobileFilterSheet')),
+        });
+        return;
       case 'category':
         if (f.commerceActive) exitCommerce();
         if (!f.draft) back(false);
@@ -348,6 +374,15 @@ export function useShopActions(o: ShopActionOptions) {
       case 'product':
         openDetail(action.id, source.closest('.phone') ? 'mobile' : 'desktop');
         return;
+      case 'detail-variant': {
+        const next = products.find(item => item.id === action.id);
+        if (!f.currentProduct || !next || next.id === f.currentProduct.id ||
+          next.productId !== samsungU8000h || f.currentProduct.productId !== next.productId) return;
+        commit(() => patch({currentProduct: next, galleryView: Math.min(f.galleryView, galleryImages(next).length - 1),
+          qty: Math.max(1, Math.min(f.qty, next.maxQuantity ?? 9))}));
+        syncLocation();
+        return;
+      }
       case 'detail-back':
         back();
         return;
@@ -357,19 +392,31 @@ export function useShopActions(o: ShopActionOptions) {
       case 'detail-save':
         if (f.currentProduct) toggle(f.currentProduct.id);
         return;
+      case 'card-add': {
+        const p = products.find((item) => item.id === action.id);
+        if (!p?.available) return;
+        const before = session.read().cart.get(p.id) ?? 0;
+        if (before >= (p.maxQuantity ?? 9)) {
+          toast('Límite de unidades disponibles.');
+          return;
+        }
+        cartSet(p.id, before + 1);
+        toast('1 unidad añadida al carrito');
+        return;
+      }
       case 'detail-add':
         if (f.currentProduct?.available) {
           const p = f.currentProduct;
           const before = session.read().cart.get(p.id) || 0;
           const added = Math.max(0, Math.min(f.qty, (p.maxQuantity ?? 9) - before));
-          if (p.source === 'commercial' && !added) {
+          if (!added) {
             toast('Límite de unidades disponibles.');
             return;
           }
           cartSet(p.id, before + added);
-          const n = p.source === 'commercial' ? added : f.qty;
-          toast(`${n} ${n === 1 ? 'unidad añadida' : 'unidades añadidas'} al carrito`);
-          openCommerce();
+          const size = p.productId === samsungU8000h ? samsungSize(p.variantName || p.name) : null;
+          toast(size ? `Samsung U8000H de ${size}″ · ${added} ${added === 1 ? 'unidad añadida' : 'unidades añadidas'} al carrito`
+            : `${added} ${added === 1 ? 'unidad añadida' : 'unidades añadidas'} al carrito`);
         }
         return;
       case 'checkout':
@@ -421,5 +468,5 @@ export function useShopActions(o: ShopActionOptions) {
     stepViewer,
     zoom: () => patch({ viewerZoomed: !flow().viewerZoomed }),
   };
-  return { dispatch, submenu, viewer, shell };
+  return { dispatch, submenu, viewer, shell, notify: toast };
 }

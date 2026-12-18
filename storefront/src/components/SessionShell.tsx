@@ -14,6 +14,10 @@ import type { Product } from '../data/contracts';
 interface ShellOptions {
   initialSession?: Session;
   onSession: (bridge: SessionBridge) => void;
+  saveCart?: (cart: Session['cart']) => void;
+  firstPaintPending?: boolean;
+  onPaint?: () => void;
+  onMountError?: () => void;
   homePayload: HomePayload;
   shopPayload: HomePayload;
 }
@@ -21,7 +25,7 @@ export function SessionShell(options: ShellOptions) {
   const [shopView, setShopView] = useState<{ node: HTMLElement; element: React.ReactNode } | null>(
     null,
   );
-  const { state, bridge } = useStoreSession(options.initialSession);
+  const { state, bridge } = useStoreSession(options.initialSession, options.saveCart);
   const homeEl = useRef<HTMLDivElement>(null),
     shopEl = useRef<HTMLDivElement>(null),
     shop = useRef<ShopApi | null>(null),
@@ -84,7 +88,9 @@ export function SessionShell(options: ShellOptions) {
         disposeShop = mountedShop.dispose;
         onReady();
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
+        if (!alive) return;
+        if (options.onMountError) options.onMountError();
+        else setError(e instanceof Error ? e.message : String(e));
       }
     })();
     return () => {
@@ -97,6 +103,9 @@ export function SessionShell(options: ShellOptions) {
       setShopView(null);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (ready && homeView && shopView && options.firstPaintPending) options.onPaint?.();
+  }, [ready, homeView, shopView, options.firstPaintPending, options.onPaint]);
   const inHome = state.route === 'home';
   useLayoutEffect(() => {
     if (state.mode === 'iphone') window.scrollTo(0, 0);
@@ -129,6 +138,8 @@ export function SessionShell(options: ShellOptions) {
       {error ? <p role="alert">{error}</p> : null}
       <main
         id="frames"
+        data-first-paint={options.firstPaintPending ? 'pending' : undefined}
+        inert={options.firstPaintPending || undefined}
         data-react-portals={(shopView ? 1 : 0) + (homeView ? 1 : 0)}
         data-catalog-mode="commercial"
         data-ready={ready ? 'true' : 'false'}
@@ -156,6 +167,14 @@ export function SessionShell(options: ShellOptions) {
             mode={state.mode}
             session={bridge.snapshot()}
             onRoute={(kind, value) => routeRef.current(kind, value)}
+            onAdd={(id) => {
+              const p = (options.shopPayload.products as Product[]).find((item) => item.id === id);
+              if (!p?.available) return 'Producto agotado';
+              const before = bridge.read().cart.get(id) ?? 0;
+              if (before >= (p.maxQuantity ?? 9)) return 'Límite de unidades disponibles.';
+              bridge.dispatch({ type: 'cart-set', id, quantity: before + 1 });
+              return '1 unidad añadida al carrito';
+            }}
           />,
           homeView.body,
           'homepage',

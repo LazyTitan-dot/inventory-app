@@ -1,20 +1,26 @@
 'use client';
+import { catalogFromLocation } from '../integration/catalog-facets';
 import * as React from 'react';
 import type { HomePayload } from '../integration/shadow-home';
-import type { Session } from '../integration/session-model';
+import { initialSession, type Session } from '../integration/session-model';
+import { cartFromBrowser, saveCartToBrowser, sameCart } from '../integration/cart-recovery';
+import { CheckoutDraftContext, emptyCheckoutDraft } from './CheckoutDraft';
 import type { SessionBridge } from '../integration/session';
 import type { CommercialSnapshot } from '../data/commercial/contract';
 import { validateSnapshot } from '../data/commercial/repository';
 import { commercialPayloads } from '../data/commercial/payload';
 import { sameCatalog, reconcileSession, REVALIDATE_MS } from '../data/commercial/revalidation';
 import { SessionShell } from './SessionShell';
+import { StorefrontOpening } from './StorefrontOpening';
 import { productAtPath } from '../integration/product-links';
 import { CampaignContext, readCampaigns, type Campaigns } from '../data/commercial/campaigns';
+import { inStockCampaigns } from '../data/commercial/content';
 interface Props {
   catalog?: boolean;
   productSlug?: string;
-  home: HomePayload;
-  shop: HomePayload;
+  home?: HomePayload;
+  shop?: HomePayload;
+  visualError?: boolean;
   read: () => Promise<CommercialSnapshot>;
 }
 interface Current {
@@ -22,23 +28,29 @@ interface Current {
   revision: number;
   seed?: Session;
 }
-export function CommercialSession({ home, shop, read, catalog = false, productSlug }: Props) {
+export function CommercialSession({ home, shop, visualError, read, catalog = false, productSlug }: Props) {
   const [current, setCurrent] = React.useState<Current | null>(null),
     [failed, setFailed] = React.useState(false),
     [notice, setNotice] = React.useState('');
+  const [draft, setDraft] = React.useState(emptyCheckoutDraft);
+  const [painted, setPainted] = React.useState(false);
+  const [shellError, setShellError] = React.useState(false);
+  const unavailable = visualError || shellError;
   const [campaigns, setCampaigns] = React.useState<Campaigns | null>(null);
   const latest = React.useRef<Current | null>(null),
     session = React.useRef<SessionBridge | null>(null),
     saved = React.useRef<Session | undefined>(undefined),
-    refresh = React.useRef<() => void>(() => {});
+    refresh = React.useRef<() => Promise<void>>(async () => {});
   React.useEffect(() => {
     let active = true,
-      busy = false,
       failedLast = false;
+    let inFlight: Promise<void> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const update = async () => {
-      if (!active || busy) return;
-      busy = true;
+    const update = () => {
+      if (!active) return Promise.resolve();
+      return inFlight ??= runUpdate();
+    };
+    const runUpdate = async () => {
       try {
         const [snapshot, content] = await Promise.all([read(), readCampaigns()]);
         const data = validateSnapshot(snapshot);
@@ -47,12 +59,13 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
         if (!latest.current || failedLast || !sameCatalog(latest.current.data, data)) {
           const previous = session.current?.read() ?? saved.current;
           const initial = latest.current === null && !failedLast;
+          const before = previous ?? { ...initialSession(), cart: cartFromBrowser() };
           const next = {
             data,
             revision: (latest.current?.revision ?? 0) + 1,
-            seed: reconcileSession(previous, data),
+            seed: reconcileSession(before, data),
           };
-          if (initial && !previous) {
+          if (!previous) {
             next.seed.mode = window.innerWidth <= 830 ? 'iphone' : 'desktop';
           }
           // Revalidation must retain a published detail instead of sending customers home.
@@ -61,15 +74,28 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
           if (variant) {
             next.seed.route = 'detail';
             next.seed.value = variant.id;
+          } else if (window.location.pathname === '/catalogo') {
+            if (window.history.state?.smlView === 'cart') {
+              next.seed.route = 'carrito';
+            } else {
+              next.seed.route = 'category';
+              next.seed.value = catalogFromLocation;
+            }
           } else if (window.location.pathname.startsWith('/producto/') ||
-              (initial && !previous && (catalog || productSlug || window.location.pathname === '/catalogo'))) {
+              (initial && !previous && (catalog || productSlug))) {
             next.seed.route = 'category';
             next.seed.value = 'Todos';
+          } else if (window.location.pathname === '/') {
+            next.seed.route = 'home';
           }
           session.current = null;
           latest.current = next;
           setCurrent(next);
-          if (!initial) setNotice('El catálogo se actualizó. Revisa los precios y las cantidades.');
+          if (!sameCart(before.cart, next.seed.cart)) {
+            setNotice('Ajustamos tu carrito a las existencias actuales. Revisa los artículos y cantidades.');
+          } else if (!initial) {
+            setNotice('El catálogo se actualizó. Revisa los precios y las cantidades.');
+          }
         }
         failedLast = false;
         setFailed(false);
@@ -80,16 +106,17 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
         failedLast = true;
         setFailed(true);
         setCurrent(null);
+        setPainted(false);
         setNotice('');
       } finally {
-        busy = false;
+        inFlight = undefined;
         if (active) {
           clearTimeout(timer);
           timer = setTimeout(update, REVALIDATE_MS);
         }
       }
     };
-    refresh.current = () => void update();
+    refresh.current = update;
     const focus = () => {
       if (document.visibilityState === 'visible') void update();
     };
@@ -101,22 +128,26 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
       clearTimeout(timer);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);
-      refresh.current = () => {};
+      refresh.current = async () => {};
     };
   }, [read, catalog, productSlug]);
+  const liveCampaigns = campaigns && current ? inStockCampaigns(campaigns, current.data.products) : null;
+  const showShell = !failed && !unavailable && current && home && shop;
   return (
     <>
-      {failed ? (
-        <main role="alert" style={{ padding: 24 }}>
-          <h1>Catálogo comercial no disponible</h1>
-          <p>Vuelve a intentarlo para consultar el catálogo actualizado.</p>
-          <button onClick={() => refresh.current()}>Reintentar</button>
-        </main>
-      ) : !current ? (
-        <p role="status">Cargando catálogo…</p>
-      ) : (
+      {(!showShell || !painted) && (
+        <StorefrontOpening
+          catalog={catalog}
+          product={!!productSlug}
+          products={current?.data.products}
+          campaigns={liveCampaigns}
+          error={failed || unavailable}
+          retry={() => unavailable ? window.location.reload() : refresh.current()}
+        />
+      )}
+      {showShell && (
         <>
-          {notice && (
+          {notice && painted && (
             <aside
               role="status"
               style={{ padding: '6px 10px', fontSize: 12, background: '#e7f3f8' }}
@@ -124,26 +155,27 @@ export function CommercialSession({ home, shop, read, catalog = false, productSl
               {notice} <button onClick={() => setNotice('')}>Cerrar</button>
             </aside>
           )}
-          <CampaignContext.Provider
-            value={
-              campaigns
-                ? {
-                    ...campaigns,
-                    variant: (slug) => current.data.products.find((p) => p.slug === slug)?.id,
-                  }
-                : null
-            }
-          >
-            <SessionShell
-              key={current.revision}
-              {...commercialPayloads(home, shop, current.data)}
-              initialSession={current.seed}
-              onSession={(bridge) => {
-                session.current = bridge;
-                saved.current = bridge.read();
-              }}
-            />
-          </CampaignContext.Provider>
+          <CheckoutDraftContext.Provider value={{ draft, setDraft, reviewCart: () => refresh.current() }}>
+            <CampaignContext.Provider value={liveCampaigns}>
+              <SessionShell
+                key={current.revision}
+                {...commercialPayloads(home, shop, current.data)}
+                initialSession={current.seed}
+                saveCart={(cart) => {
+                  saveCartToBrowser(cart);
+                  if (!cart.size) setDraft(emptyCheckoutDraft());
+                }}
+                firstPaintPending={!painted}
+                onPaint={() => setPainted(true)}
+                onMountError={() => setShellError(true)}
+                onSession={(bridge) => {
+                  session.current = bridge;
+                  saved.current = bridge.read();
+                  saveCartToBrowser(saved.current.cart);
+                }}
+              />
+            </CampaignContext.Provider>
+          </CheckoutDraftContext.Provider>
         </>
       )}
     </>

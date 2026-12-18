@@ -12,6 +12,7 @@ export interface Product {
   images?: readonly string[];
   source?: 'commercial';
   productId?: string;
+  publishedAt?: string;
   slug?: string;
   variantId?: string;
   variantName?: string;

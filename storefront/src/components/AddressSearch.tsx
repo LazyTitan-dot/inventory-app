@@ -11,13 +11,14 @@ const css=`
 .address-search-results button small{color:#506782}
 `;
 function precisionLabel(p:string){return ['building','amenity'].includes(p)?'Edificio o lugar · verifica el punto':p==='street'?'Calle · ajusta el marcador':'Zona aproximada · ajusta el marcador';}
-export function AddressSearch({onSelect,disabled=false}:{onSelect:(choice:AddressChoice)=>void;disabled?:boolean}){
- const [query,setQuery]=useState(''),[active,setActive]=useState(false),[results,setResults]=useState<AddressChoice[]>([]),[status,setStatus]=useState('');
+export function AddressSearch({value,onChange,onSelect,disabled=false,outside=false}:{outside?:boolean;value:string;onChange:(value:string)=>void;onSelect:(choice:AddressChoice)=>void;disabled?:boolean}){
+ const [active,setActive]=useState(false),[results,setResults]=useState<AddressChoice[]>([]),[status,setStatus]=useState('');
  const cache=useRef(new Map<string,AddressChoice[]>()),pending=useRef<AbortController|null>(null);
- const text=query.trim().replace(/\s+/g,' ');
+ const [typed,setTyped]=useState('');
+ const text=typed.trim().replace(/\s+/g,' ');
  function stop(){pending.current?.abort();pending.current=null;setActive(false);setResults([]);setStatus('');}
  useEffect(()=>{
-  if(!active||disabled||text.length<4)return;
+  if(!active||typed!==value||disabled||text.length<4||text.length>160)return;
   const key=text.toLowerCase();
   const hit=cache.current.get(key);
   if(hit){setResults(hit);setStatus(hit.length?'':'No encontramos coincidencias. Añade el sector o municipio.');return;}
@@ -33,17 +34,16 @@ export function AddressSearch({onSelect,disabled=false}:{onSelect:(choice:Addres
      const items=d&&typeof d==='object'&&'suggestions' in d&&Array.isArray(d.suggestions)?d.suggestions.filter((x):x is AddressChoice=>!!x&&typeof x.address==='string'&&typeof x.precision==='string'&&typeof x.lat==='number'&&typeof x.lng==='number'&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180).slice(0,5):[];
      if(cache.current.size>=20)cache.current.delete(cache.current.keys().next().value!);
      cache.current.set(key,items);setResults(items);setStatus(items.length?'':'No encontramos coincidencias. Añade el sector o municipio.');
-    }catch{if(!controller.signal.aborted)setStatus('Búsqueda no disponible. Usa GPS o selecciona el punto en el mapa.');}
+    }catch{if(!controller.signal.aborted)setStatus('No se pudieron cargar sugerencias. Puedes escribir la dirección completa.');}
    })();
   },700);
   return()=>{window.clearTimeout(timer);controller.abort();if(pending.current===controller)pending.current=null;};
- },[active,disabled,text]);
- return <section className="address-search" aria-label="Buscar dirección en República Dominicana"><style>{css}</style>
-  <label>Buscar dirección en el mapa<input type="search" value={query} maxLength={160} autoComplete="off" placeholder="Calle, sector o municipio" disabled={disabled}
-   onChange={e=>{pending.current?.abort();pending.current=null;setQuery(e.target.value);setResults([]);setStatus('');setActive(true);}}
-   onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();stop();}if(e.key==='Enter'){e.preventDefault();}}}/></label>
-  <small>Busca una dirección de República Dominicana y selecciónala. El texto de búsqueda se envía a Geoapify; añade referencias privadas solo en la dirección de entrega.</small>
-  {active&&text.length>=4&&results.length>0&&<ul className="address-search-results" aria-label="Direcciones sugeridas">{results.map((item,i)=><li key={item.address+i}><button type="button" disabled={disabled} onClick={()=>{stop();setQuery(item.address.slice(0,160));onSelect(item);}}><strong>{item.address}</strong><small>{precisionLabel(item.precision)}</small></button></li>)}</ul>}
-  {active&&status&&<small role="status">{status}</small>}
+ },[active,disabled,text,typed,value]);
+ return <section className="address-search" aria-label="Dirección en República Dominicana"><style>{css}</style>
+  <label>{outside?'Dirección, municipio y provincia':'Calle, número y sector'}<input name="address" type="text" value={value} required minLength={5} maxLength={450} autoComplete="address-line1" placeholder={outside?'Calle, número, sector, municipio y provincia':'Ej.: Av. Sarasota 32, Bella Vista'} disabled={disabled}
+   onChange={e=>{pending.current?.abort();pending.current=null;onChange(e.target.value);setTyped(e.target.value);setResults([]);setStatus('');setActive(true);}}
+   onKeyDown={e=>{if(e.key==='Escape'&&active){e.preventDefault();stop();}if(e.key==='Enter'){e.preventDefault();stop();}}}/></label>
+  {active&&typed===value&&text.length>=4&&results.length>0&&<ul className="address-search-results" aria-label="Direcciones sugeridas">{results.map((item,i)=><li key={item.address+i}><button type="button" disabled={disabled} onClick={()=>{stop();onSelect(item);}}><strong>{item.address}</strong><small>{precisionLabel(item.precision)}</small></button></li>)}</ul>}
+  {active&&typed===value&&status&&<small role="status">{status}</small>}
  </section>;
 }

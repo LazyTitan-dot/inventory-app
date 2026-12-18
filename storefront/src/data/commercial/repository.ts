@@ -53,6 +53,8 @@ export function validateSnapshot(value: unknown): CommercialSnapshot {
       id: p.id,
       variantId: p.variantId,
       productId: p.productId,
+      ...(typeof p.publishedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(p.publishedAt) &&
+        Number.isFinite(Date.parse(p.publishedAt)) ? { publishedAt: p.publishedAt } : {}),
       slug: p.slug,
       variantName: p.variantName,
       brand: p.brand,

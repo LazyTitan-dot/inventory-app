@@ -38,29 +38,18 @@ export function DeliveryLocation({value,onChange,selection,disabled=false}:{valu
  const [center,setCenter]=useState<DeliveryPoint>(value??initial),[zoom,setZoom]=useState(value?17:13);
  const [candidate,setCandidate]=useState(Boolean(value));
  const [size,setSize]=useState({w:0,h:0}),[offset,setOffset]=useState({x:0,y:0});
- const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[tileError,setTileError]=useState(false);
- const map=useRef<HTMLDivElement>(null),drag=useRef<{id:number;x:number;y:number}|null>(null),request=useRef(0);
- useEffect(()=>{return()=>{request.current++;}},[]);
+ const [message,setMessage]=useState(''),[tileError,setTileError]=useState(false);
+ const map=useRef<HTMLDivElement>(null),drag=useRef<{id:number;x:number;y:number}|null>(null);
  useEffect(()=>{
   if(!selection)return;
-  request.current++;drag.current=null;setBusy(false);setOffset({x:0,y:0});
+  drag.current=null;setOffset({x:0,y:0});
   setCenter(selection.point);setZoom(selection.zoom);setCandidate(true);setTileError(false);
-  setMessage('Dirección localizada. Ajusta el marcador y confirma el punto exacto.');
+  setMessage('');
  },[selection]);
  useEffect(()=>{const el=map.current;if(!el)return;const update=()=>setSize({w:el.clientWidth,h:el.clientHeight});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
- const moveBy=(dx:number,dy:number)=>{if(disabled)return;request.current++;setBusy(false);setCandidate(true);onChange(null);setMessage('');setCenter(p=>{const a=project(p,zoom);return unproject(a.x+dx,a.y+dy,zoom);});setTileError(false);};
+ const moveBy=(dx:number,dy:number)=>{if(disabled)return;setCandidate(true);onChange(null);setMessage('');setCenter(p=>{const a=project(p,zoom);return unproject(a.x+dx,a.y+dy,zoom);});setTileError(false);};
  const changeZoom=(delta:number)=>{setZoom(z=>clamp(z+delta,3,19));setTileError(false);};
- function gps(){
-  if(disabled)return;
-  if(!navigator.geolocation){setMessage('Tu navegador no admite GPS. Selecciona el punto en el mapa.');return;}
-  const id=++request.current;setBusy(true);setMessage('');
-  navigator.geolocation.getCurrentPosition(p=>{
-   if(request.current!==id)return;
-   setCenter({lat:clamp(p.coords.latitude,-85.05112878,85.05112878),lng:p.coords.longitude});setZoom(17);setBusy(false);setTileError(false);setCandidate(true);onChange(null);
-   setMessage('Ubicación encontrada. Verifica el marcador y confirma.');
-  },()=>{if(request.current!==id)return;setBusy(false);setMessage('No se pudo obtener tu ubicación. Puedes mover el mapa manualmente.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
- }
- function clear(){request.current++;setBusy(false);setCandidate(false);onChange(null);setMessage('Ubicación eliminada. Puedes usar GPS o escribir la dirección.');}
+ function clear(){setCandidate(false);onChange(null);setMessage('Ubicación eliminada. Puedes usar GPS o escribir la dirección.');}
  function start(e:PointerEvent<HTMLDivElement>){
   if(disabled||!e.isPrimary||e.button!==0||(e.target instanceof Element&&e.target.closest('button,a')))return;
   drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -87,9 +76,7 @@ export function DeliveryLocation({value,onChange,selection,disabled=false}:{valu
   }
  }
  return <section className="delivery-location" aria-label="Ubicación de entrega opcional"><style>{css}</style>
-  <strong>Ubicación en el mapa (opcional)</strong>
-  <small>Usa el GPS y ajusta el marcador si es necesario. Al confirmar, se envían las coordenadas a Geoapify para sugerir la dirección. OpenStreetMap recibe las solicitudes de imágenes y puede conocer la zona aproximada del mapa.</small>
-   <button type="button" className="loc-confirm" disabled={busy||disabled} onClick={gps}>{busy?'Buscando ubicación…':'Usar mi ubicación GPS'}</button>
+  <small>Coloca el marcador sobre la entrada.</small>
    <div ref={map} className="loc-map" tabIndex={0} role="group" aria-label="Mapa de entrega. Usa flechas para mover y más o menos para acercar." onKeyDown={keys} onPointerDown={start}
     onPointerMove={e=>{const d=drag.current;if(d?.id===e.pointerId)setOffset({x:e.clientX-d.x,y:e.clientY-d.y});}}
     onPointerUp={end} onPointerCancel={()=>{drag.current=null;setOffset({x:0,y:0});}} onLostPointerCapture={()=>{drag.current=null;setOffset({x:0,y:0});}}>
@@ -98,12 +85,12 @@ export function DeliveryLocation({value,onChange,selection,disabled=false}:{valu
     <div className="loc-zoom"><button type="button" aria-label="Acercar" disabled={zoom>=19} onClick={()=>changeZoom(1)}>+</button><button type="button" aria-label="Alejar" disabled={zoom<=3} onClick={()=>changeZoom(-1)}>−</button></div>
     <div className="loc-attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors</div>
    </div>
-   <small>{value?'Ubicación confirmada: '+coords(value):candidate?'Marcador: '+coords(center):'Busca una dirección, usa GPS o toca el mapa.'}</small>
+   {!candidate&&<small>Toca el mapa para marcar el punto de entrega.</small>}
    {message&&<small role="status">{message}</small>}
    {tileError&&<p className="loc-error" role="status">El mapa no está disponible por completo. Puedes usar GPS o continuar con la dirección escrita.</p>}
    <div className="loc-row">
-    <button type="button" disabled={disabled||busy||!candidate||Boolean(value)} onClick={()=>{onChange({lat:Number(center.lat.toFixed(6)),lng:Number(center.lng.toFixed(6))});setMessage('Punto de entrega confirmado.');}}>{value?'Ubicación confirmada ✓':'Confirmar ubicación'}</button>
-    {(candidate||value)&&<button type="button" disabled={disabled||busy} onClick={clear}>Quitar ubicación</button>}
+    <button type="button" className="loc-confirm" disabled={disabled||!candidate||Boolean(value)} onClick={()=>{onChange({lat:Number(center.lat.toFixed(6)),lng:Number(center.lng.toFixed(6))});setMessage('Punto de entrega confirmado.');}}>{value?'Ubicación confirmada ✓':'Confirmar punto de entrega'}</button>
+    {(candidate||value)&&<button type="button" disabled={disabled} onClick={clear}>Quitar ubicación</button>}
    </div>
    {value&&<a href={navigationUrl(value)} target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>}
  </section>;

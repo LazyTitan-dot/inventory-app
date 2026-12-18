@@ -55,5 +55,7 @@ for (const page of ['home', 'shop']) {
 test('Root metadata uses symbol favicon and full iPhone icon', () => {
   const source = readFileSync(new URL('app/layout.tsx', root), 'utf8');
   assert.match(source, /icon:.*official-v1-symbol-32\.png/);
-  assert.match(source, /apple:.*official-v1-full-180\.png/);
+  assert.match(source, /apple:.*\/apple-touch-icon\.png/);
+  assert.deepEqual(readFileSync(new URL('public/apple-touch-icon.png', root)),
+    readFileSync(new URL('public/icons/official-v1-full-180.png', root)));
 });

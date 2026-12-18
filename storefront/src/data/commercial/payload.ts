@@ -17,6 +17,7 @@ export function commercialPayloads(home: HomePayload, shop: HomePayload, data: C
         id: p.id,
         name: p.name,
         cat: p.cat,
+        brand: p.brand,
         price: commercialMoney(p.priceMinor),
         img: p.img,
         available: p.available,
