@@ -81,6 +81,8 @@ test('after losing the acknowledgement, edits cannot silently start another orde
     assert.equal((await send(input,status)).status,'review');
     assert.equal(attempt.reference, ids[0]);
   }
+  assert.equal((await send(input,429)).status,'limited');
+  assert.equal(attempt.reference, ids[0]);
   assert.equal((await send(input,202)).id,ids[0]);
   assert.equal(new Set(ids).size,1);
   assert.equal(attempt.reference,undefined);

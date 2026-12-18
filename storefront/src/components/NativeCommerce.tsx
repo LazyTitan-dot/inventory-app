@@ -21,7 +21,7 @@ function WhatsAppButton({ reference, message }: { reference?: string; message?: 
 }
 
 const arrow = <Icon name="chevron-right" />;
-function CartItem({ p, n }: { p: Product; n: number }) {
+function CartItem({ p, n, busy }: { p: Product; n: number; busy: boolean }) {
   const scale = coverFraming(p.id, p.img)?.catalog;
   return (
     <article className="commerce-item">
@@ -48,7 +48,7 @@ function CartItem({ p, n }: { p: Product; n: number }) {
             data-commerce-qty="-1"
             data-item={p.id}
             aria-label={'Disminuir ' + p.name}
-            disabled={n === 1}
+            disabled={busy || n === 1}
           >
             −
           </ActionButton>
@@ -59,7 +59,7 @@ function CartItem({ p, n }: { p: Product; n: number }) {
             data-commerce-qty="1"
             data-item={p.id}
             aria-label={'Aumentar ' + p.name}
-            disabled={n >= (p.maxQuantity ?? 9)}
+            disabled={busy || n >= (p.maxQuantity ?? 9)}
           >
             +
           </ActionButton>
@@ -68,6 +68,7 @@ function CartItem({ p, n }: { p: Product; n: number }) {
           action={{ type: 'cart-remove', id: p.id }}
           type="button"
           data-commerce-remove={p.id}
+          disabled={busy}
           className="commerce-remove"
         >
           Eliminar
@@ -99,7 +100,7 @@ export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: 
     setCheckout(open);
     setSummaryExpanded(false);
   };
-  const items = props.lines.map((l) => <CartItem key={l.p.id} {...l} />);
+  const items = props.lines.map((l) => <CartItem key={l.p.id} {...l} busy={busy} />);
   return (
     <div className="checkout-shell">
       <style>{checkoutStyles}</style>

@@ -92,6 +92,15 @@ async function test(browser, width, scenario) {
     await shop.locator(mobile ? '[data-mobiletab="carrito"]:visible' : '[data-dialog="carrito"]:visible').first().click();
     await expect(next).toBeVisible();
   };
+  const assertLockedItems = async () => {
+    const edits = shell.locator('[data-commerce-qty], [data-commerce-remove]');
+    await expect(edits).toHaveCount(3);
+    for (const button of await edits.all()) {
+      await expect(button).toBeDisabled();
+      await button.evaluate(el => el.click());
+    }
+    await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor * 2));
+  };
   const assertBlocked = async () => {
     // Native validation and the React submit handler are independent of the button's disabled state.
     await form.evaluate(el => {
@@ -121,6 +130,7 @@ async function test(browser, width, scenario) {
     assert.equal(body.expectedTotalMinor, priceMinor * 2);
     assert.ok(body.address === address && body.phone === contact.phone && body.name === contact.name && body.email === '');
     await expect(submit).toBeDisabled();
+    await assertLockedItems();
     await checkPrivacy();
     return order;
   };
@@ -171,6 +181,7 @@ async function test(browser, width, scenario) {
       await assertBlocked();
       await review.click();
       await expect.poll(() => refreshes.length).toBeGreaterThan(0);
+      await assertLockedItems();
       await expect(submit).toBeDisabled();
       await assertBlocked();
       priceMinor += 125;

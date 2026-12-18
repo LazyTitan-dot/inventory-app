@@ -76,6 +76,8 @@ export function createOrderAttempt() {
           // cannot settle a previous attempt whose response was lost.
           if (retry && (response.status === 400 || response.status === 413))
             return { status: 'review' };
+          // A temporarily throttled retry must still use its original id.
+          if (retry && response.status === 429) return { status: 'limited' };
           clear();
           if (response.status === 409) return { status: 'conflict' };
           return { status: response.status === 429 ? 'limited' : 'invalid' };
