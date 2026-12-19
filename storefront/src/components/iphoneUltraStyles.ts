@@ -2,6 +2,13 @@ export const iphoneUltraStyles = `
 .iphone-editorial{color:var(--tv-ink);border-top:1px solid var(--tv-line);margin-top:30px;padding-top:32px}
 .iphone-editorial .iphone-kicker{margin:0;color:var(--tv-blue);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .iphone-editorial h3{font-size:clamp(28px,4vw,41px);letter-spacing:-.05em;line-height:1.1;font-weight:800;margin:6px 0 16px}
+.pd .iphone-editorial .pd-story img{
+  box-sizing:border-box;aspect-ratio:90/55;padding:0 4%;object-fit:contain;object-position:bottom;
+  background:linear-gradient(105deg,#100005,#42011e)
+}
+@media(max-width:1150px){
+  .pd .iphone-editorial .pd-story img{padding:5% 8% 0 0;object-fit:cover;object-position:right top}
+}
 .iphone-editorial .iphone-screen{aspect-ratio:1440/700;max-height:570px;background:#000}
 .iphone-editorial .iphone-screen video{width:100%;height:100%;object-fit:contain}
 .iphone-editorial .iphone-screen button{position:absolute;z-index:1;width:44px;height:44px;display:grid;place-items:center;background:#051938;color:#fff;border:1px solid #ffffffa3;border-radius:50%;font-size:24px;line-height:1;cursor:pointer}

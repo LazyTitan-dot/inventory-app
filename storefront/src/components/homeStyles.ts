@@ -63,6 +63,10 @@ to {opacity:1;}
 .brands {display:grid;grid-template-columns:repeat(6, minmax(0,1fr));gap:14px;}
 .brands button {min-width:0;border:1px solid var(--line);border-radius:12px;background:white;font-weight:760;display:flex;align-items:center;justify-content:space-between;height:69px;padding:0 19px;font-size:18px;letter-spacing:-0.045em;}
 .brands svg {color:var(--blue);}
+.brand-mark {display:flex;align-items:center;justify-content:center;flex:1;min-width:0;height:54%;overflow:hidden;margin-right:6px;}
+.brand-mark img {height:100%;max-width:100%;object-fit:contain;}
+/* The official Midea PNG includes a white margin around the mark. */
+.brand-mark img[src$="/midea.png"] {transform:scale(2.2);}
 @media (hover:hover) {.quick-cats :is(a,button):hover, .brands button:hover {border-color:#b5cdef;box-shadow:0 7px 20px #0b38950b;}
 .quick-cats :is(a,button):hover, .brands button:hover {color:var(--blue);}
 .alt-hero:hover img, .editorials a:hover img {transform:scale(1.04);}

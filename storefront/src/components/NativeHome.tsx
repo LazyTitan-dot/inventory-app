@@ -14,6 +14,30 @@ import { homeItems } from '../integration/home-model';
 import type { NativeDispatch } from '../integration/shop-actions';
 import { homeStyles, campaignStyles } from './homeStyles';
 
+// Only published brands with local artwork get a logo. Other catalog names remain text.
+const brandLogos = new Map<string, [file: string, width: number]>([
+  ['samsung', ['samsung.svg', 116]],
+  ['lg', ['lg.svg', 71]],
+  ['hisense', ['hisense.png', 102]],
+  ['frigidaire', ['frigidaire.svg', 119]],
+  ['apple', ['apple.svg', 29]],
+  ['casio', ['casio.svg', 87]],
+  ['midea', ['midea.png', 77]],
+  ['bosch', ['bosch.svg', 104]],
+  ['cuisinart', ['cuisinart.svg', 109]],
+]);
+
+function BrandMark({ name }: { name: string }) {
+  const [failed, setFailed] = React.useState(false);
+  const logo = brandLogos.get(name.toLowerCase());
+  if (!logo || failed) return name;
+  const [file, width] = logo;
+  return <span className="brand-mark">
+    <img src={'/brand/catalog/' + file} width={width} alt="" loading="lazy" decoding="async"
+      draggable={false} onError={() => setFailed(true)} />
+  </span>;
+}
+
 interface HomeProps {
   active: boolean;
   products: HomeProduct[];
@@ -116,7 +140,7 @@ export function NativeHome({ active, products, catalog, root, mode, session, onR
         <div className="section-head"><h2>Compra por marca</h2></div>
         <div className="brands">
           {brands.map(name => <button key={name} type="button" data-brand-route={name} aria-label={'Explorar marca ' + name}
-            onClick={() => route('brand', name)}>{name} <ChevronRight size={17} /></button>)}
+            onClick={() => route('brand', name)}><BrandMark name={name} /> <ChevronRight size={17} /></button>)}
         </div>
       </section>}
       <EditorialPromos catalog={catalog} />

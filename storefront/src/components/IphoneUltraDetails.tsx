@@ -72,7 +72,8 @@ export function IphoneUltraDetails({warranty, specifications}: {warranty: number
           <h3>Pantalla Super Retina XDR de 6.9″</h3>
           <p>La pantalla OLED con ProMotion admite hasta 120 Hz. Esta versión en color Burgundy incluye 256 GB. El chip A20 Pro incorpora una cámara de vapor para disipar el calor.</p>
         </div>
-        <img src={root + 'burgundy-pantalla.webp'} loading="lazy" decoding="async" alt="Pantalla del iPhone 18 Pro Max" />
+        <img src={root + 'apple-burgundy-display.webp'} width={1246} height={518} loading="lazy" decoding="async"
+          alt="Detalle de la pantalla y las cámaras del iPhone 18 Pro Max en color Burgundy" />
       </div>
       <p className="iphone-kicker">En video</p><h3>Conoce el iPhone 18 Pro Max</h3>
       <div className="iphone-screen tv-ultra-movie" ref={frame} role="region" aria-roledescription="carrusel" aria-label="Unboxing Burgundy y tres videos oficiales de Apple">
