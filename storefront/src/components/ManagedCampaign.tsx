@@ -1,3 +1,4 @@
+import { DeferredImage } from './DeferredImage';
 import * as React from 'react';
 import type { Campaign } from '../data/commercial/campaigns';
 export function ManagedHero({
@@ -41,7 +42,7 @@ export function ManagedStrip({ campaign, open }: { campaign: Campaign; open: () 
           {campaign.target ? 'Ver producto' : 'Ver catálogo'}
         </button>
       </div>
-      {campaign.asset && <img className="shipping-fleet" src={campaign.asset} alt="" />}
+      {campaign.asset && <DeferredImage className="shipping-fleet" src={campaign.asset} alt="" />}
     </div>
   );
 }

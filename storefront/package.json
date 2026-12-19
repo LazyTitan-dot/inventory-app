@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/*.test.mjs",
     "test:continuity": "node scripts/test-order-continuity.mjs && node scripts/test-catalog-continuity.mjs",
+    "test:images": "node scripts/test-image-delivery.mjs",
     "test:brand": "node --test scripts/brand-assets.test.mjs",
     "prebuild": "npm run test:brand",
     "build": "next build",
@@ -19,7 +20,8 @@
   "dependencies": {
     "next": "^16.0.10",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

@@ -1,6 +1,8 @@
 import { validateSnapshot } from '../../../../../src/data/commercial/repository';
 import { projectCampaigns } from '../../../../../src/data/commercial/content';
 
+import { catalogWidth } from '../../../../../src/integration/catalog-image';
+import { catalogMedia } from '../../../../../src/server/catalog-media';
 import { catalogOrigin } from '../../../../../src/server/catalog-origin';
 const prefix = '/api/catalog/v1/';
 const headers = {
@@ -28,8 +30,12 @@ async function read(request: Request) {
   const [kind, id] = path.split('/');
   const media = kind === 'media' || kind === 'banner-media';
   if (media && !uuid.test(id ?? '')) return error('No encontrado', 404);
+  const width = kind === 'media' ? catalogWidth(url.searchParams) : undefined;
+  if (width === null) return error('Tamaño de imagen inválido', 400);
   try {
-    const upstream = await fetch(catalogOrigin + path + url.search, {
+    // Every size, including the original, uses the same current publication
+    // check. The rendering option stays here and never alters the upstream URL.
+    const upstream = await fetch(catalogOrigin + path + (kind === 'media' ? '' : url.search), {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
@@ -38,12 +44,8 @@ async function read(request: Request) {
     if (upstream.status === 404) return error('No encontrado', 404);
     if (upstream.status === 400) return error('Filtro inválido', 400);
     if (upstream.status !== 200) throw Error('Servicio no disponible');
+    if (media) return await catalogMedia(upstream, width, headers);
     const mime = upstream.headers.get('Content-Type')?.split(';')[0];
-    if (media) {
-      if (!mime || !['image/png', 'image/jpeg', 'image/webp'].includes(mime) || !upstream.body)
-        throw Error('Medio inválido');
-      return new Response(upstream.body, { headers: { ...headers, 'Content-Type': mime } });
-    }
     if (mime !== 'application/json') throw Error('Respuesta inválida');
     const data = await upstream.json();
     if (kind === 'content') return Response.json(projectCampaigns(data), { headers });
