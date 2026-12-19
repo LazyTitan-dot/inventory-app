@@ -19,13 +19,14 @@ test('measurements never pass to unverified models or another brand', () => {
     assert.equal(lookup('Samsung', value), undefined);
   }
   assert.equal(lookup('LG', 'RS28A500ASR'), undefined);
+  assert.equal(lookup(undefined, 'RS28A500ASR'), undefined);
   assert.equal(lookup('Samsung', 'U8000H'), undefined);
 });
 
 test('cabinet sizes and open-door clearances are separate from the exterior dimensions', () => {
   const dishwasher = lookup('Bosch', 'SHP65DC5N');
   assert.equal(dishwasher.dimensions, '59.8 × 86 × 60.3 cm');
-  assert.match(dishwasher.clearance, /61 × 86.1 × 61 cm/);
+  assert.match(dishwasher.clearance, /61 × 86\.1 × 61 cm/);
   const washer = lookup('LG', 'WT7000CW');
   assert.equal(washer.dimensions, '68.6 × 113 × 72.1 cm');
   assert.match(washer.clearance, /147.4 cm/);
@@ -38,7 +39,7 @@ test('cabinet opening and handle access are specific to the microwave model', ()
   assert.equal(inset.dimensions, '75.9 × 41.8 × 40.3 cm');
   assert.match(inset.clearance, /manija del lado derecho/);
   assert.doesNotMatch(alternate.clearance, /manija del lado derecho/);
-  assert.match(alternate.clearance, /76.2 cm de ancho/);
+  assert.match(alternate.clearance, /76\.2 cm de ancho/);
   assert.match(lookup('Samsung', 'ME21DG6300SR').clearance, /30\.48 cm/);
 });
 
