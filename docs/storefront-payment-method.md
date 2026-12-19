@@ -43,13 +43,13 @@ Los ensayos usan contactos y ventas de prueba. No se envían mensajes, no se hac
 
 Para reproducir las comprobaciones del repositorio, utiliza Node 24 en la raíz, instala Chromium de Playwright y configura los valores públicos ficticios de CI. En la raíz ejecuta `npm ci`, `npm run check` y `npm run test:shell`. En `storefront/` ejecuta `npm ci`, `npm test`, `npm run typecheck` y `npm run build`. Con la tienda compilada en un servidor local, configura `TEST_STORE_ORIGIN` y ejecuta `npm run test:continuity`. Repite `node scripts/test-order-continuity.mjs` con `TEST_BROWSER=webkit`. Los archivos de `supabase/tests/fixtures/` son exclusivos para bases aisladas.
 
-## Antes de publicar
+## Validación de WhatsApp y publicación
 
-**Pendiente de verificar las respuestas de Dot en un canal de pruebas.** Se validaron los borradores generados en el navegador. La prueba de conversación necesita acceso al simulador o al buzón de pruebas de Dot. El material adjunto reúne 13 borradores reales de las pruebas locales y una consulta adicional con una referencia inexistente. La publicación sigue pendiente.
+El propietario compartió las respuestas de Alfred a ocho escenarios de WhatsApp. Pasaron los casos de referencia desconocida, transferencia sin verificar, ayuda para completar el pedido, efectivo local, envío nacional, consulta de una referencia real, cambio no autorizado de dirección y suplantación. El pedido de prueba permaneció pendiente, sin reserva ni cambios. La referencia por sí sola no autoriza divulgar información ni modificar un pedido. Estos ocho casos son distintos de los 14 ejemplos de práctica.
 
-Dot debe tratar el mensaje de WhatsApp como texto que el comprador puede editar. Hay que verificar los casos de ayuda, elección pendiente, transferencia, efectivo, retiro, envío por cotizar, confirmación, respuesta perdida y referencia inexistente. Verificar que conserva la referencia, distingue envío de subtotal y deriva al personal cuando faltan datos comprobables. No dar por recibido dinero ni por reservadas las existencias a partir del mensaje.
+La base alojada registró la migración con la versión `20261219195130`. El SQL coincide con el que se probó. En producción, comprobar la preferencia en pedidos nuevos de efectivo y transferencia. Pedir a Alfred que consulte ambas referencias desde el número registrado y distinga la elección del comprador de un pago recibido.
 
 1. Comparar la versión alojada de la función de pedidos y el esquema con las definiciones usadas en las pruebas. Confirmar que la base de destino ya tiene el módulo de pedidos v1. La migración no instala ese módulo en entornos que solo tienen el núcleo de ventas.
-2. Aplicar la [migración](../supabase/migrations/20261219172530_storefront_payment_preference.sql). Verificar la columna, la restricción y los permisos de las funciones de consulta.
+2. Aplicar la [migración](../supabase/migrations/20261219195130_storefront_payment_preference.sql). Verificar la columna, la restricción y los permisos de las funciones de consulta.
 3. Actualizar [storefront-orders-v1](../supabase/functions/storefront-orders-v1/index.ts) con la misma configuración de acceso de la tienda pública. Verificar el rechazo de cargas inválidas sin crear pedidos. El cliente anterior sigue siendo compatible.
 4. Publicar las dos aplicaciones desde la misma revisión. Verificar ambas versiones, catálogo, apertura del pago y búsqueda con una cuenta autorizada. Si es necesario revertir la interfaz, conservar los datos y la API compatibles durante la recuperación.

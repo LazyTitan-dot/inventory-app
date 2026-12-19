@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 
 const file = path => readFile(new URL(path, import.meta.url), 'utf8');
-const migration = '../migrations/20261219172530_storefront_payment_preference.sql';
+const migration = '../migrations/20261219195130_storefront_payment_preference.sql';
 const variantId = randomUUID();
 const order = {
   id: randomUUID(), name: 'Cliente de prueba', phone: '809-555-0100', email: '',
