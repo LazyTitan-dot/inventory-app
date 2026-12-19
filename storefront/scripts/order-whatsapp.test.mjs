@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { brandedPurchaseName } from '../src/data/product-facts.ts';
 import { orderWhatsApp, paymentLabel } from '../src/components/orderFulfillment.ts';
 
 const items = [
@@ -15,6 +16,19 @@ const summary = [
 const address = 'Calle de prueba #4, Apto. 3 + B, Sector Ñ, Santiago, Código postal: 51000';
 const chat = { step: 'payment', address, fulfillment: 'outside', payment: 'cash' };
 const message = details => orderWhatsApp(items, total, details);
+
+test('WhatsApp includes the whole brand once, even when LG occurs inside a word or model', () => {
+  for (const [brand, name, variant, expected] of [
+    ['LG', 'KSTK4 · Kit de apilamiento de 27 pulgadas', 'Kit de apilamiento de 27 pulgadas', 'LG KSTK4 · Kit de apilamiento de 27 pulgadas'],
+    ['LG', 'DLG7001W', 'Secadora de 7.3 pies³ · gas', 'LG DLG7001W · Secadora de 7.3 pies³ · gas'],
+    ['Samsung', 'Televisor SAMSUNG U8000H', '65″ · Nuevo', 'Televisor SAMSUNG U8000H · 65″ · Nuevo'],
+  ]) {
+    const line = { quantity: 1, name: brandedPurchaseName(brand, name, variant), amount: total };
+    for (const step of [chat, { ...chat, step: 'receipt', id: 'test' }]) {
+      assert.ok(orderWhatsApp([line], total, step).includes('1 × ' + expected + ' — ' + total));
+    }
+  }
+});
 
 test('an unresolved request only shares the reference for verification, even with an edited cart', () => {
   const id = 'da01cf70-1bb7-4c7f-82ea-4123456789ab';

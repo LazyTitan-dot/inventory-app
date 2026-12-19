@@ -1,7 +1,7 @@
 import {
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Heart, Minus, Plus, ShoppingCart, Trash2, Truck,
 } from 'lucide-react';
-import { purchaseName } from '../data/product-facts';
+import { brandedPurchaseName, purchaseName } from '../data/product-facts';
 import { cardImage } from '../integration/catalog-image';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
@@ -14,8 +14,7 @@ import { CheckoutDraftContext, checkoutFulfillment, checkoutLocation } from './C
 import { fulfillmentOptions, orderWhatsApp, paymentLabel, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
 
 function chatItem(brand: string, name: string, variant: string | undefined, quantity: number, priceMinor: number) {
-  const product = purchaseName(name, variant);
-  const label = product.toLowerCase().includes(brand.toLowerCase()) ? product : brand + ' ' + product;
+  const label = brandedPurchaseName(brand, name, variant);
   return { name: label, quantity, amount: commercialMoney(quantity * priceMinor) };
 }
 

@@ -7,6 +7,14 @@ export function purchaseName(name: string, variant?: string) {
   return full.replace(/ · Nuevo y sellado · Nuevo(?= ·|$)/i, ' · Nuevo y sellado');
 }
 
+export function brandedPurchaseName(brand: string, name: string, variant?: string) {
+  const product = purchaseName(name, variant);
+  // Match complete words so "pulgadas" and DLG7001W do not hide the LG brand.
+  const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const key = words(brand);
+  return !key || (' ' + words(product) + ' ').includes(' ' + key + ' ') ? product : brand.trim() + ' ' + product;
+}
+
 // Present only fields published for this variant. A missing condition or
 // warranty duration does not imply a new item or a warranty commitment.
 export function productFacts(p: Product) {
