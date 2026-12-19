@@ -4,7 +4,7 @@ import { createOrderAttempt, afterReceipt } from '../src/integration/order-attem
 
 const phone = '8095550103';
 const items = [{ variantId: crypto.randomUUID(), quantity: 1, priceMinor: 3890000 }];
-const input = { name: 'Test local', phone, email: '', address: 'Retiro en tienda', items, expectedTotalMinor: 3890000 };
+const input = { name: 'Test local', phone, email: '', address: 'Retiro en tienda', paymentMethod: 'transfer', items, expectedTotalMinor: 3890000 };
 const ack = id => Response.json({ id, status: 'received' }, { status: 202 });
 
 test('two submit events share one pending request', async () => {
@@ -76,6 +76,7 @@ test('after losing the acknowledgement, edits cannot silently start another orde
   assert.equal((await send(input,503)).status,'unknown');
   assert.equal((await send({...input, name:'Otro cliente'},202)).status,'review');
   assert.equal((await send({...input, items:[]},202)).status,'review');
+  assert.equal((await send({...input, paymentMethod:'cash'},202)).status,'review');
   assert.equal(ids.length,1);
   for (const status of [400,413]) {
     assert.equal((await send(input,status)).status,'review');
@@ -103,4 +104,35 @@ test('a rejected edit after reload does not discard an unresolved reference', as
     assert.equal(ok.id,id);
     assert.equal(storage.size,0);
   } finally { delete globalThis.window; }
+});
+
+test('a payment change after reload cannot replace a lost order, including one from a legacy checkout', async t => {
+  const storage = new Map();
+  globalThis.window = { sessionStorage: {
+    getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k),
+  }};
+  t.after(() => { delete globalThis.window; });
+  const { paymentMethod, ...legacy } = input;
+  for (const original of [input, legacy]) {
+    const saved = new Map();
+    const server = (_, init) => {
+      const { id, ...payload } = JSON.parse(init.body);
+      if (!saved.has(id)) {
+        saved.set(id, payload);
+        throw new Error('lost response after commit');
+      }
+      return saved.get(id).paymentMethod === payload.paymentMethod ? ack(id) : new Response(null,{status:400});
+    };
+    const attempt = createOrderAttempt();
+    assert.equal((await attempt.send(original, server)).status, 'unknown');
+    assert.deepEqual([...storage.values()], [attempt.reference]);
+    const resumed = createOrderAttempt();
+    assert.equal((await resumed.send({...input, paymentMethod:'cash'}, server)).status, 'review');
+    assert.equal(resumed.reference, attempt.reference);
+    assert.deepEqual([...storage.values()], [attempt.reference]);
+    assert.equal((await resumed.send(original, server)).id, attempt.reference);
+    assert.equal(saved.size, 1);
+    assert.deepEqual(saved.get(attempt.reference), original);
+    assert.equal(storage.size, 0);
+  }
 });

@@ -1,3 +1,5 @@
+import type { Payment } from '../components/orderFulfillment';
+
 // One attempt belongs to the shopping session, above both responsive forms.
 // Keep only a random id in tab storage. A lost response must never turn a
 // retry into a new order. The server compares the full payload for this id.
@@ -7,6 +9,7 @@ export type OrderInput = {
   phone: string;
   email: string;
   address: string;
+  paymentMethod: Payment;
   items: OrderItem[];
   expectedTotalMinor: number;
 };

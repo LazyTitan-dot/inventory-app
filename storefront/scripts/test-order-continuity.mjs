@@ -197,7 +197,8 @@ async function test(browser, width, scenario) {
     const order = orders[count];
     const { body } = order;
     assert.match(body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'phone']);
+    assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'paymentMethod', 'phone']);
+    assert.equal(body.paymentMethod, chosen);
     assert.deepEqual(body.items, [{ variantId: id, quantity: 2, priceMinor }]);
     assert.equal(body.expectedTotalMinor, priceMinor * 2);
     assert.ok(body.address === address && body.phone === contact.phone && body.name === contact.name && body.email === '');
@@ -239,6 +240,19 @@ async function test(browser, width, scenario) {
       await first.route.abort('timedout');
       await expect(form.getByRole('alert')).toBeVisible();
       await checkPrivacy();
+      // An unacknowledged transfer may already be saved. A cash edit cannot
+      // overwrite it, generate a second request or display a false receipt.
+      const editPayment = form.getByRole('button', { name: 'Editar forma de pago' });
+      await editPayment.click();
+      await payment('cash').check();
+      await reviewOrder.click();
+      await expect(form.locator('.co-review')).toContainText(cash);
+      await submit.click();
+      await expect(form.getByRole('alert')).toContainText(first.body.id);
+      await expect(shell.locator('.checkout-message')).toHaveCount(0);
+      assert.equal(orders.length, 1);
+      await editPayment.click();
+      await payment(chosen).check();
       await back.click();
       await next.click();
       await expect(field('address')).toHaveValue(contact.address);

@@ -61,7 +61,8 @@ try {
       }
       if (r.request().url() !== origin+'/api/orders/v1' || r.request().method() !== 'POST') return r.abort();
       const body = r.request().postDataJSON();
-      assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'phone']);
+      assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'paymentMethod', 'phone']);
+      assert.equal(body.paymentMethod, 'cash');
       orderData.push({ id:body.id, quantity:body.items[0]?.quantity, total:body.expectedTotalMinor, address:body.address });
       if (orderData.length === 1) {
         revised = true;

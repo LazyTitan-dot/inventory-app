@@ -139,11 +139,11 @@ export function WebOrderForm({ lines, stage, go, summary }: {
     if (stage === 0) return go(1);
     if (!draft.payment) { setError('Elige una forma de pago.'); return; }
     if (stage === 1) return go(2);
-    // The store confirms payment by WhatsApp. Only the reviewed order goes to the existing endpoint.
+    // This is the customer's preference. Staff confirm receipt of payment separately.
     const items = lines.map(({ p, n }) => ({ variantId: p.variantId!, quantity: n, priceMinor: p.priceMinor! }));
-    const input = { name, phone, email: '', address, items,
+    const input = { name, phone, email: '', address, paymentMethod: draft.payment, items,
       expectedTotalMinor: items.reduce((sum, item) => sum + item.quantity * item.priceMinor, 0) };
-    await order.submit(input, lines.map(line => line.p), fulfillment, draft.payment);
+    await order.submit(input, lines.map(line => line.p), fulfillment);
   }
 
   if (!valid) return <p role="status">Revisa los artículos y cantidades antes de solicitar un pedido.</p>;

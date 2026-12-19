@@ -20,7 +20,7 @@ export function useOrders(
   const [phase, setPhase] = useState<'idle' | 'sending' | 'conflict' | 'reviewing'>('idle');
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<Receipt>();
-  const submitted = useRef<Omit<Receipt, 'id' | 'payment'> | null>(null);
+  const submitted = useRef<Omit<Receipt, 'id'> | null>(null);
   const outstanding = useRef<OrderItem[]>([]);
   const dismiss = useCallback(() => setReceipt(undefined), []);
 
@@ -44,7 +44,7 @@ export function useOrders(
     }
   }
 
-  async function submit(input: OrderInput, products: readonly Product[], fulfillment: Fulfillment, payment: Payment) {
+  async function submit(input: OrderInput, products: readonly Product[], fulfillment: Fulfillment) {
     if (attempt.pending || phase !== 'idle' || receipt) return;
     // Keep display data from the first send even if a retry sees new labels.
     if (!attempt.hasSnapshot || !submitted.current) {
@@ -57,6 +57,7 @@ export function useOrders(
         })),
         total: input.expectedTotalMinor,
         fulfillment,
+        payment: input.paymentMethod,
       };
       outstanding.current = input.items.map(item => ({ ...item }));
     }
@@ -73,9 +74,7 @@ export function useOrders(
       case 'received':
         acknowledge(outstanding.current);
         outstanding.current = [];
-        // The payment preference is local to the receipt and WhatsApp. A retry
-        // can change it without changing the request body or creating an order.
-        setReceipt({ id: result.id, ...submitted.current, payment });
+        setReceipt({ id: result.id, ...submitted.current });
         submitted.current = null;
         break;
       case 'limited':
@@ -86,7 +85,7 @@ export function useOrders(
         break;
       case 'unknown':
       case 'review':
-        setError('No se pudo confirmar la recepción. Reintenta con los mismos datos o consulta por WhatsApp antes de hacer otro pedido.' +
+        setError('No se pudo confirmar la recepción. Reintenta con los mismos datos y la misma forma de pago o consulta por WhatsApp antes de hacer otro pedido.' +
           (attempt.reference ? ' Referencia ' + attempt.reference : ''));
         break;
     }
