@@ -23,7 +23,7 @@ try {
     const mobile = width < 831;
     const method = width===320 ? 'pickup' : width===390 ? 'outside' : 'santo-domingo';
     const pickup = method==='pickup';
-    const page = await b.newPage({ viewport:{width,height:900}, isMobile:mobile, hasTouch:mobile });
+    const page = await b.newPage({ viewport:{width,height:width===320?640:900}, isMobile:mobile, hasTouch:mobile });
     page.setDefaultTimeout(15000);
     if(width===1440||width===1875){
       await page.context().grantPermissions(['geolocation']);
@@ -73,6 +73,13 @@ try {
     await page.goto(origin+path,{ waitUntil:'domcontentloaded', timeout:30000 });
     const add = page.locator('#shop .pdp-add:visible').first();
     await add.waitFor({state:'visible'});
+    if (mobile) {
+      const configuration = page.locator(displayed ? '.iphone-option-grid:visible' : '.pdp-configuration:visible');
+      const box = await configuration.boundingBox();
+      const bar = await page.locator('#mobileDetailBar').boundingBox();
+      assert.ok(box && bar && box.y >= 0 && box.y + box.height <= bar.y, 'Storage is above the fixed purchase bar');
+      assert.match(await configuration.innerText(), displayed ? /256 GB/ : /512 GB/);
+    }
     const delivery = page.locator('.pdp-grid:visible .tv-delivery');
     const deliverySummary = delivery.locator('summary');
     await deliverySummary.waitFor({state:'visible'});

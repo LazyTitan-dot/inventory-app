@@ -72,12 +72,13 @@ export const shoppingStyles = `
  .tv-product .tv-identity{gap:7px}
  .tv-product .tv-identity img{max-width:68px}
 }
-/* Retain the size picker above the fixed checkout controls on short screens.
+/* Retain TV sizes and phone storage above the fixed checkout controls on short screens.
    The second Medidas shortcut remains next to the gallery photographs. */
 @media (max-width:830px) and (max-height:780px) {
- .stage.only-phone.tv-product .tv-pdp-grid:has(.tv-sizes) .pdp-photo{height:clamp(124px,calc(100dvh - 508px),235px)}
- .tv-product .tv-pdp-grid:has(.tv-sizes){gap:8px}
- .tv-product .tv-sizes .tv-choice-head{display:none}
- .tv-product .tv-pdp-grid .tv-sizes{margin-top:6px;padding-top:0}
+ .stage.only-phone.tv-product .tv-pdp-grid:has(.tv-sizes,.iphone-config) .pdp-photo{height:clamp(124px,calc(100dvh - 508px),235px)}
+ .tv-product .tv-pdp-grid:has(.tv-sizes,.iphone-config){gap:8px}
+ .tv-product :is(.tv-sizes,.iphone-config) .tv-choice-head{display:none}
+ .iphone-ultra-product .iphone-option{padding:7px 10px}
+ .tv-product .tv-pdp-grid :is(.tv-sizes,.iphone-config){margin-top:6px;padding-top:0}
 }
 `;
