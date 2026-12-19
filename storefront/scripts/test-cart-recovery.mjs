@@ -218,6 +218,31 @@ try {
     assert.equal(await form.locator('[name=province] option').count(),33);
     assert.equal(await page.locator('.loc-map').count(),0);
     if(width===1440){
+      const field = name => form.locator('[name='+name+']');
+      const checkManual = async () => {
+        assert.equal(await field('province').inputValue(), 'Santiago');
+        assert.equal(await field('city').inputValue(), 'Santiago');
+        assert.equal(await field('address').inputValue(), 'Calle manual 123');
+        for (const key of ['sector','postal']) assert.equal(await field(key).inputValue(), '');
+        assert.equal(await form.locator('[type=submit]').isEnabled(), true);
+      };
+      // A manual edit while the reverse lookup is pending must release checkout
+      // and prevent a late response from supplying parts of another destination.
+      const pending = Promise.withResolvers();
+      await page.route('**/api/geocode/reverse', route => pending.resolve(route), { times:1 });
+      await gps.click();
+      const held = await pending.promise;
+      await field('province').selectOption('Santiago');
+      await field('city').fill('Santiago');
+      await field('address').fill('Calle manual 123');
+      await checkManual();
+      await held.fulfill({json:{precision:'street',components:{street:'Otra calle',neighborhood:'Piantini',city:'Santo Domingo',province:'Distrito Nacional',postalCode:'10101'}}});
+      await gps.click();
+      await page.getByText(/La ubicación no coincide/).waitFor();
+      await checkManual();
+      await field('province').selectOption('Distrito Nacional');
+      await field('city').fill('');
+      await field('address').fill('');
       await gps.click();
       await page.getByText(/Revisa la dirección y añade el número/).waitFor();
       assert.equal(await form.locator('[name=address]').inputValue(),'Calle de prueba GPS');
@@ -287,7 +312,7 @@ try {
     if(!pickup)await form.locator('[name=sector]').fill('Sector manual de prueba');
     if(width===1440){
       await gps.click();
-      await page.getByText(/Revisa la dirección y añade el número/).waitFor();
+      await page.getByText(/La ubicación no coincide/).waitFor();
       assert.equal(await form.locator('[name=address]').inputValue(),'Dirección ficticia de prueba');
       assert.equal(await form.locator('[name=sector]').inputValue(),'Sector manual de prueba');
       assert.equal(await page.locator('.loc-map').count(),0);

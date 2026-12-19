@@ -34,11 +34,16 @@ export function WebOrderForm({ lines, stage, go, summary }: {
   const request = useRef(0);
   const stopPosition = useRef<(()=>void)|null>(null);
   useEffect(()=>()=>{lookup.current?.abort();stopPosition.current?.();request.current++;},[]);
-  const update = (field: 'name'|'phone'|'address'|'unit'|'sector'|'city'|'province'|'postal', value:string) =>
-    setDraft(d=>({...d,[field]:value}));
-  function togglePickup(){
+  function cancelGps(){
     lookup.current?.abort(); stopPosition.current?.(); request.current++;
     setGpsBusy(false); setGpsStatus('');
+  }
+  function update(field: 'name'|'phone'|'address'|'unit'|'sector'|'city'|'province'|'postal', value:string){
+    if (field !== 'name' && field !== 'phone' && (gpsBusy || gpsStatus)) cancelGps();
+    setDraft(d=>({...d,[field]:value}));
+  }
+  function togglePickup(){
+    cancelGps();
     setDraft(d=>({...d,pickup:!d.pickup}));
   }
   function autocomplete(){
@@ -66,6 +71,7 @@ export function WebOrderForm({ lines, stage, go, summary }: {
         setGpsBusy(false);setGpsStatus(fallback);return;
       }
       const controller=new AbortController();lookup.current=controller;
+      const timeout=window.setTimeout(()=>controller.abort(),10000);
       try{
         const digits=area?3:6;
         const r=await fetch('/api/geocode/reverse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:Number(coords.latitude.toFixed(digits)),lng:Number(coords.longitude.toFixed(digits)),...(area?{mode:'area'}:{})}),cache:'no-store',signal:controller.signal});
@@ -79,14 +85,23 @@ export function WebOrderForm({ lines, stage, go, summary }: {
         const suggested: Pick<CheckoutDraft,'address'|'sector'|'city'|'province'|'postal'> = {
           address:street, sector:area?'':part(c?.neighborhood,130), city, province, postal:area?'':part(c?.postalCode,12),
         };
+        // Treat the destination as a whole. A sector or postcode from a different
+        // location must never be grafted onto a manually entered street.
+        const fields = Object.keys(suggested) as (keyof typeof suggested)[];
+        const normalize = (s:string) => s.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
+        if (fields.some(key => draft[key].trim() && normalize(draft[key]) !== normalize(suggested[key]))) {
+          setGpsStatus('La ubicación no coincide con la dirección. Conservamos tus datos. Completa los campos que falten.');
+          return;
+        }
         setDraft(d=>{
-          // Do not mix an approximate location with a destination already typed by the buyer.
-          if(area&&(d.address.trim()||d.city.trim()||d.province))return d;
-          return {...d,...Object.fromEntries(Object.entries(suggested).filter(([k,v])=>v&&!d[k as keyof typeof suggested].trim()))};
+          if (d.pickup || fields.some(key => d[key] !== draft[key])) return d;
+          const next = {...d};
+          for (const key of fields) if (suggested[key] && !d[key].trim()) next[key] = suggested[key];
+          return next;
         });
         setGpsStatus(area?'Ubicación aproximada. Verifica la ciudad y la provincia y escribe la calle.':'Revisa la dirección y añade el número si falta.');
       }catch{if(request.current===id)setGpsStatus(fallback);}
-      finally{if(request.current===id)setGpsBusy(false);}
+      finally{window.clearTimeout(timeout);if(request.current===id){lookup.current=null;setGpsBusy(false);}}
     };
     watch=geo.watchPosition(({coords})=>{
       if(stopped||request.current!==id)return;
