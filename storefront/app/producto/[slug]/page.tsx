@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { Storefront } from '../../../src/components/Storefront';
 import { catalogOrigin } from '../../../src/server/catalog-origin';
 import { validateSnapshot } from '../../../src/data/commercial/repository';
+import { purchaseName } from '../../../src/data/product-facts';
+import { storefrontProducts } from '../../../src/data/editorial';
 import { commercialMoney } from '../../../src/data/commercial/contract';
 import { productPath, storeOrigin, validSlug } from '../../../src/integration/product-links';
 export const dynamic = 'force-dynamic';
@@ -16,13 +18,14 @@ const publicProduct = cache(async (slug: string, variant: string | undefined) =>
   if (!response.ok) throw Error('Catálogo comercial no disponible');
   const data = await response.json();
   if (data?.mode !== 'commercial-fixture' || !Array.isArray(data.products)) throw Error('Catálogo comercial no disponible');
-  const { products } = validateSnapshot({
+  const { products: published } = validateSnapshot({
     mode: 'commercial',
     products: data.products.map((p: Record<string, unknown>) => {
       if (p.source !== 'commercial-fixture') throw Error('Origen inválido');
       return { ...p, source: 'commercial' };
     }),
   });
+  const products = storefrontProducts(published);
   const p = products.find(p => p.slug === slug && (!variant || p.id === variant));
   if (!p) notFound();
   return { p, products };
@@ -35,8 +38,8 @@ async function resolve(props: Props) {
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { p, products } = await resolve(props);
-  const title = p.brand + ' ' + p.name + ' | S-Mart Living';
-  const description = commercialMoney(p.priceMinor) + ' · ' + (p.available ? 'Disponible' : 'Agotado') + ' · ' + p.spec;
+  const title = p.brand + ' ' + purchaseName(p.name, p.variantName) + ' | S-Mart Living';
+  const description = [commercialMoney(p.priceMinor), p.available ? 'Disponible' : 'Agotado', p.spec.trim()].filter(Boolean).join(' · ');
   const url = storeOrigin + productPath(p, products);
   const image = storeOrigin + p.img;
   return {

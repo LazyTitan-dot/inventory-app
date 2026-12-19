@@ -59,7 +59,7 @@ export function HisenseRoomGuide() {
       <summary><SamsungUltraIcon name="shield"/><span><b>Antes de instalar</b><small>Revisa la conexión eléctrica, el espacio y la cotización.</small></span><SamsungUltraIcon name="arrow"/></summary>
       <div className="hisense-guide-body"><ul>
         <li>Confirma una alimentación compatible de <strong>220 V / 60 Hz</strong>.</li>
-        <li>Revisa dónde irán las dos unidades, la salida de agua y la ruta de tubería.</li>
+        <li>Confirma con el instalador el espacio libre para ventilar ambas unidades, la salida de agua y la ruta de tubería.</li>
         <li>Pide el costo de instalación, mano de obra, tuberías, soportes y materiales por separado.</li>
       </ul><p>La entrega gratis en Santo Domingo no implica que la instalación esté incluida.</p></div>
     </details>

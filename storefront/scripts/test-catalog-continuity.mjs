@@ -184,7 +184,78 @@ async function stockFailure(ui) {
   await expect(retry).toHaveCount(0);
 }
 
+async function publishedNavigation({ page, feed, cards, card }) {
+  feed.products = [
+    product(70, id(170), 'qa-dryer', 'HIsense', 'Otros', 'D1', 'Secadora de 7 pies³', 30000),
+    product(71, id(171), 'qa-dish', 'Hisense', 'Otros', 'DW1', 'Lavavajillas', 29000),
+    product(72, id(172), 'qa-kit', 'LG', 'Otros', 'K1', 'Kit para secadora', 1500),
+  ];
+  await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+  const home = page.locator('#frames[data-ready="true"] div#home');
+  const brands = home.locator('[data-brand-route]:visible:not([aria-hidden="true"])');
+  const mobile = page.viewportSize().width < 831;
+  const nav = home.locator(mobile ? '.mobile-category:visible' : '.desktop-nav:visible');
+  await expect(brands).toHaveCount(2);
+  await expect(home.locator('[data-brand-route="Whirlpool"], .home-shop-shortcuts a')).toHaveCount(0);
+  await expect(nav).not.toContainText('Estufa');
+  await expect(nav).toContainText('Secadoras');
+  await expect(nav).toContainText('Lavavajillas');
+  if (mobile) {
+    // A partially exposed tile can be focused but still clipped after a swipe.
+    await brands.nth(1).focus();
+    await brands.first().evaluate(tile => { tile.parentElement.scrollLeft = tile.clientWidth / 2; });
+    await page.keyboard.press('Shift+Tab');
+    await expect(brands.first()).toBeFocused();
+    await expect.poll(() => brands.first().evaluate(tile =>
+      tile.getBoundingClientRect().left >= tile.parentElement.getBoundingClientRect().left - 1,
+    )).toBe(true);
+  }
+  await home.getByRole('button', { name: 'Explorar marca Hisense', exact: true }).click();
+  await expect(page).toHaveURL(origin + '/catalogo?marca=Hisense');
+  await expect(cards).toHaveCount(2);
+  await expect(card(70)).toBeVisible();
+  await expect(card(71)).toBeVisible();
+  await expect(card(72)).toHaveCount(0);
+  if (!mobile) {
+    await expect(page.locator('#shop [data-brand-filter="Hisense"]:visible')).toBeChecked();
+    await expect(page.locator('#shop [data-brand-filter="HIsense"]')).toHaveCount(0);
+  }
+  await page.goto(origin + '/catalogo?categoria=Secadoras', { waitUntil: 'domcontentloaded' });
+  await expect(cards).toHaveCount(1);
+  await expect(card(70)).toBeVisible();
+  await page.locator('#shop [data-cat="Lavavajillas"]:visible').first().click();
+  await expect(page).toHaveURL(origin + '/catalogo?categoria=Lavavajillas');
+  await expect(cards).toHaveCount(1);
+  await expect(card(71)).toBeVisible();
+}
+
+async function detailLayout({ page, card, selected, add }) {
+  const mobile = page.viewportSize().width < 831;
+  if (mobile) await page.setViewportSize({ width: 320, height: 640 });
+  await card(16).press('Enter');
+  const grid = page.locator('.pdp-grid:visible');
+  await expect(grid).toContainText('26 pies');
+  await expect(grid).toContainText('12 meses de garantía');
+  await expect(grid).toContainText('Entrega gratis en Santo Domingo');
+  await expect(add).toHaveCount(1);
+  await page.locator('[data-pdp-back]:visible').click();
+  await card(55).press('Enter');
+  await expect(selected).toHaveAttribute('data-variant', id(55));
+  await expect(add).toHaveCount(1);
+  await expect.poll(() => selected.evaluate(el => {
+    const box = el.getBoundingClientRect(), root = el.getRootNode();
+    return [box.top + 2, box.bottom - 2].every(y =>
+      el.contains(root.elementFromPoint(box.left + box.width / 2, y)));
+  })).toBe(true);
+  await page.locator('[data-variant="' + id(65) + '"]:visible').click();
+  await expect(selected).toContainText('RD$ 38,900.00');
+  await expect(page.locator('#mobileDetailPrice:visible, .pdp-grid:visible .pdp-price:visible')).toHaveText('RD$ 38,900.00');
+  await expect(page).toHaveURL(origin + '/producto/qa-u8000h?variante=' + id(65));
+}
+
 const cases = [
+  ['product and selectable TV sizes stay clear of the order controls', 200, detailLayout],
+  ['navigation follows published categories and canonical brands', 200, publishedNavigation],
   ['home provides a catalog link without campaigns', 503, homeFallback],
   ['active search input retains text, selection and suggestions', 200, activeSearch],
   ['active search retains space before the next word', 200, ui => activeSearch(ui, 'iphone ')],

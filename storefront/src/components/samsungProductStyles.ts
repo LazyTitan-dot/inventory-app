@@ -43,9 +43,6 @@ export const samsungProductStyles = `
 .tv-fit input{max-width:110px;min-height:42px;border:1px solid #9eb9da;border-radius:8px;padding:5px 8px;font:inherit;font-size:16px}
 .tv-fit small{display:block;color:#365474}
 .tv-pdp-grid button:focus-visible,.tv-pdp-grid input:focus-visible,.tv-pdp-grid summary:focus-visible{outline:2px solid #0062da;outline-offset:3px}
-.tv-product .mob-searchwrap .search input{font-size:16px}
-.tv-product .mobile-head [data-mobile-search-toggle]{display:none}
-.tv-product .pdp-mobile-bar .tv-mobile-size{font-size:11px;font-weight:650;display:block;white-space:nowrap}
 @media(max-width:830px){
  .tv-product .pdp:has(.tv-pdp-grid){padding-inline:12px}
  .tv-product .tv-pdp-grid{gap:12px}
@@ -60,18 +57,12 @@ export const samsungProductStyles = `
 }
 
 
-/* Ultra demo design tokens, deliberately scoped to this product. */
+/* Shared product presentation. */
 @font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-ultra.woff2) format("woff2")}
 .stage.tv-product{--tv-ink:#061b3b;--tv-navy:#051938;--tv-blue:#065fd9;--tv-gray:#51647d;--tv-line:#dce5f0;--tv-edge:clamp(18px,4.9vw,32px)}
-.tv-product :is(.mainbar,.mobile-head,.pdp:has(.tv-pdp-grid),.pdp-mobile-bar){font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif}
-.tv-product :is(.mainbar,.mobile-head){background:var(--tv-navy)}
+.tv-product :is(.pdp:has(.tv-pdp-grid),.pdp-mobile-bar){font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif}
+.tv-ultra-lower :focus-visible{outline:3px solid #139ffe;outline-offset:3px}
 .tv-ultra-icon{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.tv-product .tv-ultra-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-shrink:0;flex-wrap:nowrap}
-.tv-product .tv-ultra-head-actions button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;flex:none;padding:0;border:0;border-radius:50%;background:none;color:white;position:relative;cursor:pointer}
-.tv-product .tv-ultra-head-actions button:hover,.tv-product .tv-ultra-head-actions button[aria-pressed=true]{color:#2bd6fa}
-.tv-product .tv-ultra-head-actions button[aria-pressed=true] svg{fill:#2bd6fa}
-.tv-ultra-head-actions .tv-ultra-icon{width:23px;height:23px}
-.tv-ultra-cart-count{position:absolute;right:0;top:2px;border-radius:12px;background:#2bd6fa;color:var(--tv-ink);min-width:18px;padding:1px 3px;font-size:11px;font-weight:800}
 .tv-product .pdp:has(.tv-pdp-grid){max-width:1294px;padding-inline:var(--tv-edge);color:var(--tv-ink);font-size:15px;font-weight:500;line-height:1.5}
 .tv-pdp-grid{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(28px,5vw,78px)}
 .tv-pdp-grid .pdp-title{font-size:clamp(28px,2.65vw,37px);letter-spacing:-.045em;line-height:1.15;font-weight:800;margin:8px 0 12px;color:var(--tv-ink);text-wrap:balance}
@@ -144,13 +135,7 @@ export const samsungProductStyles = `
 .tv-ultra-lower .tv-ultra-spec-groups dt{color:var(--tv-gray);font-size:inherit;font-weight:500}
 .tv-ultra-lower .tv-ultra-spec-groups dd{text-align:right;font-weight:700;font-size:inherit;margin:0}
 .tv-ultra-lower .tv-ultra-spec-groups p{padding:0 0 18px}
-.tv-ultra-lower :focus-visible,.tv-ultra-head-actions :focus-visible{outline:3px solid #139ffe;outline-offset:3px}
 @media(max-width:830px){
- .stage.only-phone.tv-product .phone-screen > .mobile-head{display:flex;align-items:center;justify-content:space-between;padding-inline:var(--tv-edge)}
- .stage.only-phone.tv-product .mobile-head .brand{position:static;transform:none;margin-left:-7px;width:124px;height:54px}
- .stage.only-phone.tv-product .mobile-head .brand img{height:54px}
- .tv-product .tv-ultra-head-actions{gap:1px;margin-right:-8px}
- .tv-ultra-head-actions .tv-ultra-icon{width:21px;height:21px}
  .tv-product .tv-pdp-grid{grid-template-columns:minmax(0,1fr);gap:22px}
  .tv-product .tv-pdp-grid .pdp-info{padding-top:0}
  .tv-product .tv-pdp-grid .pdp-gallery-controls{gap:6px}
@@ -174,7 +159,6 @@ export const samsungProductStyles = `
  .tv-delivery summary{padding:12px 15px;gap:12px}
  .tv-product .pdp-mobile-bar{gap:10px}
  .tv-product .pdp-mobile-bar #mobileDetailPrice{font-size:clamp(20px,5.8vw,26px)}
- .tv-product .pdp-mobile-bar .tv-mobile-size{letter-spacing:0;line-height:1.4}
  .tv-product .pdp-mobile-bar .pdp-add{font-size:clamp(14px,3.94vw,17px);min-height:55px;border-radius:14px;gap:8px}
  .tv-product .pdp-mobile-bar .pdp-add svg{width:20px}
  .tv-ultra-story-head{margin:32px auto 24px;text-align:left}

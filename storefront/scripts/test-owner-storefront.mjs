@@ -67,7 +67,8 @@ try{
       await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
     }else await close.click();
     await close.waitFor({state:'hidden'});
-    assert.match(await page.locator('.pdp-grid:visible').innerText(),/70,900/);
+    assert.equal(await page.locator(mobile ? '#mobileDetailPrice:visible' : '.pdp-grid:visible .pdp-price').innerText(), 'RD$ 70,900.00');
+    assert.equal(await page.locator('[data-pdp-add]:visible').count(),1);
     const detailUrl=page.url();
     await page.locator('.pdp-add:visible').click();
     await page.locator('#conceptToast.visible').filter({hasText:'1 unidad añadida al carrito'}).waitFor();

@@ -1,3 +1,5 @@
+import { cardImage, catalogImage } from '../integration/catalog-image';
+import { DeferredImage } from './DeferredImage';
 import { HisenseMeasurements, HisenseRoomGuide, HisenseUltraDetails } from './HisenseUltraDetails';
 import { isHisenseUltra } from '../data/hisense-ultra';
 import { IphoneUltraDetails } from './IphoneUltraDetails';
@@ -5,7 +7,10 @@ import { isBurgundyUltra } from '../data/iphone-ultra';
 import { SamsungUltraDetails, SamsungUltraIcon } from './SamsungUltraDetails';
 import { SamsungMeasurements } from './SamsungMeasurements';
 import { samsungDimensions, samsungSize, samsungU8000h } from '../data/samsung-u8000h';
-import { EnhancedDescription } from "./EnhancedDescription";
+import { EnhancedDescription } from './EnhancedDescription';
+import { oledMeasurements } from '../data/samsung-oled';
+import { productFacts, purchaseName } from '../data/product-facts';
+import { applianceMeasurements } from '../data/appliance-measurements';
 import * as React from 'react';
 import { ActionButton, BrandCheckbox, useCardEvents } from './NativeEvents';
 import { selectProducts } from '../integration/shop-actions';
@@ -31,9 +36,12 @@ export interface Category {
   image: string;
   label: string;
 }
-export const money = (n: number) => 'RD$ ' + new Intl.NumberFormat('en-US').format(n);
-export const samsungPrice = (p: Product) => isCommercial(p) ? 'RD$' + new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(p.priceMinor / 100) : money(p.price);
-const priceOf = (p: Product) => (isCommercial(p) ? commercialMoney(p.priceMinor) : money(p.price));
+export const money = (n: number) => commercialMoney(Math.round(n * 100));
+export const priceOf = (p: Product) => isCommercial(p) ? commercialMoney(p.priceMinor) : money(p.price);
+const productLogos: Record<string, string> = {
+  samsung: '/brand/samsung.png', apple: '/brand/apple-wordmark.png',
+  hisense: '/brand/hisense.png', lg: '/brand/lg.png', frigidaire: '/brand/frigidaire.png',
+};
 export function Icon({
   name,
   size = 'small',
@@ -115,7 +123,7 @@ function HomeCard({
   return mobile ? (
     <article className="mobile-product" {...cardProps}>
       {heart}
-      <img src={p.img} alt={title} style={photoStyle} />
+      <DeferredImage {...cardImage(p.img, scale)} alt={title} style={photoStyle} />
       <div className="info">
         {meta}
         <div className="name">{cardName(p.mobileName || p.name)}</div>
@@ -126,7 +134,7 @@ function HomeCard({
   ) : (
     <article className="product" {...cardProps}>
       <div className="image" style={scale ? { overflow: 'hidden' } : undefined}>
-        <img src={p.img} alt={title} style={photoStyle} />
+        <DeferredImage {...cardImage(p.img, scale)} alt={title} style={photoStyle} />
         {heart}
       </div>
       <div className="product-body">
@@ -229,7 +237,7 @@ export function ProductCard({
 }) {
   const events = useCardEvents({ type: 'product', id: p.id });
   const scale = frameCatalogCover ? coverFraming(p.id, p.img)?.catalog : undefined;
-  const title = cardName(p.name);
+  const title = cardName(purchaseName(p.name, p.variantName));
   return (
     <article
       {...events}
@@ -255,7 +263,7 @@ export function ProductCard({
           </ActionButton>
         </div>
         <div className="photo">
-          <img src={p.img} alt={title} loading="lazy" style={scale ? { scale } : undefined} />
+          <DeferredImage {...cardImage(p.img, scale)} alt={title} style={scale ? { scale } : undefined} />
         </div>
       </div>
       <div className="details">
@@ -358,9 +366,10 @@ export function Categories({
         >
           <span className={kind === 'desktop' ? 'thumb' : 'category-photo'}>
             <img
-              src={c.image}
+              src={catalogImage(c.image, 192)}
               alt={kind === 'desktop' ? 'Imagen representativa de la categoría ' + c.label : ''}
-              loading={kind === 'desktop' ? 'lazy' : undefined}
+              loading="lazy"
+              decoding="async"
             />
           </span>
           <span className={kind === 'desktop' ? 'label' : undefined}>{c.label}</span>
@@ -460,7 +469,6 @@ export function Detail({
   const tvSize = p.productId === samsungU8000h ? samsungSize(p.variantName || p.name) : null;
   const iphoneUltra = isBurgundyUltra(p);
   const hisenseUltra = isHisenseUltra(p);
-  const ultra = tvSize || iphoneUltra || hisenseUltra;
   const tvVariants = tvSize ? variants.flatMap(v => {
     const size = samsungSize(v.variantName || v.name);
     return size ? [{ v, size }] : [];
@@ -471,23 +479,29 @@ export function Detail({
   };
   const fav = favorites.includes(p.id);
   const coverScale = coverFraming(p.id, images[view])?.detail;
-  const compactBurgundy = desktop && p.productId === '98b211d2-5489-4a5d-a229-9d8013ca3dc6'
-    && p.variantId === 'ea906094-1f0a-43f8-9ca0-f1c9eedc68b9'
-    && /256 GB\s*·\s*Burgundy/i.test(p.variantName ?? '');
+  const facts = productFacts(p);
+  const measurementsForModel = oledMeasurements(p) ?? applianceMeasurements(p);
   const warranty = p.warrantyMonths && p.warrantyMonths > 0 ? p.warrantyMonths : null;
-  const purchaseFacts = compactBurgundy ? [
-    /nuevo y sellado/i.test(p.variantName ?? '') ? 'Nuevo y sellado' : null,
-    /sin restricción(?: de)? SIM/i.test(p.variantName ?? '') ? 'Liberado' : null,
-    warranty ? warranty + (warranty === 1 ? ' mes de garantía' : ' meses de garantía') : null,
-  ].filter(Boolean).join(' · ') : '';
+  const title = tvSize ? 'Smart TV Crystal UHD 4K' : hisenseUltra ? 'Aire acondicionado mini split de 12,000 BTU/h' : facts.title;
+  const model = facts.model && facts.model !== title ? facts.model : '';
+  const logo = productLogos[p.brand.toLowerCase()];
+  const configuration = tvSize || hisenseUltra || iphoneUltra ? '' : facts.configuration;
+  const rows = [
+    ['Categoría', p.cat], ['Marca', p.brand], ['Modelo', facts.model],
+    ['Variante', p.variantName], ['Garantía', facts.warranty],
+  ].filter((row): row is [string, string] => Boolean(row[1]?.trim()));
   return [
-    <ActionButton action={{ type: 'detail-back' }} key="back" className="pdp-back" data-pdp-back="">
-      <Icon name="chevron-right" /> Volver al catálogo
-    </ActionButton>,
-    <div key="path" className="pdp-path">
-      Tienda <Icon name="chevron-right" /> {p.cat} <Icon name="chevron-right" /> Detalle
+    <div className="pdp-toolbar" key="toolbar">
+      <ActionButton action={{ type: 'detail-back' }} className="pdp-back" data-pdp-back="">
+        <Icon name="chevron-right" /> Volver al catálogo
+      </ActionButton>
+      <ActionButton action={{ type: 'detail-save' }} className="pdp-favorite" data-pdp-save=""
+        aria-pressed={fav} aria-label={fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
+        <SamsungUltraIcon name="heart" />
+      </ActionButton>
+      <ProductSharing key={p.id} p={p} variants={allProducts} />
     </div>,
-    <div key="grid" className={ultra ? "pdp-grid tv-pdp-grid" : "pdp-grid"}>
+    <div key="grid" className="pdp-grid tv-pdp-grid">
       <div className="pdp-gallery" ref={measurementSlot}>
         {measurements && tvSize ? <SamsungMeasurements size={tvSize} /> : measurements && hisenseUltra ? <HisenseMeasurements /> : <ActionButton
           action={{ type: 'detail-zoom' }}
@@ -500,7 +514,7 @@ export function Detail({
             <Icon name="search" /> Ampliar
           </span>
         </ActionButton>}
-        <div className="pdp-gallery-controls" role="group" aria-label="Fotografías del producto">
+        {(images.length > 1 || !!tvSize || hisenseUltra) && <div className="pdp-gallery-controls" role="group" aria-label="Fotografías del producto">
           {images.map((src, i) => (
             <button
               key={i}
@@ -518,230 +532,115 @@ export function Detail({
             </button>
           ))}
           {(tvSize || hisenseUltra) && <button type="button" className="tv-measure-tab" aria-pressed={measurements} onClick={() => showMeasurements(m => !m)}><SamsungUltraIcon name="ruler" /> Medidas</button>}
-          <span className="pdp-gallery-note">
-            {images.length} {images.length === 1 ? 'foto' : 'fotos'}
-          </span>
-        </div>
+          {images.length > 1 && <span className="pdp-gallery-note">
+            {images.length} fotos
+          </span>}
+        </div>}
       </div>
       <div className="pdp-info">
-        {tvSize ? <>
-          <div className="tv-identity">
-            <img src="/brand/samsung.png" alt="Samsung" />
-            <span>U8000H · 2026</span>
-            <span role="status" className={'pdp-stock ' + (p.available ? '' : 'no')}><i />{p.available ? 'Disponible' : 'Agotado'}</span>
+        <div className={'tv-identity' + (p.brand === 'Apple' ? ' iphone-identity' : '')}>
+          {logo ? <img src={logo} alt={p.brand} /> : <b>{p.brand}</b>}
+          {model && <span className="pdp-model">{model}</span>}
+          <span role="status" className={'pdp-stock ' + (p.available ? '' : 'no')}><i />{p.available ? 'Disponible' : 'Agotado'}</span>
+        </div>
+        <h2 className="pdp-title" tabIndex={-1}>{title}</h2>
+        {configuration && <p className="pdp-configuration">{configuration}</p>}
+        <p className="tv-facts"><SamsungUltraIcon name="shield" />
+          {facts.warranty ?? 'Consulta la garantía'}
+          {facts.condition && <><i aria-hidden="true" />{facts.condition}</>}
+        </p>
+        {tvSize ? (
+          <div className="tv-choice tv-sizes" role="group" aria-label="Elige el tamaño">
+            <div className="tv-choice-head">
+              <h3>Elige el tamaño</h3>
+              <button type="button" onClick={openMeasurements}><SamsungUltraIcon name="ruler" /> Medidas</button>
+            </div>
+            <div className="tv-choices">{tvVariants.map(({v, size}) => (
+              <ActionButton key={v.id} action={{type:'detail-variant', id:v.id}} data-variant={v.id} aria-pressed={p.id === v.id}>
+                {p.id === v.id && <span aria-hidden="true" className="tv-mark"><SamsungUltraIcon name="check" /></span>}
+                <strong>{size}″</strong><span>{priceOf(v)}</span>{!v.available && <span>Agotado</span>}
+              </ActionButton>
+            ))}</div>
+            <button type="button" className="tv-metric-link" onClick={openMeasurements}><SamsungUltraIcon name="width" />
+              {[samsungDimensions[tvSize].width, samsungDimensions[tvSize].standHeight].map(n => (n / 10).toLocaleString('es-DO', { maximumFractionDigits: 1 }) + ' cm').join(' de ancho · ')} de alto con base <SamsungUltraIcon name="arrow" />
+            </button>
           </div>
-          <h2 className="pdp-title" tabIndex={-1}>Smart TV Crystal UHD 4K</h2>
-          <p className="tv-facts">{warranty && <><SamsungUltraIcon name="shield" />{warranty + (warranty === 1 ? ' mes de garantía' : ' meses de garantía')}</>}
-            {/\bnuevo\b/i.test(p.variantName ?? '') && <>{warranty && <i aria-hidden="true" />}Nuevo</>}</p>
-          <div className="tv-choice" role="group" aria-label="Elige el tamaño">
-            <div className="tv-choice-head"><h3>Elige el tamaño</h3><button type="button" onClick={openMeasurements}><SamsungUltraIcon name="ruler" /> Medidas</button></div>
-            <div className="tv-choices">{tvVariants.map(({v, size}) => <ActionButton key={v.id} action={{type:'detail-variant', id:v.id}}
-              data-variant={v.id} aria-pressed={p.id === v.id}>
-              {p.id === v.id && <span aria-hidden="true" className="tv-mark"><SamsungUltraIcon name="check" /></span>}
-              <strong>{size}″</strong><span>{samsungPrice(v)}</span>{!v.available && <span>Agotado</span>}
-            </ActionButton>)}</div>
-            <button type="button" className="tv-metric-link" onClick={openMeasurements}><SamsungUltraIcon name="width" />{[samsungDimensions[tvSize].width, samsungDimensions[tvSize].standHeight].map(n => (n / 10).toLocaleString('es-DO', { maximumFractionDigits: 1 }) + ' cm').join(' de ancho · ')} de alto con base <SamsungUltraIcon name="arrow" /></button>
-          </div>
-          <div className="tv-buy">
-            <div aria-live="polite"><div className="pdp-price">{samsungPrice(p)}</div><p className="pdp-tax">ITBIS incluido</p></div>
-            <div className="pdp-actions"><ActionButton action={{type:'detail-add'}} className="pdp-add" data-pdp-add="" disabled={!p.available}>
-              <SamsungUltraIcon name="add" /> {p.available ? 'Añadir al carrito' : 'Agotado'}
-            </ActionButton></div>
-          </div>
-          <details className="tv-delivery"><summary><SamsungUltraIcon name="truck" /><span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small></span><SamsungUltraIcon name="arrow" /></summary>
-            <p>Puedes pagar por transferencia o en efectivo contra entrega. También puedes coordinar un retiro. Para entregas fuera de Santo Domingo, confirmamos el costo y la opción de envío antes de facturar.</p>
-          </details>
-        </> : iphoneUltra ? <>
-          <div className="tv-identity iphone-identity">
-            <img src="/brand/apple-wordmark.png" alt="Apple" />
-            <span role="status" className={'pdp-stock ' + (p.available ? '' : 'no')}><i />{p.available ? 'Disponible' : 'Agotado'}</span>
-          </div>
-          <h2 className="pdp-title" tabIndex={-1}>iPhone 18 Pro Max</h2>
-          <p className="tv-facts">{warranty && <><SamsungUltraIcon name="shield" />{warranty + (warranty === 1 ? ' mes de garantía' : ' meses de garantía')}<i aria-hidden="true" /></>}Nuevo y sellado</p>
+        ) : iphoneUltra ? (
           <div className="tv-choice iphone-config" role="group" aria-label="Configuración">
             <div className="tv-choice-head"><h3>Configuración</h3></div>
             <div className="iphone-option-grid">
               <div className="iphone-option"><small>Color</small><strong><i aria-hidden="true" /> Burgundy</strong></div>
-              <div className="iphone-option"><small>Capacidad</small><strong>256 GB</strong></div>
+              <div className="iphone-option"><small>Capacidad</small><strong>{facts.storage}</strong></div>
             </div>
-            <p className="iphone-sim"><SamsungUltraIcon name="check" /> Sin restricción de SIM</p>
+            {/sin restricción(?: de)? SIM/i.test(p.variantName ?? '') && <p className="iphone-sim"><SamsungUltraIcon name="check" /> Sin restricción de SIM</p>}
           </div>
-          <div className="tv-buy">
-            <div aria-live="polite"><div className="pdp-price">{samsungPrice(p)}</div><p className="pdp-tax">ITBIS incluido</p></div>
-            <div className="pdp-actions"><ActionButton action={{type:'detail-add'}} className="pdp-add" data-pdp-add="" disabled={!p.available}>
-              <SamsungUltraIcon name="add" /> {p.available ? 'Añadir al carrito' : 'Agotado'}
-            </ActionButton></div>
-          </div>
-          <details className="tv-delivery"><summary><SamsungUltraIcon name="truck" /><span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small></span><SamsungUltraIcon name="arrow" /></summary>
-            <p>Puedes pagar por transferencia o en efectivo contra entrega. También puedes coordinar un retiro. Para entregas fuera de Santo Domingo, confirmamos el costo y la opción de envío antes de facturar.</p>
-          </details>
-        </> : hisenseUltra ? <>
-          <div className="tv-identity">
-            <img src="/brand/hisense.png" alt="Hisense" />
-            <span>AC122CE</span>
-            <span role="status" className={'pdp-stock ' + (p.available ? '' : 'no')}><i />{p.available ? 'Disponible' : 'Agotado'}</span>
-          </div>
-          <h2 className="pdp-title" tabIndex={-1}>Aire acondicionado mini split de 12,000 BTU/h</h2>
-          {warranty && <p className="tv-facts"><SamsungUltraIcon name="shield" />{warranty + (warranty === 1 ? ' mes de garantía' : ' meses de garantía')}</p>}
-          <div className="hisense-spec-strip"><span>Solo frío</span><span>220 V / 60 Hz</span></div>
-          <div className="pdp-quantity hisense-quantity">
-            <span>Cantidad</span>
-            <div className="pdp-stepper">
-              <button type="button" data-qty="-1" aria-label="Reducir cantidad" disabled={qty <= 1 || !p.available}
-                onClick={e => { e.stopPropagation(); onQuantity?.(-1, e.currentTarget); }}>−</button>
-              <output aria-live="polite">{qty}</output>
-              <button type="button" data-qty="1" aria-label="Aumentar cantidad" disabled={qty >= (p.maxQuantity ?? 9) || !p.available}
-                onClick={e => { e.stopPropagation(); onQuantity?.(1, e.currentTarget); }}>+</button>
-            </div>
-          </div>
-          <div className="tv-buy">
-            <div aria-live="polite"><div className="pdp-price">{samsungPrice(p)}</div><p className="pdp-tax">ITBIS incluido</p></div>
-            <div className="pdp-actions"><ActionButton action={{type:'detail-add'}} className="pdp-add" data-pdp-add="" disabled={!p.available}>
-              <SamsungUltraIcon name="add" /> {p.available ? 'Añadir al carrito' : 'Agotado'}
-            </ActionButton></div>
-          </div>
-          <details className="tv-delivery"><summary><SamsungUltraIcon name="truck" /><span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small></span><SamsungUltraIcon name="arrow" /></summary>
-            <p>Puedes pagar por transferencia o en efectivo contra entrega. También puedes coordinar un retiro. Fuera de Santo Domingo, confirmamos el costo de envío antes de facturar.</p>
-          </details>
-          <HisenseRoomGuide />
-        </> : <>
-        <span className="pdp-brand">{p.brand}</span>
-        <h2 className={compactBurgundy ? 'pdp-title pdp-buy-title' : 'pdp-title'} tabIndex={-1}>
-          {compactBurgundy ? 'iPhone 18 Pro Max' : p.name}
-        </h2>
-        {compactBurgundy && <p className="pdp-buy-identity">256 GB · Borgoña</p>}
-        <div className="pdp-meta">
-          <span className={'pdp-stock ' + (p.available ? '' : 'no')}>
-            <i />
-            {p.available ? 'Disponible' : 'Agotado'}
-          </span>
-          {!compactBurgundy && <><span>·</span><span>{p.variantName}</span></>}
-        </div>
-        <div className="pdp-price">{priceOf(p)}</div>
-        <p className={purchaseFacts ? 'pdp-tax pdp-buy-tax' : 'pdp-tax'}>Precio en RD$ · ITBIS incluido</p>
-        {purchaseFacts && <p className="pdp-buy-facts">{purchaseFacts}</p>}
-        {isCommercial(p) && <p className="pdp-tax">Entrega gratis en Santo Domingo · Transferencia o efectivo contra entrega</p>}
-        {variants.length > 1 ? (
-          <div className="pdp-quantity" role="group" aria-label="Variantes">
-            <span>Variante</span>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {variants.map((v) => (
-                <ActionButton
-                  key={v.id}
-                  action={{ type: 'product', id: v.id }}
-                  data-variant={v.id}
-                  aria-pressed={v.id === p.id}
-                  className="pdp-secondary"
-                  style={{ fontWeight: v.id === p.id ? 700 : 400 }}
-                >
-                  {v.variantName}
-                  {v.available ? '' : ' · Agotado'}
-                </ActionButton>
-              ))}
+        ) : variants.length > 1 ? (
+          <div className="tv-choice" role="group" aria-label="Variantes">
+            <div className="tv-choice-head"><h3>Elige una variante</h3></div>
+            <div className="tv-choices variant-options">
+              {variants.map(v => <ActionButton key={v.id} action={{ type: 'product', id: v.id }}
+                data-variant={v.id} aria-pressed={v.id === p.id}>
+                <b>{v.variantName || v.name}</b><span>{priceOf(v)}</span>{!v.available && <span>Agotado</span>}
+              </ActionButton>)}
             </div>
           </div>
         ) : null}
-        </>}
-        {!ultra && <><hr className="pdp-divider" />
-        <div className="pdp-quantity">
+        {measurementsForModel && <details className="pdp-measurements">
+          <summary>
+            <SamsungUltraIcon name="ruler" />
+            <span><b>{measurementsForModel.clearance ? 'Medidas e instalación' : 'Medidas'}</b><small>{measurementsForModel.dimensions}</small></span>
+            <SamsungUltraIcon name="arrow" />
+          </summary>
+          <p>Ancho × alto × fondo</p>
+          {measurementsForModel.clearance && <p>{measurementsForModel.clearance}</p>}
+          <a href={measurementsForModel.source} target="_blank" rel="noopener noreferrer">Ver guía de {p.brand}</a>
+        </details>}
+        {p.cat === 'Aires' && !hisenseUltra && <p className="pdp-installation">
+          Confirma con el instalador las medidas de ambas unidades y el espacio libre para ventilación antes de comprar.
+        </p>}
+        {hisenseUltra && <div className="hisense-spec-strip"><span>Solo frío</span><span>220 V / 60 Hz</span></div>}
+        {(!tvSize && !iphoneUltra) && <div className="pdp-quantity">
           <span>Cantidad</span>
           <div className="pdp-stepper">
-            <button
-              data-qty="-1"
-              onClick={
-                onQuantity
-                  ? (e) => {
-                      e.stopPropagation();
-                      onQuantity(-1, e.currentTarget);
-                    }
-                  : undefined
-              }
-              aria-label="Reducir cantidad"
-              disabled={qty === 1 || !p.available}
-            >
-              −
-            </button>
+            <button type="button" data-qty="-1" aria-label="Reducir cantidad" disabled={qty <= 1 || !p.available}
+              onClick={e => { e.stopPropagation(); onQuantity?.(-1, e.currentTarget); }}>−</button>
             <output aria-live="polite">{qty}</output>
-            <button
-              data-qty="1"
-              onClick={
-                onQuantity
-                  ? (e) => {
-                      e.stopPropagation();
-                      onQuantity(1, e.currentTarget);
-                    }
-                  : undefined
-              }
-              aria-label="Aumentar cantidad"
-              disabled={qty >= (p.maxQuantity ?? 9) || !p.available}
-            >
-              +
-            </button>
+            <button type="button" data-qty="1" aria-label="Aumentar cantidad" disabled={qty >= (p.maxQuantity ?? 9) || !p.available}
+              onClick={e => { e.stopPropagation(); onQuantity?.(1, e.currentTarget); }}>+</button>
           </div>
-        </div>
-        <div className="pdp-actions">
-          <ActionButton
-            action={{ type: 'detail-add' }}
-            className="pdp-add"
-            data-pdp-add=""
-            disabled={!p.available}
-          >
-            <Icon name="cart" /> Añadir al carrito
-          </ActionButton>
-          <ActionButton
-            action={{ type: 'detail-save' }}
-            className="pdp-save"
-            data-pdp-save=""
-            aria-pressed={fav}
-            aria-label={fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}
-          >
-            <Icon name="heart" size="large" />
-          </ActionButton>
-        </div>
-        <ProductSharing p={p} variants={allProducts} /></>}
+        </div>}
+        {desktop && <div className="tv-buy">
+          <div aria-live="polite"><div className="pdp-price">{priceOf(p)}</div><p className="pdp-tax">ITBIS incluido</p></div>
+          <div className="pdp-actions"><ActionButton action={{type:'detail-add'}} className="pdp-add" data-pdp-add="" disabled={!p.available}>
+            <SamsungUltraIcon name="add" /> {p.available ? 'Añadir al carrito' : 'Agotado'}
+          </ActionButton></div>
+        </div>}
+        <details className="tv-delivery">
+          <summary>
+            <SamsungUltraIcon name="truck" />
+            <span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small><small>Envío nacional por cotizar</small></span>
+            <SamsungUltraIcon name="arrow" />
+          </summary>
+          <p>Puedes pagar por transferencia o en efectivo contra entrega en Santo Domingo. También puedes coordinar un retiro. Fuera de Santo Domingo, confirmamos el envío y su costo antes de facturar. El pago es por transferencia.</p>
+        </details>
+        {hisenseUltra && <HisenseRoomGuide />}
       </div>
     </div>,
-    <div key="lower" className={ultra ? "pdp-lower tv-pdp-lower" : "pdp-lower"}>
-      {tvSize ? <SamsungUltraDetails size={tvSize} warranty={warranty} /> : iphoneUltra ? <IphoneUltraDetails warranty={warranty} /> : hisenseUltra ? <HisenseUltraDetails warranty={warranty} onMeasures={openMeasurements} /> : <>
-      <h3>Conoce el producto</h3>
-      <details open>
-        <summary>
-          Descripción <Icon name="chevron-right" />
-        </summary>
-        <EnhancedDescription key={p.id} product={p} />
-      </details>
-      <details>
-        <summary>
-          Especificaciones <Icon name="chevron-right" />
-        </summary>
-        <dl>
-          <div>
-            <dt>Categoría</dt>
-            <dd>{p.cat}</dd>
-          </div>
-          <div>
-            <dt>Características</dt>
-            <dd>{p.spec}</dd>
-          </div>
-          <div>
-            <dt>Marca y modelo</dt>
-            <dd>
-              {p.brand} · {p.model ?? 'modelo por integrar'}
-            </dd>
-          </div>
-        </dl>
-      </details>
-      <details>
-        <summary>
-          Garantía <Icon name="chevron-right" />
-        </summary>
-        <p>
-          {p.warrantyMonths
-            ? p.warrantyMonths + ' meses'
-            : 'Consulta las condiciones de garantía de este producto.'}
-        </p>
-      </details>
-      </>}
+    <div key="lower" className="pdp-lower tv-pdp-lower">
+      {tvSize ? <SamsungUltraDetails size={tvSize} warranty={warranty} />
+        : iphoneUltra ? <IphoneUltraDetails warranty={warranty} />
+        : hisenseUltra ? <HisenseUltraDetails warranty={warranty} onMeasures={openMeasurements} />
+        : <>
+          <EnhancedDescription key={p.id} product={p} />
+          {rows.length > 0 && <section className="tv-ultra-lower">
+            <div className="tv-ultra-specs tv-ultra-specs-compact">
+              <div className="tv-ultra-spec-title"><h3>Ficha técnica</h3></div>
+              <div className="tv-ultra-spec-groups"><dl>
+                {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl></div>
+            </div>
+          </section>}
+        </>}
       {related.length ? <h3 style={{ marginTop: 24 }}>También te puede interesar</h3> : null}
       {related.length ? (
         <div className="pdp-related">
@@ -754,6 +653,11 @@ export function Detail({
 
 function ProductSharing({ p, variants }: { p: Product; variants: Product[] }) {
   const [message, setMessage] = React.useState('');
+  React.useEffect(() => {
+    if (!message) return;
+    const timeout = window.setTimeout(() => setMessage(''), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
   const path = productPath(p, variants);
   if (!path) return null;
   const url = storeOrigin + path;
@@ -769,16 +673,17 @@ function ProductSharing({ p, variants }: { p: Product; variants: Product[] }) {
   const share = async () => {
     if (!navigator.share) return copy();
     try {
-      await navigator.share({ title: p.brand + ' ' + p.name, text: priceOf(p), url });
+      await navigator.share({ title: p.brand + ' ' + purchaseName(p.name, p.variantName), text: priceOf(p), url });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) await copy();
     }
   };
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-      <button type="button" className="pdp-secondary" onClick={copy} style={{ minHeight: 40, cursor: 'pointer', padding: '8px 12px', border: '1px solid #cedce9', borderRadius: 10, background: 'transparent', color: 'inherit' }}>Copiar enlace</button>
-      <button type="button" className="pdp-secondary" onClick={share} style={{ minHeight: 40, cursor: 'pointer', padding: '8px 12px', border: '1px solid #cedce9', borderRadius: 10, background: 'transparent', color: 'inherit' }}>Compartir</button>
-      <span role="status" style={{ fontSize: 12 }}>{message}</span>
-    </div>
+    <>
+      <button type="button" className="pdp-share" onClick={share} aria-label="Compartir producto">
+        <SamsungUltraIcon name="share" />
+      </button>
+      {message && <span className="pdp-share-message" role="status">{message}</span>}
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { hisenseUltraStyles } from './hisenseUltraStyles';
 import { isBurgundyUltra } from '../data/iphone-ultra';
 import { iphoneUltraStyles } from './iphoneUltraStyles';
 import { SamsungUltraIcon } from './SamsungUltraDetails';
-import { productPath } from '../integration/product-links';
+import { shoppingStyles } from './shoppingStyles';
 import { samsungProductStyles } from './samsungProductStyles';
 import { samsungU8000h, samsungSize } from '../data/samsung-u8000h';
 import { CatalogFacets } from './CatalogFacets';
@@ -12,16 +12,16 @@ import { productSearchStyles, useProductSearchSuggestions } from './ProductSearc
 import { useMobileViewerZoom } from './useMobileViewerZoom';
 import { useMobileHeaderSearch } from './useMobileHeaderSearch';
 import { categoryCards } from '../data/editorial';
+import { revealRailFocus } from '../integration/catalog-focus';
 import * as React from 'react';
 import type { ShellNode } from './ApprovedShell';
 import { selectProducts, brandsFor, type NativeAction } from '../integration/shop-actions';
 import { NativeEvents } from './NativeEvents';
-import { CatalogCards, Categories, BrandFilters, FilterChips, Detail, Icon, samsungPrice } from './NativeCatalog';
+import { CatalogCards, Categories, BrandFilters, FilterChips, Detail, money, priceOf } from './NativeCatalog';
 import { Commerce } from './NativeCommerce';
 import { galleryImages } from '../integration/gallery-model';
-import { commercialSubtotal, commercialMoney, isCommercial } from '../data/commercial/contract';
+import { commercialSubtotal, isCommercial } from '../data/commercial/contract';
 import type { Product } from '../data/contracts';
-const money = (n: number) => 'RD$ ' + new Intl.NumberFormat('en-US').format(n);
 const sorts: Record<string, string> = {
   featured: 'Recomendados',
   newest: 'Más Nuevo',
@@ -40,13 +40,14 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
   const tvDetail = !flow.commerceActive && flow.currentProduct?.productId === samsungU8000h;
   const iphoneDetail = !flow.commerceActive && isBurgundyUltra(flow.currentProduct);
   const hisenseDetail = !flow.commerceActive && isHisenseUltra(flow.currentProduct);
-  const ultraDetail = tvDetail || iphoneDetail || hisenseDetail;
+  const onDetail = !flow.commerceActive && !!flow.currentProduct;
+  const list = React.useMemo(() => selectProducts(products, state), [products, state]);
   const mobileSearch = useMobileHeaderSearch(root, state.mode === 'iphone');
-  const submitMobileSearch = () => { mobileSearch.close(); options.route('search', state.search); };
+  const submitMobileSearch = () => { mobileSearch.close(); options.route('catalog-search', state.search); };
   const suggestions = useProductSearchSuggestions(
     products, state.search,
     (id) => { mobileSearch.close(); options.route('detail', id); },
-    submitMobileSearch, () => mobileSearch.close(true),
+    submitMobileSearch, () => mobileSearch.close(true), list,
   );
   const browser = useShopBrowserEffects({
     root,
@@ -82,8 +83,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     };
   }, [root, state.sheet, flow.dialog, actions.viewer]);
   const sessionState = React.useSyncExternalStore(session.subscribe, session.read);
-  const list = selectProducts(products, state),
-    count =
+  const count =
       Number(state.cat !== 'Todos') +
       state.brands.length +
       Object.keys(state.facets).length +
@@ -110,26 +110,6 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     e.stopPropagation();
     dispatch(a, e.currentTarget);
   };
-  const shareProduct = async () => {
-    const product = flow.currentProduct;
-    const path = product && productPath(product, products);
-    if (!product || !path) return;
-    const url = new URL(path, window.location.origin).href;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: iphoneDetail ? 'iPhone 18 Pro Max · Burgundy · 256 GB' : hisenseDetail ? 'Hisense AC122CE · 12,000 BTU/h' : 'Samsung U8000H · ' + samsungSize(product.variantName || product.name) + '″', url });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      actions.notify('Enlace copiado');
-    } catch {
-      window.prompt('Copia el enlace del producto:', url);
-    }
-  };
   function render(
     n: ShellNode,
     i: number,
@@ -138,6 +118,13 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     inPhone = false,
   ): React.ReactNode {
     if (typeof n === 'string') return n;
+    // Desktop already has the category navigation and persistent facet panel.
+    if (n.props.className === 'category-discovery' || n.props.className === 'catalog-section-heading') return null;
+    if (n.props.className === 'intro-row') {
+      const heading = state.search.trim() ? 'Resultados para “' + state.search.trim() + '”'
+        : state.cat === 'Todos' ? 'Catálogo' : state.cat;
+      return <div className="intro-row" key={i}><h2>{heading}</h2></div>;
+    }
     const p = n.props;
     draft = draft || p.id === 'mobileFilterSheet';
     mobile = mobile || p.className === 'phone-screen';
@@ -152,7 +139,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
         if (e.key === 'Escape' && !actions.viewer) shell.escape();
       };
     if (id === 'stage')
-      props.className = `stage${state.mode === 'desktop' ? ' only-desktop' : state.mode === 'iphone' ? ' only-phone' : ''}${ultraDetail ? ' tv-product' : ''}${iphoneDetail ? ' iphone-ultra-product' : ''}${hisenseDetail ? ' hisense-ultra-product' : ''}`;
+      props.className = `stage${state.mode === 'desktop' ? ' only-desktop' : state.mode === 'iphone' ? ' only-phone' : ''}${onDetail ? ' tv-product' : ''}${iphoneDetail ? ' iphone-ultra-product' : ''}${hisenseDetail ? ' hisense-ultra-product' : ''}`;
     if ('data-mode' in p) return null;
     if (id === 'submenu')
       props.className = String(p.className) + (actions.submenu ? ' visible' : '');
@@ -211,6 +198,8 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
         ),
       );
     }
+    if (p.className === 'desktop-nav' || id === 'mobileCatalogCategories')
+      props.onFocus = revealRailFocus;
     if (id === 'desktopCategories' || id === 'mobileCatalogCategories')
       props.onScroll = browser.updateRails;
     if (id === 'desktopCategoryNext' || id === 'mobileCategoryNext') {
@@ -261,7 +250,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     if (id === 'conceptToast') {
       props.className = String(p.className) + (flow.toast ? ' visible' : '');
       props['aria-atomic'] = true;
-      props['data-tv-toast'] = tvDetail || hisenseDetail ? '' : undefined;
+      props['data-tv-toast'] = onDetail ? '' : undefined;
       children = [flow.toast];
     }
     if (id === 'conceptDialogContents')
@@ -312,22 +301,10 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     if ('data-dialog' in p)
       props.onClick = (e: React.MouseEvent<HTMLElement>) =>
         emit({ type: 'shop-dialog', kind: String(p['data-dialog']) }, e);
-    if (ultraDetail && (p.className === 'action-cluster' || p.className === 'mobile-controls')) {
-      const saved = favorites.includes(flow.currentProduct!.id);
-      props.className = String(p.className) + ' tv-ultra-head-actions';
-      children = [
-        <button key="save" type="button" aria-pressed={saved} aria-label={saved ? 'Quitar de favoritos' : 'Guardar en favoritos'}
-          onClick={e => emit({type:'detail-save'},e)}><SamsungUltraIcon name="heart" /></button>,
-        <button key="share" type="button" aria-label={tvDetail ? 'Compartir este tamaño' : 'Compartir producto'} onClick={shareProduct}><SamsungUltraIcon name="share" /></button>,
-        <button key="cart" type="button" aria-label="Ver mi carrito" onClick={e => emit({type:'shop-dialog',kind:'carrito'},e)}>
-          <SamsungUltraIcon name="bag" />{cartCount > 0 && <span className="tv-ultra-cart-count">{cartCount}</span>}
-        </button>,
-      ];
-    }
     if (id === 'desktopDetail' || id === 'mobileDetail') {
       const current = flow.currentProduct;
       props.hidden = !current || flow.commerceActive;
-      children = current
+      children = current && !flow.commerceActive && id === (state.mode === 'iphone' ? 'mobileDetail' : 'desktopDetail')
         ? [
             <Detail
               key={current.productId === samsungU8000h ? current.productId : current.id}
@@ -340,7 +317,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
                   : []
               }
               related={products
-                .filter((x) => x.cat === current.cat && x.id !== current.id)
+                .filter((x) => x.cat === current.cat && x.id !== current.id && (!current.productId || x.productId !== current.productId))
                 .slice(0, 2)}
               images={galleryImages(current)}
               view={flow.galleryView}
@@ -361,20 +338,23 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     }
     if (id === 'desktopCatalogPage' || id === 'mobileCatalogPage')
       props.hidden = !!flow.currentProduct || flow.commerceActive;
-    if (id === 'mobileDetailBar') props.hidden = !flow.currentProduct || flow.commerceActive;
-    if (id === 'mobileDetailPrice')
-      children = flow.currentProduct
-        ? [
-            tvDetail && <span key="size" className="tv-mobile-size">Samsung U8000H · {samsungSize(flow.currentProduct.variantName || flow.currentProduct.name)}″</span>,
-            iphoneDetail && <span key="tax" className="iphone-mobile-tax">ITBIS incluido</span>,
-            ultraDetail ? samsungPrice(flow.currentProduct) : isCommercial(flow.currentProduct)
-              ? commercialMoney(flow.currentProduct.priceMinor)
-              : money(flow.currentProduct.price),
-          ]
-        : [];
+    if (id === 'mobileDetailBar') {
+      props.hidden = !onDetail;
+      const item = flow.currentProduct;
+      if (item) {
+        const size = tvDetail ? samsungSize(item.variantName || item.name) : undefined;
+        children = [
+          <div key="cost" aria-live="polite">
+            <small>{size ? size + '″ · ' : ''}ITBIS incluido</small>
+            <strong id="mobileDetailPrice">{priceOf(item)}</strong>
+          </div>,
+          ...children.slice(1),
+        ];
+      }
+    }
     if (id === 'mobileDetailAdd') {
       props.disabled = !flow.currentProduct?.available;
-      if (ultraDetail) children = props.disabled ? ['Agotado'] : [<SamsungUltraIcon key="add" name="add" />, 'Añadir al carrito'];
+      children = props.disabled ? ['Agotado'] : [<SamsungUltraIcon key="add" name="add" />, 'Añadir al carrito'];
     }
     if ('data-count' in p) children = [String(cartCount)];
     if (id === 'desktopCatalogGrid' || id === 'mobileCatalogGrid') {
@@ -435,7 +415,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
       props.hidden = count === 0;
       children = [String(count)];
     }
-    if (p.className === 'mob-searchwrap') props.hidden = !ultraDetail && !mobileSearch.open;
+    if (p.className === 'mob-searchwrap') props.hidden = !mobileSearch.open;
     if ('data-mobile-search-toggle' in p) {
       props['aria-expanded'] = mobileSearch.open;
       props['aria-label'] = mobileSearch.open ? 'Cerrar búsqueda' : 'Buscar productos';
@@ -449,7 +429,6 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
     if ('data-search' in p) {
       const mode = p['data-search'] === 'iphone' ? 'iphone' : 'desktop';
       Object.assign(props, suggestions.input(mode));
-      if (ultraDetail && mode === 'iphone') props.placeholder = 'Buscar productos';
       props.value = state.search;
       props.onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         emit({ type: 'catalog-search', value: e.currentTarget.value }, e);
@@ -512,7 +491,7 @@ export function ShopControlsShell(options: ShopActionOptions & { tree: ShellNode
   }
   return (
     <NativeEvents.Provider value={dispatch}>
-      <React.Fragment><style>{productSearchStyles + samsungProductStyles + iphoneUltraStyles + hisenseUltraStyles}</style>
+      <React.Fragment><style>{productSearchStyles + samsungProductStyles + iphoneUltraStyles + hisenseUltraStyles + shoppingStyles}</style>
         <style>{`@media (max-width: 830px) {
           .mobile-bottom button > svg, .mobile-bottom button > svg * { pointer-events: none; }
           #conceptToast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); width: max-content; }

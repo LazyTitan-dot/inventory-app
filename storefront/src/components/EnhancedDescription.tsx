@@ -333,7 +333,9 @@ export function EnhancedDescription({ product: p }: { product: Product }) {
     }).catch(() => { /* The existing plain description stays visible. */ });
     return () => { active = false; };
   }, [id, p.source, images.length]);
-  if (!content) return <p>{p.spec}</p>;
+  if (!content) return p.spec.trim() ? (
+    <section className="pdp-description"><h3>Descripción</h3><p>{p.spec}</p></section>
+  ) : null;
   const picture = (index: number, hero = false, zoom = 1, asset?: string) => {
     const dedicated = asset && !missing[asset] ? asset : undefined;
     if (editorial?.theme === 'samsung' && !dedicated) return null;

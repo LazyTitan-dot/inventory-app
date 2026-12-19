@@ -1,6 +1,7 @@
 // Run against the built Storefront. Never forwards order requests to production.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { catalogWidths } from '../src/integration/catalog-image.ts';
 
 const origin = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 const publicOrigin = 'https://s-mart-living-storefront.vercel.app';
@@ -40,7 +41,8 @@ try {
       if (r.request().method() === 'GET') {
         if (!r.request().url().startsWith(origin+'/')) return r.continue();
         const requested = new URL(r.request().url());
-        const source = requested.pathname.startsWith('/api/catalog/v1/media/')
+        // Exercise the local resizing route for card and cart renditions.
+        const source = requested.pathname.startsWith('/api/catalog/v1/media/') && !requested.searchParams.has('w')
           ? publicOrigin + requested.pathname + requested.search : requested;
         const res = await fetch(source, { signal: AbortSignal.timeout(20000) });
         return r.fulfill({ status:res.status, contentType:res.headers.get('content-type')??undefined, body:Buffer.from(await res.arrayBuffer()) });
@@ -71,20 +73,16 @@ try {
     await page.goto(origin+path,{ waitUntil:'domcontentloaded', timeout:30000 });
     const add = page.locator('#shop .pdp-add:visible').first();
     await add.waitFor({state:'visible'});
-    if (displayed) {
-      // The Burgundy product page separates the delivery summary from payment details.
-      const delivery = page.locator('.pdp-grid:visible .tv-delivery');
-      const summary = delivery.locator('summary');
-      await summary.waitFor({state:'visible'});
-      assert.match(await summary.innerText(), /Entrega gratis en Santo Domingo/);
-      await summary.click();
-      await delivery.locator('p').waitFor({state:'visible'});
-      assert.match(await delivery.locator('p').innerText(), /transferencia o en efectivo contra entrega/i);
-      await summary.click();
-    } else {
-      await page.getByText('Entrega gratis en Santo Domingo · Transferencia o efectivo contra entrega',
-        {exact:true}).filter({visible:true}).waitFor({state:'visible'});
-    }
+    const delivery = page.locator('.pdp-grid:visible .tv-delivery');
+    const deliverySummary = delivery.locator('summary');
+    await deliverySummary.waitFor({state:'visible'});
+    assert.match(await deliverySummary.innerText(), /Entrega gratis en Santo Domingo/);
+    assert.match(await deliverySummary.innerText(), /Envío nacional por cotizar/);
+    await deliverySummary.click();
+    await delivery.locator('p').waitFor({state:'visible'});
+    assert.match(await delivery.locator('p').innerText(), /transferencia o en efectivo contra entrega/i);
+    await deliverySummary.click();
+    assert.equal(await page.locator('#shop [data-pdp-add]:visible').count(), 1);
     const originalUrl = page.url();
     await add.click();
     const toast = page.locator('#conceptToast.visible').filter({ hasText: '1 unidad añadida al carrito' });
@@ -93,7 +91,6 @@ try {
     assert.ok(await add.isVisible());
     assert.equal(await page.locator('.commerce-summary:visible').count(), 0);
     const cart = page.locator(mobile ? '#shop [data-mobiletab="carrito"]:visible'
-      : displayed ? '#shop button[aria-label="Ver mi carrito"]:visible'
       : '#shop [data-dialog="carrito"]:visible').first();
     if (mobile) {
       const notice = await toast.boundingBox(), dock = await cart.boundingBox();
@@ -118,6 +115,10 @@ try {
         await el.decode();
         if (!el.naturalWidth) throw Error('Product thumbnail did not load');
       });
+      const thumbnail = new URL(await img.evaluate(el => el.currentSrc));
+      assert.equal(thumbnail.origin, new URL(origin).origin);
+      assert.equal(thumbnail.pathname, product.img);
+      assert.ok(catalogWidths.includes(Number(thumbnail.searchParams.get('w'))));
       const framing = await img.evaluate(el => getComputedStyle(el).transform);
       assert.match(framing, displayed ? /matrix\(1\.5,/ : /matrix\(2\.4,/);
     };

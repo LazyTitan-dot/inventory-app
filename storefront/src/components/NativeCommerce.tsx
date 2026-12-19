@@ -1,3 +1,5 @@
+import { purchaseName } from '../data/product-facts';
+import { cardImage } from '../integration/catalog-image';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { checkoutStyles } from './checkoutStyles';
@@ -26,13 +28,13 @@ function CartItem({ p, n, busy }: { p: Product; n: number; busy: boolean }) {
   return (
     <article className="commerce-item">
       <div className="commerce-photo">
-        <img src={p.img} alt={p.name} style={scale ? { transform: `scale(${scale})` } : undefined} />
+        <img {...cardImage(p.img, scale, true)} alt={p.name} style={scale ? { transform: `scale(${scale})` } : undefined} />
       </div>
       <div className="commerce-item-info">
         <span className="commerce-item-brand">
           {p.brand} · {p.cat}
         </span>
-        <div className="commerce-item-name">{p.name.replace(/ · Nuevo y sellado · Nuevo(?= ·|$)/, ' · Nuevo y sellado')}</div>
+        <div className="commerce-item-name">{purchaseName(p.name, p.variantName)}</div>
         <strong className="commerce-item-price">
           {p.priceMinor !== undefined
             ? commercialMoney(p.priceMinor)
@@ -122,7 +124,7 @@ export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: 
       {receipt ? (
         <div className="checkout-panel checkout-message" role="status">
           {receipt.lines.map(line => <p key={line.variantId}>
-            <b>{line.name}</b>{line.variant && !line.name.includes(line.variant) ? ' · ' + line.variant : ''}
+            <b>{purchaseName(line.name, line.variant)}</b>
             <br />{line.quantity} × {commercialMoney(line.priceMinor)} · {commercialMoney(line.quantity * line.priceMinor)}
           </p>)}
           <p><b>Total de productos {commercialMoney(receipt.total)}</b></p>
