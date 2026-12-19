@@ -31,11 +31,11 @@ export const checkoutStyles = `
 .checkout-shell .co-success {gap:17px; padding:20px; border-color:#b5e8d6; color:#046347; background:#e9fbf3;}
 .checkout-shell .co-success b {font-size:17px; font-weight:680;}
 .checkout-shell .co-success p {margin-top:3px; font-size:14px;}
-.checkout-shell .co-fields, .checkout-shell #co-extra:not([hidden]), .checkout-shell .co-choices {display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:15px 16px;}
+.checkout-shell .co-fields, .checkout-shell .co-choices {display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:15px 16px;}
 .checkout-shell .co-fields {margin-top:17px;}
 .checkout-shell .co-field {display:grid; gap:7px; align-content:start; font-size:14px; font-weight:590; min-width:0; letter-spacing:-0.015em;}
 .checkout-shell .co-field small {color:var(--mut); font-size:13px; font-weight:450;}
-.checkout-shell .co-address, .checkout-shell #co-extra, .checkout-shell .co-toggle {grid-column:1/-1;}
+.checkout-shell .co-address {grid-column:1/-1;}
 .checkout-shell .co-field :is(input, select) {appearance:auto; width:100%; min-width:0; height:46px; font-size:15px; letter-spacing:-0.015em; font-weight:450; border:1px solid #bfccdc; border-radius:9px; padding:0 13px; color:var(--ink); background-color:white;}
 .checkout-shell .co-field select {cursor:pointer; padding-inline:9px;}
 .checkout-shell .co-field input::placeholder {color:#62748d; opacity:1;}
@@ -47,17 +47,14 @@ export const checkoutStyles = `
 .checkout-shell .co-root legend {float:left; width:100%; margin-bottom:15px;}
 .checkout-shell .co-root legend + * {clear:both;}
 .checkout-shell .co-choice {position:relative; cursor:pointer; display:flex; align-items:center; gap:12px; border-radius:11px; padding:14px 16px; border:1px solid #bfccdc; min-width:0;}
-.checkout-shell .co-choices .co-choice:hover {border-color:var(--blue);}
+.checkout-shell .co-choice:hover {border-color:var(--blue);}
 .checkout-shell .co-choice svg {color:var(--blue);}
-.checkout-shell .co-choice[aria-pressed=true] {background:var(--pale); color:#064dc6; border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue);}
+.checkout-shell .co-choice:is([aria-pressed=true],:has(input:checked)) {background:var(--pale); color:#064dc6; border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue);}
 .checkout-shell .co-choice small, .checkout-shell .co-review-row small {color:var(--mut);}
 .checkout-shell .co-pay .co-choice {padding-block:20px; gap:14px;}
 .checkout-shell .co-pay .co-choice + .co-choice {margin-top:15px;}
-.checkout-shell .co-root .co-toggle {margin-top:-9px; justify-self:start;}
-.checkout-shell .co-toggle[aria-expanded='true'] svg {transform:rotate(180deg);}
 .checkout-shell .co-root .co-conditions {display:flex; align-items:flex-start; gap:8px; font-size:13px; color:var(--mut); margin-top:14px;}
 .checkout-shell .co-conditions svg {color:var(--blue); margin-top:1px;}
-.checkout-shell .co-fields:has(#co-extra[hidden]) + .co-conditions {margin-top:3px;}
 .checkout-shell .co-review h2 {padding-bottom:4px;}
 .checkout-shell .co-review-row {display:flex; align-items:flex-start; padding:21px 0; gap:13px;}
 .checkout-shell .co-review-row > svg {color:var(--blue); margin-top:1px;}
@@ -114,14 +111,13 @@ export const checkoutStyles = `
 .checkout-shell .co-success {gap:13px; padding:16px;}
 .checkout-shell .co-success b {font-size:16px;}
 .checkout-shell .co-success p {font-size:13px;}
-.checkout-shell .co-fields, .checkout-shell #co-extra:not([hidden]) {grid-template-columns:minmax(0, 1fr); gap:13px;}
+.checkout-shell .co-fields {grid-template-columns:minmax(0, 1fr); gap:13px;}
 .checkout-shell .co-field {gap:6px; font-size:13px;}
 .checkout-shell .co-field :is(input, select) {height:45px; padding-inline:10px;}
 .checkout-shell .co-field select {padding-inline:6px;}
 .checkout-shell .co-choices {gap:10px; grid-template-columns:1.15fr 1fr;}
 .checkout-shell .co-choice {padding:13px 10px; gap:8px;}
 .checkout-shell .co-choice b {font-size:14px;}
-.checkout-shell .co-root .co-toggle {margin-top:-5px;}
 .checkout-shell .co-review-row {gap:9px; padding:18px 0;}
 .checkout-shell .co-review-row > svg {width:18px;}
 .checkout-shell .co-review-row p {font-size:14px;}
@@ -233,7 +229,7 @@ export const checkoutStyles = `
 .checkout-shell .checkout-sector ul:not([hidden]) {z-index:3; display:block; list-style:none; position:absolute; top:100%; inset-inline:0; margin:3px 0 0; padding:3px; max-height:260px; overflow:auto; border:1px solid #b0c6da; border-radius:9px; background:#fff; box-shadow:0 10px 28px #14324c24}
 .checkout-shell .checkout-sector li {display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:space-between; align-items:center; min-height:42px; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:14px}
 .checkout-shell .checkout-sector li:hover, .checkout-shell .checkout-sector li[aria-selected="true"] {background:#eaf4ff}
-.checkout-shell .checkout-whatsapp {display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; min-height:44px; padding:6px 10px; margin-top:3px; border:1px solid #b4dcca; border-radius:9px; background:#eaf7ef; color:#155238; font-weight:750; text-decoration:none}
+.checkout-shell .co-root .checkout-whatsapp {display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; min-height:44px; padding:6px 10px; margin-top:3px; border:1px solid #b4dcca; border-radius:9px; background:#eaf7ef; color:#155238; font-weight:750; text-decoration:none}
 .checkout-shell .checkout-whatsapp:focus-visible {outline:3px solid #0473be; outline-offset:2px}
 .checkout-shell .checkout-whatsapp span {white-space:nowrap}
 
@@ -257,10 +253,17 @@ export const checkoutStyles = `
 .checkout-shell .co-root .co-choices .co-choice {justify-content:flex-start; text-align:left}
 .checkout-shell .co-choice::after {box-sizing:border-box; content:''; margin-left:auto; flex:none; width:18px; height:18px; border-radius:50%; border:1px solid #8995a7}
 .checkout-shell .co-choice[aria-pressed=true]::after {border:5px solid var(--blue); background:#fff}
-.checkout-shell .co-pay .co-choice {cursor:default; margin-top:16px}
+.checkout-shell .co-pay .co-choice {margin-top:16px}
 .checkout-shell .co-pay .co-choice::after {display:none}
-.checkout-shell .co-root .co-locator {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:14px; color:var(--mut); font-size:14px; gap:0 10px}
-.checkout-shell .co-root .co-locator + .co-fields {margin-top:7px}
+.checkout-shell .co-pay input[type=radio] {appearance:auto; accent-color:var(--blue); flex:none; margin:1px 0 0 auto; width:20px; height:20px; cursor:pointer}
+.checkout-shell .co-pay .co-choice:has(:focus-visible) {outline:3px solid var(--blue); outline-offset:3px}
+.checkout-shell .co-root .checkout-gps {background:var(--blue); color:white; min-height:44px; padding:10px 16px; gap:8px; border-radius:10px; font-size:14px; font-weight:650; letter-spacing:-.015em}
+.checkout-shell .co-root .checkout-gps:hover:not(:disabled) {background:#0046be}
+@media (max-width:540px) {
+  .checkout-shell .co-root .checkout-gps {width:100%}
+}
+.checkout-shell .co-root .co-locator {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:18px; color:var(--mut); font-size:14px; gap:10px}
+.checkout-shell .co-root .co-locator + .co-fields {margin-top:14px}
 .checkout-shell .co-root .co-review-row > div {min-width:0}
 .checkout-shell .co-root .checkout-submit {display:grid; justify-items:center; gap:10px; text-align:center}
 .checkout-shell .co-root .checkout-submit small {font-size:13px; color:var(--mut)}
@@ -268,6 +271,7 @@ export const checkoutStyles = `
 .checkout-shell .checkout-payment {text-align:center; color:var(--mut); line-height:1.5; font-size:13px; border-top:1px solid var(--line); margin-top:10px; padding-top:16px}
 .checkout-shell .co-summary .checkout-payment {margin-top:20px}
 .checkout-shell .checkout-payment .checkout-whatsapp {margin-top:10px}
+.checkout-shell .checkout-payment > small {display:block; margin-top:6px; font-size:12px}
 .checkout-shell .co-panel .checkout-reference {margin:12px 0; color:var(--blue); font:600 15px/1.4 monospace; user-select:all}
 .checkout-shell .checkout-message .checkout-whatsapp {margin-top:16px}
 .checkout-shell .co-root .checkout-summary-toggle {display:none}
@@ -280,7 +284,7 @@ export const checkoutStyles = `
 @media (min-width:831px) and (max-width:1020px) {
   .checkout-shell .co-root .co-choice {padding:13px 10px; gap:7px}
   .checkout-shell .co-root .co-choices .co-choice svg {display:none}
-  .checkout-shell .co-root .co-fields, .checkout-shell .co-root #co-extra:not([hidden]) {grid-template-columns:minmax(0,1fr)}
+  .checkout-shell .co-root .co-fields {grid-template-columns:minmax(0,1fr)}
   .checkout-shell .basket-edit {gap:10px}
   .checkout-shell .basket-edit button {font-size:13px}
 }
@@ -291,7 +295,9 @@ export const checkoutStyles = `
   .checkout-shell .co-root .co-aside:has(.commerce-summary) {display:contents}
   .checkout-shell .co-root .co-summary {order:-1}
   .checkout-shell .co-root .checkout-summary-toggle {display:inline-flex}
-  .checkout-shell .co-root .co-summary[data-summary-expanded=false] :is(.checkout-payment,.checkout-subtotal,.basket-edit) {display:none}
+  .checkout-shell .co-root .co-summary[data-summary-expanded=false] :is(.checkout-payment p,.checkout-subtotal,.basket-edit) {display:none}
+  .checkout-shell .co-summary[data-summary-expanded=false] .checkout-payment {margin-top:12px; padding-top:12px}
+  .checkout-shell .co-summary[data-summary-expanded=false] .checkout-whatsapp {margin-top:0}
   .checkout-shell .co-root .co-lines {margin:10px 0}
   .checkout-shell .co-root .co-lines li {padding:11px 0}
   .checkout-shell .co-root .co-total {margin-top:12px; padding-top:13px}

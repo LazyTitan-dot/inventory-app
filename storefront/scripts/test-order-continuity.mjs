@@ -40,6 +40,9 @@ async function test(browser, width, scenario) {
   const orders = [];
   const errors = [];
   const [method, estimate, address] = modes[scenario];
+  const cash = scenario === 'delayed' ? 'Efectivo al retirar' : 'Efectivo contra entrega';
+  const chosen = scenario === 'retry' ? 'transfer' : 'cash';
+  const paymentName = chosen === 'transfer' ? 'Transferencia bancaria' : cash;
   let priceMinor = 3890025;
   let holdRefresh = false;
   const refreshes = [];
@@ -77,6 +80,11 @@ async function test(browser, width, scenario) {
   });
 
   const page = await context.newPage();
+  // Capture the editable WhatsApp draft without opening or sending it.
+  await page.addInitScript(() => {
+    window.drafts = [];
+    window.open = (...args) => { window.drafts.push(args); return null; };
+  });
   page.setDefaultTimeout(15_000);
   page.on('pageerror', () => errors.push('Uncaught error in the storefront'));
   const shop = page.locator('div#shop');
@@ -86,6 +94,8 @@ async function test(browser, width, scenario) {
   const next = shell.getByRole('button', { name: 'Continuar con el pedido', exact: true });
   const submit = form.locator('[type=submit]');
   const field = name => form.locator('[name=' + name + ']');
+  const payment = value => form.locator('input[type="radio"][name="payment"][value="' + value + '"]');
+  const reviewOrder = form.getByRole('button', { name: 'Revisar pedido' });
   const card = shop.locator('[data-card-product="' + id + '"]');
   const addToCart = async () => {
     await card.locator('.card-add:visible').click();
@@ -118,12 +128,64 @@ async function test(browser, width, scenario) {
     }, contact);
     assert.ok(noLeak, 'Contact or delivery details escaped the private checkout draft');
   };
+  const readDraft = async () => {
+    const chat = form.locator('button.checkout-whatsapp');
+    assert.equal(await chat.getAttribute('href'), null);
+    await chat.click();
+    const captured = await page.evaluate(() => window.drafts.splice(0));
+    assert.equal(captured.length, 1);
+    const [[href, target, features]] = captured;
+    assert.deepEqual([target, features], ['_blank', 'noopener,noreferrer']);
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, 'https://wa.me/18099101481');
+    const text = url.searchParams.get('text');
+    const amount = money(priceMinor * 2);
+    assert.ok(text.startsWith('2 × Televisor QA · 65 pulgadas · Azul — ' + amount + '\nTotal de productos: ' + amount + '\n\n'));
+    assert.ok(!text.includes(contact.name) && !text.includes(contact.phone) && !text.includes('Número de confirmación'));
+    if (scenario === 'delayed') {
+      assert.match(text, /Retiro: punto y horario por coordinar/);
+      assert.ok(!text.includes(contact.address));
+    } else {
+      assert.ok(text.includes('Dirección: ' + address.split(': ')[1]));
+      assert.ok(text.indexOf('Dirección:') < text.indexOf('Forma de pago:'));
+      assert.match(text, scenario === 'retry' ? /por cotizar/ : /gratis en Santo Domingo/);
+    }
+    return text;
+  };
   const send = async () => {
     const count = orders.length;
     await form.getByRole('button', { name: 'Continuar al pago' }).click();
-    await expect(form.getByRole('heading', { name: 'Coordinamos el pago por WhatsApp' })).toBeVisible();
+    await expect(form.getByRole('heading', { name: 'Elige tu forma de pago' })).toBeVisible();
     await expect(form.locator('.co-pay')).toContainText('Transferencia bancaria');
-    await form.getByRole('button', { name: 'Revisar pedido' }).click();
+    await expect(payment('transfer')).toHaveAccessibleName(/Transferencia bancaria/);
+    await expect(payment('cash')).toHaveAccessibleName(new RegExp(cash));
+    if (count === 0) {
+      await expect(field('payment')).toHaveCount(2);
+      await expect(form.locator('[name=payment]:checked')).toHaveCount(0);
+      assert.match(await readDraft(), /qué formas de pago están disponibles/);
+      await form.evaluate(el => el.requestSubmit());
+      await expect(form.locator('.co-pay')).toBeVisible();
+      // Review one choice, then edit it using only the keyboard on the radio group.
+      const initial = chosen === 'transfer' ? 'cash' : 'transfer';
+      await payment(initial).press('Space');
+      await expect(payment(initial)).toBeChecked();
+      assert.ok((await readDraft()).includes('Forma de pago: ' + (initial === 'cash' ? cash : 'Transferencia bancaria')));
+      await reviewOrder.click();
+      await expect(form.locator('.co-review')).toContainText(initial === 'cash' ? cash : 'Transferencia bancaria');
+      await form.getByRole('button', { name: 'Editar forma de pago' }).click();
+      await expect(payment(initial)).toBeChecked();
+      await payment(initial).press(chosen === 'cash' ? 'ArrowDown' : 'ArrowUp');
+    }
+    // After a timeout or price change, the draft still has the revised payment preference.
+    await expect(payment(chosen)).toBeChecked();
+    await expect(form.locator('[name=payment]:checked')).toHaveCount(1);
+    const draft = await readDraft();
+    assert.ok(draft.includes('Forma de pago: ' + paymentName));
+    assert.match(draft, chosen === 'transfer' ? /datos para la transferencia bancaria/ :
+      scenario === 'delayed' ? /retirar y pagar en efectivo/ : /efectivo contra entrega/);
+    await reviewOrder.click();
+    assert.equal(await readDraft(), draft, 'Payment and review should generate the same message');
+    await expect(form.locator('.co-review')).toContainText(paymentName);
     await expect(form.locator('.co-review')).toContainText(contact.name);
     await expect(form.locator('.co-review')).toContainText(contact.phone);
     await expect(form.locator('.co-review')).toContainText(scenario === 'delayed' ? 'Retiro' : contact.address);
@@ -152,6 +214,7 @@ async function test(browser, width, scenario) {
     await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor * 2));
     await next.click();
     if (scenario === 'delayed') {
+      await field('address').fill(contact.address);
       await form.getByRole('button', { name: method }).click();
     } else {
       const outside = scenario === 'retry';
@@ -214,6 +277,13 @@ async function test(browser, width, scenario) {
     await expect(page.locator('.store-notice')).toHaveCount(0);
     const receipt = shell.locator('.checkout-message');
     await expect(receipt.locator('.checkout-reference')).toHaveText(ref);
+    await expect(receipt).toContainText(paymentName);
+    const confirmed = new URL(await receipt.locator('.checkout-whatsapp').getAttribute('href')).searchParams.get('text');
+    for (const part of ['Número de confirmación: ' + ref, '2 × Televisor QA · 65 pulgadas · Azul', 'Total de productos: ' + money(priceMinor * 2), paymentName]) {
+      assert.ok(confirmed.includes(part));
+    }
+    assert.ok(!Object.values(contact).some(value => confirmed.includes(value)));
+    assert.deepEqual(await page.evaluate(() => window.drafts), []);
     const summary = await receipt.innerText();
     for (const value of [product.name, product.variantName, money(priceMinor), money(priceMinor * 2), method, 'No se ha realizado ningún cobro']) {
       assert.ok(summary.includes(value), 'Missing receipt detail: ' + value);
@@ -238,6 +308,12 @@ async function test(browser, width, scenario) {
     await next.click();
     for (const name of ['name', 'phone', 'address']) await expect(field(name)).toHaveValue('');
     await checkPrivacy();
+    await form.getByRole('button', { name: 'Pasar a retirar' }).click();
+    await field('name').fill(contact.name);
+    await field('phone').fill(contact.phone);
+    await form.getByRole('button', { name: 'Continuar al pago' }).click();
+    await expect(field('payment')).toHaveCount(2);
+    await expect(form.locator('[name=payment]:checked')).toHaveCount(0);
     assert.equal(orders.length, scenario === 'delayed' ? 1 : 2);
     assert.deepEqual(errors, []);
     console.log('PASS', engine, width, scenario);

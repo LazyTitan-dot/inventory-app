@@ -1,12 +1,12 @@
 import {
-  Banknote, Check, ChevronDown, ChevronLeft, ChevronRight, Landmark, LocateFixed, MapPin, Package,
+  Banknote, Check, ChevronLeft, ChevronRight, Landmark, LocateFixed, MapPin, Package,
   Pencil, ShoppingCart, Store, Truck, UserRound, Wallet,
 } from 'lucide-react';
 import { CheckoutSector } from './CheckoutSector';
 import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Product } from '../data/contracts';
-import { CheckoutDraftContext, checkoutFulfillment, dominicanProvinces, matchProvince, type CheckoutDraft } from './CheckoutDraft';
-import { orderDeliveryDetails, responseByWhatsApp } from './orderFulfillment';
+import { CheckoutDraftContext, checkoutFulfillment, checkoutLocation, dominicanProvinces, matchProvince, type CheckoutDraft } from './CheckoutDraft';
+import { orderDeliveryDetails, paymentLabel, responseByWhatsApp } from './orderFulfillment';
 type Line = {p: Product; n: number};
 
 export type CheckoutStage = 0 | 1 | 2;
@@ -102,7 +102,6 @@ export function WebOrderForm({ lines, stage, go, summary }: {
     },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
     if(stopped)geo.clearWatch(watch);
   }
-  const [extra, setExtra] = useState(Boolean(draft.unit || draft.sector || draft.postal));
   const [error, setError] = useState('');
   const valid = validOrderLines(lines);
   const outside = fulfillment === 'outside';
@@ -113,9 +112,7 @@ export function WebOrderForm({ lines, stage, go, summary }: {
       : fulfillment
         ? 'Entrega gratis en Santo Domingo y el Distrito Nacional.'
         : 'Entrega gratis en Santo Domingo. Envíos nacionales por cotizar.';
-  const location = [draft.address, draft.unit, draft.sector, draft.city, draft.province,
-    draft.postal.trim() && 'Código postal: ' + draft.postal.trim()]
-    .map(value => value.trim()).filter(Boolean).join(', ');
+  const location = checkoutLocation(draft);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,20 +136,18 @@ export function WebOrderForm({ lines, stage, go, summary }: {
     const address = orderDeliveryDetails(fulfillment, location);
     if (address.length > 1000) { setError('Reduce la longitud de la dirección.'); return; }
     setError('');
-    if (stage !== 2) {
-      go(stage === 0 ? 1 : 2);
-      return;
-    }
+    if (stage === 0) return go(1);
+    if (!draft.payment) { setError('Elige una forma de pago.'); return; }
+    if (stage === 1) return go(2);
     // The store confirms payment by WhatsApp. Only the reviewed order goes to the existing endpoint.
     const items = lines.map(({ p, n }) => ({ variantId: p.variantId!, quantity: n, priceMinor: p.priceMinor! }));
     const input = { name, phone, email: '', address, items,
       expectedTotalMinor: items.reduce((sum, item) => sum + item.quantity * item.priceMinor, 0) };
-    await order.submit(input, lines.map(line => line.p), fulfillment);
+    await order.submit(input, lines.map(line => line.p), fulfillment, draft.payment);
   }
 
   if (!valid) return <p role="status">Revisa los artículos y cantidades antes de solicitar un pedido.</p>;
   const locked = busy || reviewing;
-  const showExtra = extra || !!(gpsStatus && (draft.unit || draft.sector || draft.postal));
   return (
     <form className="web-order-form co-grid checkout-grid--checkout" onSubmit={e => void submit(e)}>
       <div className="co-content">
@@ -186,11 +181,11 @@ export function WebOrderForm({ lines, stage, go, summary }: {
               <div className="co-locator">
                 <span>República Dominicana</span>
                 <input name="country" type="hidden" value="DO" />
-                <button className="co-link checkout-gps" type="button" aria-label="Autocompletar con GPS"
+                <button className="checkout-gps" type="button" aria-label="Autocompletar con GPS" aria-busy={gpsBusy}
                   title="Geoapify usa tu ubicación solo para sugerir la dirección."
                   aria-description="Geoapify usa tu ubicación solo para sugerir la dirección."
                   onClick={autocomplete} disabled={gpsBusy}>
-                  <LocateFixed size={17} /> {gpsBusy ? 'Buscando…' : 'Autocompletar con GPS'}
+                  <LocateFixed size={19} /> {gpsBusy ? 'Buscando…' : 'Autocompletar con GPS'}
                 </button>
               </div>
               {gpsStatus && <p role="status" className="co-disclosure">{gpsStatus}</p>}
@@ -210,41 +205,37 @@ export function WebOrderForm({ lines, stage, go, summary }: {
                   <input name="address" autoComplete="address-line1" value={draft.address}
                     onChange={e => update('address', e.target.value)} placeholder="Calle y número" required minLength={5} maxLength={240} />
                 </label>
-                <button className="co-link co-toggle" type="button" aria-expanded={showExtra} aria-controls="co-extra"
-                  onClick={() => { setGpsStatus(''); setExtra(!showExtra); }}>
-                  Apartamento, sector o código postal <ChevronDown size={16} />
-                </button>
-                <div id="co-extra" hidden={!showExtra}>
-                  <label className="co-field co-address"><span>Edificio o apartamento <small>(opcional)</small></span>
-                    <input name="unit" autoComplete="address-line2" value={draft.unit} placeholder="Edificio y número"
-                      onChange={e => update('unit', e.target.value)} maxLength={160} />
-                  </label>
-                  <CheckoutSector value={draft.sector} province={draft.province} city={draft.city}
-                    onChange={v => update('sector', v)} onChoose={({name}) => update('sector', name)} />
-                  <label className="co-field"><span>Código postal <small>(opcional)</small></span>
-                    <input name="postal" autoComplete="postal-code" inputMode="numeric" value={draft.postal}
-                      onChange={e => update('postal', e.target.value)} maxLength={12} />
-                  </label>
-                </div>
+                <label className="co-field co-address"><span>Edificio o apartamento <small>(opcional)</small></span>
+                  <input name="unit" autoComplete="address-line2" value={draft.unit} placeholder="Edificio y número"
+                    onChange={e => update('unit', e.target.value)} maxLength={160} />
+                </label>
+                <CheckoutSector value={draft.sector} province={draft.province} city={draft.city}
+                  onChange={v => update('sector', v)} onChoose={({name}) => update('sector', name)} />
+                <label className="co-field"><span>Código postal <small>(opcional)</small></span>
+                  <input name="postal" autoComplete="postal-code" inputMode="numeric" value={draft.postal}
+                    onChange={e => update('postal', e.target.value)} maxLength={12} />
+                </label>
               </div>
             </>}
             <p className="co-conditions" aria-live="polite"><MapPin size={17} />{conditions}</p>
           </section>
         ) : stage === 1 ? (
           <section className="co-panel co-pay">
-            <h2>Coordinamos el pago por WhatsApp</h2>
-            <p className="co-disclosure">Elige cómo pagar cuando te contactemos. No se hará ningún cobro al enviar el pedido.</p>
-            <div className="co-choice">
-              <Landmark size={23} />
-              <span><b>Transferencia bancaria</b>
-                <small>Te confirmaremos la disponibilidad y el total antes del pago.</small></span>
-            </div>
-            <div className="co-choice">
-              <Banknote size={23} />
-              <span><b>{draft.pickup ? 'Efectivo al retirar' : 'Efectivo contra entrega'}</b>
-                <small>{outside ? 'Fuera de Santo Domingo debemos confirmar esta opción antes de facturar.'
-                  : draft.pickup ? 'Paga al recoger tus productos.' : 'Paga cuando recibas tus productos.'}</small></span>
-            </div>
+            <h2>Elige tu forma de pago</h2>
+            <p className="co-disclosure">Coordinaremos el pago por WhatsApp. No se hará ningún cobro al enviar el pedido.</p>
+            <fieldset aria-label="Forma de pago" disabled={locked}>
+              {(['transfer', 'cash'] as const).map(payment => (
+                <label key={payment} className="co-choice">
+                  {payment === 'transfer' ? <Landmark size={23} /> : <Banknote size={23} />}
+                  <span><b>{paymentLabel(payment, fulfillment)}</b>
+                    <small>{payment === 'transfer' ? 'Te confirmaremos la disponibilidad y el total antes del pago.'
+                      : outside ? 'Fuera de Santo Domingo debemos confirmar esta opción antes de facturar.'
+                      : draft.pickup ? 'Paga al recoger tus productos.' : 'Paga cuando recibas tus productos.'}</small></span>
+                  <input type="radio" name="payment" value={payment} checked={draft.payment === payment} required
+                    onChange={() => { setDraft(d => ({ ...d, payment })); setError(''); }} />
+                </label>
+              ))}
+            </fieldset>
             <p className="co-conditions"><Package size={17} />{conditions}</p>
           </section>
         ) : (
@@ -254,8 +245,8 @@ export function WebOrderForm({ lines, stage, go, summary }: {
               { label: 'Contacto', icon: UserRound, text: draft.name.trim(), description: draft.phone.trim(), step: 0 as const },
               { label: draft.pickup ? 'Retiro' : 'Entrega a domicilio', icon: draft.pickup ? Store : Truck,
                 text: draft.pickup ? conditions : location, description: draft.pickup ? '' : conditions, step: 0 as const },
-              { label: 'Forma de pago', icon: Wallet, text: 'Por coordinar vía WhatsApp',
-                description: responseByWhatsApp, step: 1 as const },
+              { label: 'Forma de pago', icon: Wallet, text: draft.payment && paymentLabel(draft.payment, fulfillment),
+                description: outside && draft.payment === 'cash' ? 'Sujeto a confirmación por WhatsApp.' : responseByWhatsApp, step: 1 as const },
             ].map(({ label, icon: Icon, text, description, step }) => (
               <div key={label} className="co-review-row">
                 <Icon size={21} />
@@ -264,8 +255,8 @@ export function WebOrderForm({ lines, stage, go, summary }: {
                   {description && <small>{description}</small>}
                 </div>
                 <button type="button" disabled={locked} className="co-link"
-                  aria-label={(step === 0 ? 'Editar ' : 'Ver ') + label.toLowerCase()} onClick={() => go(step)}>
-                  {step === 0 ? <><Pencil size={16} /> Editar</> : <>Ver <ChevronRight size={16} /></>}
+                  aria-label={'Editar ' + label.toLowerCase()} onClick={() => go(step)}>
+                  <Pencil size={16} /> Editar
                 </button>
               </div>
             ))}

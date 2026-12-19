@@ -17,6 +17,18 @@ const [catalog, campaigns] = await Promise.all(['products', 'content'].map(async
 }));
 const product = catalog.products.find(p=>p.id===id);
 assert.ok(product?.available);
+const money = minor => 'RD$ ' + (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+async function draft(link, minor) {
+  await link.waitFor({state:'visible'});
+  const url = new URL(await link.getAttribute('href'));
+  assert.equal(url.origin + url.pathname, 'https://wa.me/18099101481');
+  assert.deepEqual([...url.searchParams.keys()], ['text']);
+  const text = url.searchParams.get('text');
+  assert.ok(text.includes('1 × ' + product.brand + ' ' + product.name.split(' · ')[0]));
+  assert.ok(text.includes('Total de productos: ' + money(minor)));
+  assert.doesNotMatch(text, /Cliente de prueba|809-555-0100|Dirección ficticia|Sector manual de prueba/);
+  return text;
+}
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
 try {
   for (const width of [320, 390, 1440, 1875]) {
@@ -49,6 +61,7 @@ try {
       }
       if (r.request().url() !== origin+'/api/orders/v1' || r.request().method() !== 'POST') return r.abort();
       const body = r.request().postDataJSON();
+      assert.deepEqual(Object.keys(body).sort(), ['address', 'email', 'expectedTotalMinor', 'id', 'items', 'name', 'phone']);
       orderData.push({ id:body.id, quantity:body.items[0]?.quantity, total:body.expectedTotalMinor, address:body.address });
       if (orderData.length === 1) {
         revised = true;
@@ -109,9 +122,8 @@ try {
     await summary.getByText('Resumen del pedido',{exact:true}).waitFor({state:'visible'});
     assert.match(await summary.innerText(), /Entrega en Santo Domingo\s+Gratis/);
     assert.match(await summary.innerText(), /en menos de una hora/);
-    const chatLink = new URL(await summary.getByRole('link',{name:'WhatsApp 809-910-1481'}).getAttribute('href'));
-    assert.equal(chatLink.origin + chatLink.pathname, 'https://wa.me/18099101481');
-    assert.deepEqual([...chatLink.searchParams], [['text', 'Hola, necesito ayuda con mi carrito o quisiera facturar mi compra por WhatsApp.']]);
+    const cartMessage = await draft(summary.getByRole('link',{name:'WhatsApp 809-910-1481'}), product.priceMinor);
+    assert.match(cartMessage, /¿me ayudan con mi carrito\?/i);
     assert.match(await summary.innerText(), /transferencia bancaria o efectivo contra entrega/i);
     const subtotal=await summary.locator('strong').first().innerText();
     const checkThumbnail = async (thumb, expected) => {
@@ -134,12 +146,20 @@ try {
     const start = page.getByRole('button',{name:'Continuar con el pedido',exact:true});
     const submit = page.getByRole('button',{name:'Enviar solicitud sin pagar',exact:true});
     const form = page.locator('.web-order-form:visible');
+    const cashLabel = pickup ? 'Efectivo al retirar' : 'Efectivo contra entrega';
     const review = async () => {
       const count = orderData.length;
       await form.getByRole('button',{name:'Continuar al pago'}).click();
-      assert.match(await form.locator('.co-pay').innerText(), pickup ? /Efectivo al retirar/ : /Efectivo contra entrega/);
+      const pay = form.locator('.co-pay');
+      const cash = pay.locator('input[name=payment][value=cash]');
+      if (count === 0) {
+        assert.equal(await pay.locator('[name=payment]:checked').count(), 0);
+        await pay.getByText(cashLabel, {exact:true}).click();
+      }
+      assert.equal(await cash.isChecked(), true);
       await form.getByRole('button',{name:'Revisar pedido'}).click();
       assert.match(await form.locator('.co-review').innerText(), pickup ? /Retiro/ : /Dirección ficticia de prueba/);
+      assert.ok((await form.locator('.co-review').innerText()).includes(cashLabel));
       assert.equal(orderData.length,count);
     };
     const fill = async () => {
@@ -148,8 +168,6 @@ try {
       await form.locator('[name=phone]').fill('809-555-0100');
       if(!pickup){
         await form.locator('[name=address]').fill('Dirección ficticia de prueba');
-        const extra = form.getByRole('button',{name:'Apartamento, sector o código postal'});
-        if (await extra.getAttribute('aria-expanded') === 'false') await extra.click();
         await form.locator('[name=unit]').fill('Edificio de prueba, apto. 4B');
         await form.locator('[name=city]').fill(method==='outside'?'Santiago':'Santo Domingo');
         await form.locator('[name=province]').selectOption(method==='outside'?'Santiago':'Distrito Nacional');
@@ -160,10 +178,13 @@ try {
     };
     await start.click();
     await page.getByRole('heading',{name:'Completa tu pedido'}).waitFor();
-    assert.equal(await summary.locator('.checkout-whatsapp').getAttribute('href'), 'https://wa.me/18099101481');
+    const whatsapp = summary.locator('.checkout-whatsapp');
+    const deliveryMessage = await draft(whatsapp, product.priceMinor);
+    assert.match(deliveryMessage, /¿me ayudan a completar mi pedido\?/i);
+    assert.notEqual(deliveryMessage, cartMessage);
     await checkThumbnail(summary.locator('.commerce-photo').first(), mobile ? (width <= 380 ? 68 : 76) : 86);
     const toggle = summary.locator('.checkout-summary-toggle');
-    const payment = summary.locator('.checkout-payment');
+    const payment = summary.locator('.checkout-payment p').first();
     const subtotalRow = summary.locator('.checkout-subtotal');
     if (mobile) {
       assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
@@ -176,12 +197,19 @@ try {
       assert.equal(await subtotalRow.isVisible(), true);
       await toggle.click();
       assert.equal(await payment.isVisible(), false);
+      assert.equal(await whatsapp.isVisible(), true);
     } else {
       assert.equal(await toggle.isVisible(), false);
       assert.equal(await payment.isVisible(), true);
       assert.equal(await subtotalRow.isVisible(), true);
     }
     const gps=page.getByRole('button',{name:'Autocompletar con GPS',exact:true});
+    assert.ok((await gps.boundingBox()).height >= 44);
+    for (const name of ['unit','sector','postal']) {
+      const field = form.locator('[name='+name+']');
+      assert.equal(await field.isVisible(), true, name + ' should be visible before GPS or manual entry');
+      assert.equal(await field.evaluate(el => el.required), false);
+    }
     assert.equal(await form.locator('[name=fulfillment]').count(),0);
     assert.equal(await summary.getByText('Según la dirección', {exact:true}).count(), 0);
     assert.match(await summary.locator('.checkout-total').innerText(), /Total de productos/);
@@ -292,9 +320,10 @@ try {
     assert.equal(orderData[1].address.includes('Sector manual de prueba'),!pickup);
     assert.equal(orderData[1].address.includes('Edificio de prueba, apto. 4B'),!pickup);
     assert.equal(orderData[1].address.includes('Ubicación de entrega:'),false);
-    const wa = new URL(await page.getByRole('link',{name:'Consultar mi pedido',exact:true}).getAttribute('href'));
-    assert.equal(wa.origin + wa.pathname, 'https://wa.me/18099101481');
-    assert.deepEqual([...wa.searchParams], [['text', `Hola, quisiera consultar mi pedido. Referencia: ${orderData[1].id}`]]);
+    const confirmation = await draft(page.getByRole('link',{name:'Consultar mi pedido',exact:true}), orderData[1].total);
+    assert.ok(confirmation.includes('Número de confirmación: ' + orderData[1].id));
+    assert.ok(!confirmation.includes(orderData[0].id));
+    assert.ok(confirmation.includes('Forma de pago: ' + cashLabel));
     assert.notEqual(orderData[0].id,orderData[1].id);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,'address, GPS/manual fallback, private draft, stock/price recovery, mocked receipt');

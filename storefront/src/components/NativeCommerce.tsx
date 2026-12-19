@@ -10,19 +10,31 @@ import { WebOrderForm, type CheckoutStage, validOrderLines } from './WebOrderFor
 import { ActionButton } from './NativeEvents';
 import { coverFraming } from './NativeCatalog';
 import { commercialMoney } from '../data/commercial/contract';
-import { CheckoutDraftContext, checkoutFulfillment } from './CheckoutDraft';
-import { fulfillmentOptions, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
+import { CheckoutDraftContext, checkoutFulfillment, checkoutLocation } from './CheckoutDraft';
+import { fulfillmentOptions, orderWhatsApp, paymentLabel, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
 
-const cartWhatsAppMessage = 'Hola, necesito ayuda con mi carrito o quisiera facturar mi compra por WhatsApp.';
+function chatItem(brand: string, name: string, variant: string | undefined, quantity: number, priceMinor: number) {
+  const product = purchaseName(name, variant);
+  const label = product.toLowerCase().includes(brand.toLowerCase()) ? product : brand + ' ' + product;
+  return { name: label, quantity, amount: commercialMoney(quantity * priceMinor) };
+}
 
-function WhatsAppButton({ reference, message }: { reference?: string; message?: string } = {}) {
-  const phone = new URL(storeWhatsApp.url);
-  const text = reference ? `Hola, quisiera consultar mi pedido. Referencia: ${reference}` : message;
-  if (text) phone.searchParams.set('text', text);
-  return <a className="checkout-whatsapp" href={phone.href} target="_blank" rel="noopener noreferrer">
+function WhatsAppButton({ message, receipt }: { message: string | (() => string); receipt?: boolean }) {
+  function link(text: string) {
+    const phone = new URL(storeWhatsApp.url);
+    phone.searchParams.set('text', text);
+    return phone.href;
+  }
+  const label = <>
     <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.55 14.94L2 22l5.19-1.36a9.92 9.92 0 0 0 14.77-8.71A9.93 9.93 0 0 0 12.04 2Zm0 18.17a8.26 8.26 0 0 1-4.2-1.13l-.31-.18-3.08.8.82-3-.2-.32a8.24 8.24 0 1 1 6.97 3.83Zm4.53-6.16c-.25-.12-1.47-.72-1.7-.8-.22-.09-.39-.13-.55.12-.17.24-.64.8-.79.97-.14.16-.28.18-.53.06-1.53-.76-2.53-1.37-3.54-3.1-.27-.46.27-.43.77-1.42.09-.17.05-.31-.02-.44-.06-.12-.55-1.34-.75-1.83-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.66.3-.22.25-.86.85-.86 2.07s.88 2.4 1 2.56c.13.17 1.75 2.67 4.23 3.74 1.58.69 2.2.74 2.99.62.48-.07 1.46-.6 1.67-1.18.21-.58.21-1.08.15-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>
-    {reference ? 'Consultar mi pedido' : <>WhatsApp <span>{storeWhatsApp.number}</span></>}
-  </a>;
+    {receipt ? 'Consultar mi pedido' : <>WhatsApp <span>{storeWhatsApp.number}</span></>}
+  </>;
+  // Generate URLs containing the customer's delivery address only on activation.
+  if (typeof message === 'function') return (
+    <button type="button" className="checkout-whatsapp"
+      onClick={() => window.open(link(message()), '_blank', 'noopener,noreferrer')}>{label}</button>
+  );
+  return <a className="checkout-whatsapp" href={link(message)} target="_blank" rel="noopener noreferrer">{label}</a>;
 }
 
 type Line = { p: Product; n: number };
@@ -104,11 +116,16 @@ function CartItem({ p, n, busy, liked }: Line & { busy: boolean; liked?: boolean
   );
 }
 
-function OrderSummary({ lines, count, total, busy, checkout, start }: {
-  lines: Line[]; count: number; total: string; busy: boolean; checkout: boolean; start: () => void;
+function OrderSummary({ lines, count, total, busy, stage, start }: {
+  lines: Line[]; count: number; total: string; busy: boolean; stage: CheckoutStage | null; start: () => void;
 }) {
   const { draft } = useContext(CheckoutDraftContext)!;
   const fulfillment = checkoutFulfillment(draft);
+  const checkout = stage !== null;
+  const items = lines.map(({ p, n }) => chatItem(p.brand, p.name, p.variantName, n, p.priceMinor ?? Math.round(p.price * 100)));
+  const message = (stage === 1 || stage === 2) && fulfillment
+    ? () => orderWhatsApp(items, total, { step: 'payment', payment: draft.payment, fulfillment, address: checkoutLocation(draft) })
+    : orderWhatsApp(items, total, { step: checkout ? 'delivery' : 'cart' });
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const valid = validOrderLines(lines);
@@ -159,11 +176,14 @@ function OrderSummary({ lines, count, total, busy, checkout, start }: {
         </ActionButton>
       </>}
       <div className="checkout-payment" id={id + '-payment'}>
-        <p>{checkout && fulfillment === 'pickup' ? 'Transferencia bancaria o efectivo al retirar.'
+        <p>{typeof message === 'function' && draft.payment ? paymentLabel(draft.payment, fulfillment) + ' · Por confirmar'
+          : checkout && fulfillment === 'pickup' ? 'Transferencia bancaria o efectivo al retirar.'
           : checkout && fulfillment === 'outside' ? 'Transferencia. Contra entrega por confirmar.'
           : 'Transferencia bancaria o efectivo contra entrega.'}</p>
         <p>{responseByWhatsApp}</p>
-        <WhatsAppButton message={checkout ? undefined : cartWhatsAppMessage} />
+        <WhatsAppButton message={message} />
+        {typeof message === 'function' && !draft.pickup &&
+          <small>El mensaje incluirá tu dirección de entrega.</small>}
       </div>
     </aside>
   );
@@ -195,7 +215,7 @@ export function Commerce({ lines, subtotal, favorites }: {
       ? window : title.current?.closest('.shop-viewport');
     scroller?.scrollTo({ top: 0, behavior: 'instant' });
   }, [stage, receipt]);
-  const summary = <OrderSummary lines={lines} count={count} total={total} checkout={checkout}
+  const summary = <OrderSummary lines={lines} count={count} total={total} stage={checkout ? current : null}
     busy={busy} start={() => go(0)} />;
   return (
     <div className="checkout-shell">
@@ -235,7 +255,11 @@ export function Commerce({ lines, subtotal, favorites }: {
                 <h2>Referencia del pedido</h2>
                 <p className="checkout-reference">{receipt.id}</p>
                 <p>Confirmaremos la disponibilidad, la entrega o el retiro y la forma de pago. No se ha realizado ningún cobro.</p>
-                <WhatsAppButton reference={receipt.id} />
+                <WhatsAppButton receipt message={orderWhatsApp(
+                  receipt.lines.map(item => chatItem(item.brand, item.name, item.variant, item.quantity, item.priceMinor)),
+                  commercialMoney(receipt.total),
+                  { step: 'receipt', id: receipt.id, payment: receipt.payment, fulfillment: receipt.fulfillment },
+                )} />
               </section>
             </div>
             <div className="co-aside">
@@ -252,6 +276,7 @@ export function Commerce({ lines, subtotal, favorites }: {
                 </ul>
                 <p>{fulfillmentOptions.find(choice => choice.id === receipt.fulfillment)?.title}
                   {receipt.fulfillment === 'outside' && ' · Envío por cotizar'}</p>
+                <p>Forma de pago: {paymentLabel(receipt.payment, receipt.fulfillment)} · Por confirmar</p>
                 <div className="co-total"><span>Total de productos</span><strong>{commercialMoney(receipt.total)}</strong></div>
               </aside>
               <button type="button" className="co-next" onClick={() => { go(null); order.dismiss(); }}>Cerrar confirmación</button>

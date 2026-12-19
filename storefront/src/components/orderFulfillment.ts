@@ -14,6 +14,52 @@ export const fulfillmentOptions = [
 ] as const;
 
 export type Fulfillment = typeof fulfillmentOptions[number]['id'];
+export type Payment = 'transfer' | 'cash';
+
+export function paymentLabel(payment: Payment, fulfillment: Fulfillment | null) {
+  if (payment === 'transfer') return 'Transferencia bancaria';
+  return fulfillment === 'pickup' ? 'Efectivo al retirar' : 'Efectivo contra entrega';
+}
+
+type OrderChat =
+  | { step: 'cart' }
+  | { step: 'delivery' }
+  | { step: 'payment'; fulfillment: Fulfillment; address: string; payment: Payment | null }
+  | { step: 'receipt'; fulfillment: Fulfillment; id: string; payment: Payment };
+
+// One line per item and fixed labels keep the draft readable in WhatsApp and
+// distinguish a request for help from a server-acknowledged order.
+export function orderWhatsApp(
+  lines: { quantity: number; name: string; amount: string }[], total: string, chat: OrderChat,
+) {
+  const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
+  const summary = [
+    ...lines.map(line => `${line.quantity} × ${clean(line.name)} — ${line.amount}`),
+    'Total de productos: ' + total,
+  ].join('\n');
+  if (chat.step === 'cart') return 'Hola, ¿me ayudan con mi carrito?\n\n' + summary;
+  if (chat.step === 'delivery') return 'Hola, ¿me ayudan a completar mi pedido?\n\n' + summary;
+  const { fulfillment, payment } = chat;
+  const pickup = fulfillment === 'pickup';
+  const outside = fulfillment === 'outside';
+  const delivery = pickup ? 'Retiro: punto y horario por coordinar'
+    : outside ? 'Envío: fuera de Santo Domingo, por cotizar' : 'Entrega: gratis en Santo Domingo';
+  const method = 'Forma de pago: ' + (payment ? paymentLabel(payment, fulfillment) : 'Por elegir');
+  if (chat.step === 'receipt') {
+    return [
+      'Hola, ya envié mi solicitud de pedido.', 'Número de confirmación: ' + chat.id, '',
+      summary, '', delivery, method, '', '¿Me confirman la disponibilidad y los próximos pasos?',
+    ].join('\n');
+  }
+  const question = !payment ? '¿Me confirman qué formas de pago están disponibles?'
+    : payment === 'transfer' ? '¿Me confirman el total y los datos para la transferencia bancaria?'
+    : pickup ? '¿Me confirman dónde y cuándo puedo retirar y pagar en efectivo?'
+    : '¿Me confirman si puedo pagar en efectivo contra entrega?';
+  return [
+    summary, '', delivery, ...(!pickup ? ['Dirección: ' + clean(chat.address)] : []), method, '',
+    ...(outside ? ['¿Cuánto cuesta el envío?'] : []), question,
+  ].join('\n');
+}
 
 // Keep the existing Pedidos web contract: operations sees the choice in the
 // delivery field. A pickup never contains a customer address or coordinates.

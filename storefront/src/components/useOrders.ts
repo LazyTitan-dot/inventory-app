@@ -1,13 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { createOrderAttempt, type OrderItem, type OrderInput } from '../integration/order-attempt';
-import type { Fulfillment } from './orderFulfillment';
+import type { Fulfillment, Payment } from './orderFulfillment';
 
 type Receipt = {
   id: string;
-  lines: (OrderItem & { name: string; variant: string })[];
+  lines: (OrderItem & { brand: string; name: string; variant: string })[];
   total: number;
   fulfillment: Fulfillment;
+  payment: Payment;
 };
 
 // One owner above both responsive checkout forms and the replaceable catalog.
@@ -19,7 +20,7 @@ export function useOrders(
   const [phase, setPhase] = useState<'idle' | 'sending' | 'conflict' | 'reviewing'>('idle');
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<Receipt>();
-  const submitted = useRef<Omit<Receipt, 'id'> | null>(null);
+  const submitted = useRef<Omit<Receipt, 'id' | 'payment'> | null>(null);
   const outstanding = useRef<OrderItem[]>([]);
   const dismiss = useCallback(() => setReceipt(undefined), []);
 
@@ -43,13 +44,14 @@ export function useOrders(
     }
   }
 
-  async function submit(input: OrderInput, products: readonly Product[], fulfillment: Fulfillment) {
+  async function submit(input: OrderInput, products: readonly Product[], fulfillment: Fulfillment, payment: Payment) {
     if (attempt.pending || phase !== 'idle' || receipt) return;
     // Keep display data from the first send even if a retry sees new labels.
     if (!attempt.hasSnapshot || !submitted.current) {
       submitted.current = {
         lines: input.items.map((item, index) => ({
           ...item,
+          brand: products[index].brand,
           name: products[index].name,
           variant: products[index].variantName ?? '',
         })),
@@ -71,7 +73,9 @@ export function useOrders(
       case 'received':
         acknowledge(outstanding.current);
         outstanding.current = [];
-        setReceipt({ id: result.id, ...submitted.current });
+        // The payment preference is local to the receipt and WhatsApp. A retry
+        // can change it without changing the request body or creating an order.
+        setReceipt({ id: result.id, ...submitted.current, payment });
         submitted.current = null;
         break;
       case 'limited':

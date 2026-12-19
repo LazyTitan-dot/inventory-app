@@ -1,6 +1,6 @@
 import { createContext, type Dispatch, type SetStateAction } from 'react';
 import type { useOrders } from './useOrders';
-import type { Fulfillment } from './orderFulfillment';
+import type { Fulfillment, Payment } from './orderFulfillment';
 
 export type CheckoutDraft = {
   name: string;
@@ -12,10 +12,17 @@ export type CheckoutDraft = {
   province: string;
   postal: string;
   pickup: boolean;
+  payment: Payment | null;
 };
 export const emptyCheckoutDraft = (): CheckoutDraft => ({
-  name: '', phone: '', address: '', unit: '', sector: '', city: '', province: '', postal: '', pickup: false,
+  name: '', phone: '', address: '', unit: '', sector: '', city: '', province: '', postal: '', pickup: false, payment: null,
 });
+export function checkoutLocation(draft: CheckoutDraft) {
+  if (draft.pickup) return '';
+  return [draft.address, draft.unit, draft.sector, draft.city, draft.province,
+    draft.postal.trim() && 'Código postal: ' + draft.postal.trim()]
+    .map(value => value.trim()).filter(Boolean).join(', ');
+}
 export function checkoutFulfillment(draft: CheckoutDraft): Fulfillment | null {
   if (draft.pickup) return 'pickup';
   if (!draft.province) return null;
