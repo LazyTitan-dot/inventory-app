@@ -1,0 +1,51 @@
+.web-order-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(185px, 32%);
+  gap: 16px;
+}
+.web-order-search {
+  position: relative;
+}
+.web-order-search > svg {
+  position: absolute;
+  left: 13px;
+  bottom: 13px;
+  pointer-events: none;
+  color: var(--sl-muted);
+}
+.web-order-filters :is(input, select) {
+  min-height: 44px;
+}
+.web-order-search input {
+  padding-inline: 40px 44px;
+}
+.web-order-search input::-webkit-search-cancel-button { display: none; }
+.web-order-search .icon-button {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+}
+.web-order-results {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.web-order-results .button.web-order-row {
+  justify-content: space-between;
+  text-align: left;
+  min-height: 64px;
+  padding: 14px;
+  white-space: normal;
+  gap: 12px;
+}
+.web-order-row > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .web-order-filters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
