@@ -198,6 +198,7 @@ async function test(browser, width, scenario) {
       holdRefresh = false;
       await Promise.all(refreshes.map(route => route.fulfill({ json: snapshot() })));
       await expect(next).toBeVisible();
+      await expect(page.locator('.store-notice')).toBeVisible();
       await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor * 2));
       await expect(shell.locator('.commerce-item-price')).toHaveText(money(priceMinor));
       assert.equal(orders.length, 1, 'Refreshing the cart must not submit it');
@@ -210,6 +211,7 @@ async function test(browser, width, scenario) {
     const ref = accepted.body.id;
     await accepted.route.fulfill({ status: 202, json: { id: ref, status: 'received' } });
     await expect(shell.getByRole('heading', { name: 'Pedido recibido' })).toBeVisible();
+    await expect(page.locator('.store-notice')).toHaveCount(0);
     const receipt = shell.locator('.checkout-message');
     await expect(receipt.locator('.checkout-reference')).toHaveText(ref);
     const summary = await receipt.innerText();

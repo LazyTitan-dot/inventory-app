@@ -27,3 +27,22 @@ button:focus-visible, a:focus-visible { outline: 3px solid #21bee7; outline-offs
   html[data-mobile-store-modal] { overflow: hidden; }
 }
 html[data-store-drawer] { overflow: hidden; }
+
+.store-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px clamp(14px, 4vw, 48px);
+  background: #e5f1ff;
+  color: #0b2143;
+  font: 500 13px/1.45 Inter, system-ui, sans-serif;
+}
+.store-notice button {
+  flex: none;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  color: #064bb2;
+}

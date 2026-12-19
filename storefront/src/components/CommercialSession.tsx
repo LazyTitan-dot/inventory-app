@@ -61,6 +61,7 @@ export function CommercialSession({ read, catalog = false, productSlug }: Props)
         saveCartToBrowser(cart);
       }
     }
+    setNotice('');
     setDraft(emptyCheckoutDraft());
   }, () => refresh.current(true));
   React.useEffect(() => {
@@ -186,12 +187,9 @@ export function CommercialSession({ read, catalog = false, productSlug }: Props)
       )}
       {showShell && (
         <>
-          {notice && painted && (
-            <aside
-              role="status"
-              style={{ padding: '6px 10px', fontSize: 12, background: '#e7f3f8' }}
-            >
-              {notice} <button onClick={() => setNotice('')}>Cerrar</button>
+          {notice && painted && !order.receipt && (
+            <aside role="status" className="store-notice">
+              <span>{notice}</span> <button type="button" onClick={() => setNotice('')}>Cerrar</button>
             </aside>
           )}
           <CheckoutDraftContext.Provider value={{ draft, setDraft, order }}>
