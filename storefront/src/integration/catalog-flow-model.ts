@@ -20,6 +20,7 @@ export type FilterState = Draft & {
 export type FlowState = {
   draft: Draft | null;
   currentProduct: Product | null;
+  originCardId?: string;
   galleryView: number;
   qty: number;
   detailOrigin: string;
@@ -171,6 +172,7 @@ export function reduceCatalogFlow(
       return draft(defaults());
     case 'detail-open':
       return flow({
+        originCardId: v.currentProduct ? v.originCardId : a.product.id,
         currentProduct: a.product,
         galleryView: 0,
         qty: 1,
@@ -178,7 +180,7 @@ export function reduceCatalogFlow(
         savedPhoneScroll: v.currentProduct ? v.savedPhoneScroll : a.scroll,
       });
     case 'detail-close':
-      return flow({ currentProduct: null });
+      return flow({ currentProduct: null, originCardId: undefined });
     case 'gallery':
       return flow({ galleryView: a.index });
     case 'quantity':

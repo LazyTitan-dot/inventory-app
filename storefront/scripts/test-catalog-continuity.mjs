@@ -132,6 +132,33 @@ async function activeSearch({ page, card, cards, feed, refresh }, query = 'iphon
   await expect.poll(() => field.evaluate(input => [input.selectionStart, input.selectionEnd])).toEqual([2, 4]);
 }
 
+async function keyboardSuggestions({ page }) {
+  // Reproduce the reduced viewport available with a phone keyboard open.
+  await page.setViewportSize({ width: page.viewportSize().width, height: 340 });
+  await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+  const home = page.locator('#frames[data-ready="true"] #home');
+  const field = home.locator('[data-search]:visible');
+  await field.fill('producto');
+  const list = home.getByRole('listbox');
+  const options = list.getByRole('option');
+  await expect(options).toHaveCount(5);
+  assert.ok(await list.evaluate(el => el.scrollHeight > el.clientHeight));
+  const scroll = () => field.evaluate(el => [window.scrollY, el.closest('.home-viewport').scrollTop]);
+  const before = await scroll();
+  for (const [key, index] of [['ArrowUp', 4], ['ArrowDown', 0], ['ArrowUp', 4]]) {
+    await field.press(key);
+    const active = options.nth(index);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('aria-activedescendant', await active.getAttribute('id'));
+    await expect(active).toHaveAttribute('aria-selected', 'true');
+    await expect(active).toBeInViewport({ ratio: 0.99 });
+    assert.deepEqual(await scroll(), before);
+  }
+  const href = await options.last().getAttribute('href');
+  await field.press('Enter');
+  await expect(page).toHaveURL(origin + href);
+}
+
 async function homeFallback({page}) {
   await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
   const browse = page.locator('#home .hero-actions a:visible');
@@ -254,6 +281,19 @@ async function detailLayout({ page, card, selected, add }) {
   await expect(page).toHaveURL(origin + '/producto/qa-u8000h?variante=' + id(65));
 }
 
+async function returnFromDifferentSize({ page, card, selected }) {
+  await page.goto(origin + '/catalogo?q=TV+55', { waitUntil: 'domcontentloaded' });
+  await expect(card(55)).toBeVisible();
+  await expect(card(65)).toHaveCount(0);
+  await card(55).press('Enter');
+  await page.locator('[data-variant="' + id(65) + '"]:visible').click();
+  await expect(selected).toHaveAttribute('data-variant', id(65));
+  await page.locator('[data-pdp-back]:visible').press('Enter');
+  await expect(page).toHaveURL(origin + '/catalogo?q=TV+55');
+  await expect(card(55)).toBeFocused();
+  await expect(card(65)).toHaveCount(0);
+}
+
 async function filtersAndSaved({ page, feed, card, cards }) {
   const shop = page.locator('#shop');
   const mobile = page.viewportSize().width < 831;
@@ -319,6 +359,8 @@ async function filtersAndSaved({ page, feed, card, cards }) {
 }
 
 const cases = [
+  ['restore the original filtered card after switching TV sizes', 200, returnFromDifferentSize],
+  ['keyboard suggestions stay visible without scrolling the page', 200, keyboardSuggestions],
   ['price bounds, views, filter drafts, favorites and keyboard navigation', 200, filtersAndSaved],
   ['product and selectable TV sizes stay clear of the order controls', 200, detailLayout],
   ['navigation follows published categories and canonical brands', 200, publishedNavigation],

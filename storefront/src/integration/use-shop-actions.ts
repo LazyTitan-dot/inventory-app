@@ -107,7 +107,9 @@ export function useShopActions(o: ShopActionOptions) {
     if (restore) {
       scrollPage(before.savedPhoneScroll);
       const scope = q(nativeMobile() ? '#mobileCatalogPage' : '#desktopCatalogPage');
-      const b = scope?.querySelector<HTMLElement>(`[data-card-product="${CSS.escape(before.currentProduct.id)}"]`);
+      // A different size or related product may be outside the active filter.
+      const originId = before.originCardId ?? before.currentProduct.id;
+      const b = scope?.querySelector<HTMLElement>(`[data-card-product="${CSS.escape(originId)}"]`);
       if (b?.offsetParent) {
         b.focus({ preventScroll: true });
         b.scrollIntoView({ block: 'nearest', inline: 'nearest' });

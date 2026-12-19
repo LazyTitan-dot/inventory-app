@@ -16,6 +16,19 @@ export function useProductSearchSuggestions(
   const id = React.useId();
   const [focused, setFocused] = React.useState<SearchMode | null>(null);
   const [highlight, setHighlight] = React.useState(-1);
+  const results = React.useRef<HTMLUListElement>(null);
+  React.useLayoutEffect(() => {
+    const list = results.current;
+    if (!list || highlight < 0) return;
+    const option = list.querySelector('[aria-selected="true"]');
+    if (!option) return;
+    // Scroll only the suggestions, never the page or its enclosing storefront.
+    const top = list.getBoundingClientRect().top + list.clientTop;
+    const bottom = top + list.clientHeight;
+    const rect = option.getBoundingClientRect();
+    if (rect.top < top) list.scrollTop += rect.top - top;
+    else if (rect.bottom > bottom) list.scrollTop += rect.bottom - bottom;
+  }, [focused, highlight]);
   const matches = React.useMemo(() => productSearchMatches(candidates, query).flatMap((product): Entry[] => {
     const href = productPath(product, products);
     return href ? [{ product, href }] : [];
@@ -65,7 +78,7 @@ export function useProductSearchSuggestions(
     };
   };
   const list = (mode: SearchMode) => isOpen(mode) ? (
-    <ul key="search-suggestions" className="product-search-results" id={listId(mode)} role="listbox" aria-label="Productos sugeridos">
+    <ul ref={results} key="search-suggestions" className="product-search-results" id={listId(mode)} role="listbox" aria-label="Productos sugeridos">
       {matches.map((item, i) => {
         const { product, href } = item;
         const title = product.name.replace(/\s*·\s*Nuevo$/i, '');
