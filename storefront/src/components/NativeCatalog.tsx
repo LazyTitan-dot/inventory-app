@@ -1,3 +1,4 @@
+import { productPaymentTerms } from './orderFulfillment';
 import { cardImage, catalogImage } from '../integration/catalog-image';
 import { DeferredImage } from './DeferredImage';
 import { HisenseMeasurements, HisenseRoomGuide, HisenseUltraDetails } from './HisenseUltraDetails';
@@ -621,7 +622,7 @@ export function Detail({
             <span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small><small>Envío nacional por cotizar</small></span>
             <SamsungUltraIcon name="arrow" />
           </summary>
-          <p>Puedes pagar por transferencia o en efectivo contra entrega en Santo Domingo. También puedes coordinar un retiro. Fuera de Santo Domingo, confirmamos el envío y su costo antes de facturar. El pago es por transferencia.</p>
+          <p>{productPaymentTerms}</p>
         </details>
         {hisenseUltra && <HisenseRoomGuide />}
       </div>

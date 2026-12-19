@@ -111,12 +111,8 @@ export function useShopActions(o: ShopActionOptions) {
     syncLocation();
     if (restore) {
       scrollPhone(before.savedPhoneScroll);
-      const target = q(`[data-product="${before.currentProduct.id}"]`);
-      const scope = q(
-        before.detailOrigin === 'mobile' ? '#mobileCatalogPage' : '#desktopCatalogPage',
-      );
-      const b =
-        scope?.querySelector<HTMLElement>(`[data-product="${before.currentProduct.id}"]`) ?? target;
+      const scope = q(nativeMobile() || before.detailOrigin === 'mobile' ? '#mobileCatalogPage' : '#desktopCatalogPage');
+      const b = scope?.querySelector<HTMLElement>(`[data-card-product="${CSS.escape(before.currentProduct.id)}"]`);
       if (b?.offsetParent) b.focus({ preventScroll: true });
     }
   };

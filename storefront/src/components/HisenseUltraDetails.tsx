@@ -1,3 +1,4 @@
+import { productPaymentTerms } from './orderFulfillment';
 import * as React from 'react';
 import { hisenseDimensions, hisenseSpecSheet } from '../data/hisense-ultra';
 import { SamsungUltraIcon } from './SamsungUltraDetails';
@@ -104,7 +105,7 @@ export function HisenseUltraDetails({ warranty, onMeasures }: { warranty: number
           {i === 0 && <button type="button" className="tv-metric-link" onClick={onMeasures}><SamsungUltraIcon name="ruler"/> Ver medidas del equipo</button>}
         </details>)}
         <details><summary>Entrega, pago y garantía<SamsungUltraIcon name="arrow"/></summary>
-          <p>Entrega gratis en Santo Domingo. Fuera de la ciudad, confirmamos el costo antes de facturar. Paga por transferencia o efectivo contra entrega, o coordina un retiro.</p>
+          <p>Entrega gratis en Santo Domingo. {productPaymentTerms}</p>
           {warranty && <p>Garantía: {warranty} {warranty === 1 ? 'mes' : 'meses'}. Consulta los términos con S-Mart Living.</p>}
         </details>
       </div>

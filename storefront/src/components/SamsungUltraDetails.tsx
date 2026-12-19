@@ -1,3 +1,4 @@
+import { productPaymentTerms } from './orderFulfillment';
 import * as React from 'react';
 import { EditorialClip } from './EnhancedDescription';
 import { samsungDimensions } from '../data/samsung-u8000h';
@@ -22,7 +23,6 @@ export function SamsungUltraIcon({ name }: { name: 'heart' | 'share' | 'bag' | '
 
 const cm = (mm: number) => (mm / 10).toLocaleString('es-DO', { maximumFractionDigits: 2 });
 const asset = '/story-media/samsung-u8000h/';
-const fulfillment = 'Entrega gratis en Santo Domingo. Para entregas fuera de Santo Domingo, confirmamos el costo antes de facturar. Puedes pagar por transferencia o en efectivo contra entrega, o coordinar un retiro.';
 export function SamsungUltraDetails({ size, warranty }: { size: keyof typeof samsungDimensions; warranty: number | null }) {
   const [videoError, setVideoError] = React.useState(false);
   const d = samsungDimensions[size];
@@ -65,7 +65,7 @@ export function SamsungUltraDetails({ size, warranty }: { size: keyof typeof sam
           <p>Algunas aplicaciones y funciones requieren una cuenta o suscripción y pueden variar según la región.</p>
         </details>
         <details><summary>Entrega, pago y garantía <SamsungUltraIcon name="arrow" /></summary>
-          <p>El precio en pesos dominicanos incluye ITBIS. {fulfillment}</p><p>{warranty ? `Este televisor tiene ${warranty} ${warranty === 1 ? 'mes' : 'meses'} de garantía. ` : ''}Consulta la cobertura con S-Mart Living.</p>
+          <p>El precio en pesos dominicanos incluye ITBIS. Entrega gratis en Santo Domingo. {productPaymentTerms}</p><p>{warranty ? `Este televisor tiene ${warranty} ${warranty === 1 ? 'mes' : 'meses'} de garantía. ` : ''}Consulta la cobertura con S-Mart Living.</p>
         </details>
       </div>
     </section>

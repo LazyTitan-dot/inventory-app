@@ -238,7 +238,8 @@ async function detailLayout({ page, card, selected, add }) {
   await expect(grid).toContainText('12 meses de garantía');
   await expect(grid).toContainText('Entrega gratis en Santo Domingo');
   await expect(add).toHaveCount(1);
-  await page.locator('[data-pdp-back]:visible').click();
+  await page.locator('[data-pdp-back]:visible').press('Enter');
+  await expect(card(16)).toBeFocused();
   await card(55).press('Enter');
   await expect(selected).toHaveAttribute('data-variant', id(55));
   await expect(add).toHaveCount(1);

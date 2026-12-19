@@ -66,7 +66,7 @@ export const shoppingStyles = `
  .stage.only-phone .phone-screen>.mob-searchwrap[hidden]{display:none}
 }
 @media (max-width:365px) {
- .stage.only-phone.tv-product .tv-pdp-grid .pdp-photo{height:clamp(164px,28dvh,205px)}
+ .stage.only-phone.tv-product .tv-pdp-grid button.pdp-photo{height:clamp(164px,28dvh,205px)}
  .tv-product .tv-pdp-grid .tv-choices{gap:5px}
  .stage.only-phone.tv-product .pdp-mobile-bar .pdp-add svg{display:none}
  .tv-product .tv-identity{gap:7px}

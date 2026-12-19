@@ -1,3 +1,4 @@
+import { productPaymentTerms } from './orderFulfillment';
 import * as React from 'react';
 import { SamsungUltraIcon } from './SamsungUltraDetails';
 
@@ -95,7 +96,7 @@ export function IphoneUltraDetails({warranty}: {warranty: number | null}) {
       </details>)}
       <details><summary>Entrega, pago y garantía<SamsungUltraIcon name="plus" /></summary>
         <dl><div><dt>Entrega</dt><dd>Gratis en Santo Domingo. Fuera de la ciudad se cotiza.</dd></div>
-          <div><dt>Pago</dt><dd>Transferencia o contra entrega.</dd></div>
+          <div><dt>Pago</dt><dd>{productPaymentTerms}</dd></div>
           {warranty && <div><dt>Garantía</dt><dd>{warranty} {warranty === 1 ? 'mes' : 'meses'}</dd></div>}</dl>
       </details>
     </section>

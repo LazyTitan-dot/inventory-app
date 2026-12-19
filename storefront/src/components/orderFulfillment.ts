@@ -5,6 +5,8 @@ export const storeWhatsApp = {
 
 export const responseByWhatsApp = 'Te respondemos por WhatsApp en menos de una hora.';
 
+export const productPaymentTerms = 'En Santo Domingo puedes pagar por transferencia o en efectivo contra entrega. También puedes coordinar un retiro. Fuera de Santo Domingo aceptamos transferencias. Antes de facturar, confirmamos el costo del envío y si puedes pagar contra entrega.';
+
 export const fulfillmentOptions = [
   { id: 'santo-domingo', title: 'Entrega en Santo Domingo', detail: 'Gratis en todo Santo Domingo.' },
   { id: 'outside', title: 'Envío fuera de Santo Domingo', detail: 'Te cotizamos por WhatsApp. Podemos usar un courier nacional.' },
