@@ -14,6 +14,7 @@ import { CatalogListing } from './CatalogListing';
 import { Drawer, StoreHeader, StoreDock } from './StoreNavigation';
 import { useShopBrowserEffects } from './useShopBrowserEffects';
 import { useMobileViewerZoom } from './useMobileViewerZoom';
+import { ViewerPhoto } from './ViewerPhoto';
 import { galleryStyles } from './galleryStyles';
 import { listingStyles } from './listingStyles';
 
@@ -28,7 +29,7 @@ export function ShopControlsShell(options: ShopActionOptions) {
   const catalog = !current && !flow.commerceActive;
   const images = current ? galleryImages(current) : [];
   const browser = useShopBrowserEffects({
-    root, viewer, zoomed: flow.viewerZoomed, step: shell.stepViewer, close: shell.closeViewer,
+    root, viewer, zoomed: flow.viewerZoomed, zoom: shell.zoom, step: shell.stepViewer, close: shell.closeViewer,
   });
   const mobileZoom = useMobileViewerZoom(root, mobile && viewer,
     (current?.id ?? '') + ':' + flow.galleryView, shell.stepViewer);
@@ -122,20 +123,20 @@ export function ShopControlsShell(options: ShopActionOptions) {
       {viewer && current && <div className="viewer-layout">
         <div className="viewer-toolbar">
           <button id="viewerZoom" className="viewer-btn" aria-pressed={zoomed}
-            aria-label={zoomed ? 'Reducir ampliación' : 'Ampliar imagen'} onClick={mobile ? mobileZoom.toggle : shell.zoom}>
+            aria-label={zoomed ? 'Reducir ampliación' : 'Ampliar imagen'} onClick={mobile ? mobileZoom.toggle : browser.toggleZoom}>
             {zoomed ? <ZoomOut/> : <ZoomIn/>}
           </button>
-          <button id="viewerClose" className="viewer-btn" aria-label="Cerrar visor" onClick={shell.closeViewer}><X/></button>
+          <button id="viewerClose" className="viewer-btn" aria-label="Cerrar visor" onClick={browser.dismiss}><X/></button>
         </div>
         <div className="viewer-main">
           <button id="viewerPrev" className="viewer-btn viewer-arrow prev" aria-label="Imagen anterior"
-            disabled={!flow.galleryView} onClick={() => shell.stepViewer(-1)}><ChevronLeft/></button>
+            disabled={!flow.galleryView} onClick={() => browser.navigate(-1)}><ChevronLeft/></button>
           <div id="viewerCanvas" {...mobile ? {} : browser.viewerEvents}
             className={'viewer-canvas' + (mobile ? ' touch-zoom-canvas' : (zoomed ? ' zoomed' : '') + (browser.dragging ? ' is-mouse-dragging' : ''))}>
-            <img id="viewerImage" src={images[flow.galleryView]} alt={current.name + ' — imagen ' + (flow.galleryView + 1)} draggable={false}/>
+            <ViewerPhoto src={images[flow.galleryView]} index={flow.galleryView} title={current.name}/>
           </div>
           <button id="viewerNext" className="viewer-btn viewer-arrow" aria-label="Imagen siguiente"
-            disabled={flow.galleryView >= images.length - 1} onClick={() => shell.stepViewer(1)}><ChevronRight/></button>
+            disabled={flow.galleryView >= images.length - 1} onClick={() => browser.navigate(1)}><ChevronRight/></button>
         </div>
         <div className="viewer-footer"><span id="viewerCount" aria-live="polite">{flow.galleryView + 1} / {images.length}</span>
           <span id="viewerDragHint" hidden={!mobile && !zoomed}>{mobile ? ' · Pellizca para ampliar' : ' · Arrastra para mover'}</span>

@@ -4,12 +4,14 @@ export function useShopBrowserEffects({
   root,
   viewer,
   zoomed,
+  zoom,
   step,
   close,
 }: {
   root: ShadowRoot;
   viewer: boolean;
   zoomed: boolean;
+  zoom: () => void;
   step: (delta: number) => void;
   close: () => void;
 }) {
@@ -19,6 +21,28 @@ export function useShopBrowserEffects({
     ),
     touch = React.useRef<[number, number] | null>(null);
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s);
+  const exit = React.useRef<Animation | null>(null);
+  const beforeZoom = React.useRef<DOMRect | undefined>(undefined);
+  const motion = () => window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  const dismiss = () => {
+    if (exit.current) return;
+    const dialog = q('#imageViewer');
+    if (!dialog || !motion()) return close();
+    exit.current = dialog.animate([{ opacity: getComputedStyle(dialog).opacity }, { opacity: 0 }],
+      { duration: 150, easing: 'ease-out', fill: 'forwards' });
+    exit.current.onfinish = close;
+  };
+  const rememberBounds = () => {
+    beforeZoom.current = motion() ? q('.viewer-photo')?.getBoundingClientRect() : undefined;
+  };
+  const toggleZoom = () => {
+    rememberBounds();
+    zoom();
+  };
+  const navigate = (delta: number) => {
+    if (zoomed) rememberBounds();
+    step(delta);
+  };
   const stop = (canvas?: HTMLElement) => {
     const active = drag.current;
     drag.current = null;
@@ -32,13 +56,31 @@ export function useShopBrowserEffects({
       dialog.showModal();
       q('#viewerClose')?.focus();
     } else if (!viewer && dialog.open) dialog.close();
+    return () => {
+      exit.current?.cancel();
+      exit.current = null;
+      beforeZoom.current = undefined;
+    };
   }, [viewer]);
   React.useLayoutEffect(() => {
     const canvas = q('#viewerCanvas');
     if (!canvas) return;
     stop(canvas);
+    const from = beforeZoom.current;
+    beforeZoom.current = undefined;
+    const photo = q('.viewer-photo');
+    if (from) photo?.getAnimations().forEach(animation => animation.cancel());
     canvas.scrollLeft = zoomed ? (canvas.scrollWidth - canvas.clientWidth) / 2 : 0;
     canvas.scrollTop = zoomed ? (canvas.scrollHeight - canvas.clientHeight) / 2 : 0;
+    // Animate from the old fitted photo bounds, preserving native scroll and drag at full size.
+    const image = q<HTMLImageElement>('#viewerImage');
+    if (!from || !photo || !image?.naturalWidth) return;
+    const to = photo.getBoundingClientRect();
+    const fit = (box: DOMRect) => Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+    const x = from.left - to.left + (from.width - to.width) / 2;
+    const y = from.top - to.top + (from.height - to.height) / 2;
+    photo.animate([{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + fit(from) / fit(to) + ')' },
+      { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,.7,.25,1)' });
   }, [viewer, zoomed]);
   React.useEffect(() => {
     if (!viewer) return;
@@ -107,16 +149,16 @@ export function useShopBrowserEffects({
   const dialogEvents = {
     onCancel: (e: React.SyntheticEvent) => {
       e.preventDefault();
-      close();
+      dismiss();
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        step(e.key === 'ArrowLeft' ? -1 : 1);
+        navigate(e.key === 'ArrowLeft' ? -1 : 1);
       }
       if (e.key === 'Escape') e.stopPropagation();
     },
   };
-  return { viewerEvents, dialogEvents, dragging };
+  return { viewerEvents, dialogEvents, dragging, toggleZoom, navigate, dismiss };
 }

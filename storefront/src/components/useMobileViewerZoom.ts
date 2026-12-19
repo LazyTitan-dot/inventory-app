@@ -35,6 +35,7 @@ export function useMobileViewerZoom(root: ShadowRoot, active: boolean, imageKey:
     applyRef.current = apply;
     apply(initial());
     const begin = (e: TouchEvent) => {
+      canvas.setAttribute('data-gesturing', '');
       if (e.touches.length >= 2) {
         if (e.cancelable) e.preventDefault();
         const a = point(e.touches[0]), b = point(e.touches[1]);
@@ -73,9 +74,9 @@ export function useMobileViewerZoom(root: ShadowRoot, active: boolean, imageKey:
         const p=point(e.changedTouches[0]), dx=p.x-gesture.point.x, dy=p.y-gesture.point.y;
         if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) stepRef.current(dx<0?1:-1);
       }
-      gesture=null; consumed=false;
+      cancel();
     };
-    const cancel = () => { gesture=null; consumed=false; };
+    const cancel = () => { gesture=null; consumed=false; canvas.removeAttribute('data-gesturing'); };
     const resize = () => { cancel(); apply(view.current); };
     canvas.addEventListener('touchstart',begin,{passive:false});
     canvas.addEventListener('touchmove',move,{passive:false});
@@ -83,6 +84,7 @@ export function useMobileViewerZoom(root: ShadowRoot, active: boolean, imageKey:
     canvas.addEventListener('touchcancel',cancel);
     const observer=new ResizeObserver(resize); observer.observe(canvas);
     return () => {
+      cancel();
       observer.disconnect();
       canvas.removeEventListener('touchstart',begin);
       canvas.removeEventListener('touchmove',move);
