@@ -30,6 +30,13 @@ test('WhatsApp includes the whole brand once, even when LG occurs inside a word 
   }
 });
 
+test('reloading a receipt can only share its number, never a different cart', () => {
+  const id = '6998a1d1-dfc7-4171-8fff-70922769b434';
+  const text = message({ ...chat, step: 'recovered', id });
+  assert.ok(text.includes('Número de confirmación: ' + id));
+  assert.doesNotMatch(text, /RD\$|Dirección|Forma de pago|Total de productos|×|pago recibido/i);
+});
+
 test('an unresolved request only shares the reference for verification, even with an edited cart', () => {
   const id = 'da01cf70-1bb7-4c7f-82ea-4123456789ab';
   const text = message({ ...chat, step: 'unresolved', id });

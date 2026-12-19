@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
-import { createOrderAttempt, type OrderItem, type OrderInput } from '../integration/order-attempt';
+import { createOrderAttempt, readOrderReference, type OrderItem, type OrderInput } from '../integration/order-attempt';
 import type { Fulfillment, Payment } from './orderFulfillment';
 
 type Receipt = {
@@ -11,6 +11,16 @@ type Receipt = {
   payment: Payment;
 };
 
+// Kept separate from the retry id. A restored number is only a lookup aid,
+// never proof of payment or permission to resend an acknowledged order.
+const receivedKey = 'sml.receivedOrder.v1';
+function rememberReceipt(id?: string) {
+  try {
+    if (id) window.sessionStorage.setItem(receivedKey, id);
+    else window.sessionStorage.removeItem(receivedKey);
+  } catch { /* The in-memory receipt still works without browser storage. */ }
+}
+
 // One owner above both responsive checkout forms and the replaceable catalog.
 export function useOrders(
   acknowledge: (items: readonly OrderItem[]) => void,
@@ -20,16 +30,22 @@ export function useOrders(
   const [phase, setPhase] = useState<'idle' | 'sending' | 'conflict' | 'reviewing'>('idle');
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<Receipt>();
+  const [recoveredReference, setRecoveredReference] = useState(() =>
+    attempt.reference ? undefined : readOrderReference(receivedKey));
   const submitted = useRef<Omit<Receipt, 'id'> | null>(null);
   const outstanding = useRef<OrderItem[]>([]);
-  const dismiss = useCallback(() => setReceipt(undefined), []);
+  const dismiss = useCallback(() => {
+    rememberReceipt();
+    setRecoveredReference(undefined);
+    setReceipt(undefined);
+  }, []);
 
   function cartChanged(cart: ReadonlyMap<string, number>) {
     // Removing a submitted unit and adding another one before the response
     // must not cause that newer unit to be counted as part of the order.
     for (const item of outstanding.current)
       item.quantity = Math.min(item.quantity, cart.get(item.variantId) ?? 0);
-    if (cart.size && receipt) dismiss();
+    if (cart.size && (receipt || recoveredReference)) dismiss();
   }
 
   async function review() {
@@ -46,6 +62,7 @@ export function useOrders(
 
   async function submit(input: OrderInput, products: readonly Product[], fulfillment: Fulfillment) {
     if (attempt.pending || phase !== 'idle' || receipt) return;
+    if (recoveredReference) dismiss();
     // Keep display data from the first send even if a retry sees new labels.
     if (!attempt.hasSnapshot || !submitted.current) {
       submitted.current = {
@@ -72,6 +89,7 @@ export function useOrders(
     setPhase('idle');
     switch (result.status) {
       case 'received':
+        rememberReceipt(result.id);
         acknowledge(outstanding.current);
         outstanding.current = [];
         setReceipt({ id: result.id, ...submitted.current });
@@ -91,5 +109,5 @@ export function useOrders(
     }
   }
 
-  return { phase, error, receipt, pendingReference: attempt.reference, submit, review, dismiss, cartChanged };
+  return { phase, error, receipt, recoveredReference, pendingReference: attempt.reference, submit, review, dismiss, cartChanged };
 }

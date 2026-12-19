@@ -23,6 +23,7 @@ export function paymentLabel(payment: Payment, fulfillment: Fulfillment | null) 
 
 type OrderChat =
   | { step: 'unresolved'; id: string }
+  | { step: 'recovered'; id: string }
   | { step: 'cart' }
   | { step: 'delivery' }
   | { step: 'payment'; fulfillment: Fulfillment; address: string; payment: Payment | null }
@@ -39,6 +40,11 @@ export function orderWhatsApp(
     'Hola, no recibí la confirmación de mi pedido.',
     'Referencia: ' + chat.id,
     '¿Pueden verificar si recibieron mi solicitud antes de que vuelva a enviarla o haga un pago?',
+  ].join('\n');
+  if (chat.step === 'recovered') return [
+    'Hola, quiero consultar mi solicitud de pedido.',
+    'Número de confirmación: ' + chat.id,
+    '¿Me confirman el estado de mi solicitud y los próximos pasos?',
   ].join('\n');
   const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
   const summary = [

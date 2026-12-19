@@ -18,9 +18,9 @@ export type OrderResult =
   | { status: 'received'; id: string };
 
 const key = 'sml.pendingOrder.v1';
-function resume() {
+export function readOrderReference(storageKey: string) {
   try {
-    const id = window.sessionStorage.getItem(key);
+    const id = window.sessionStorage.getItem(storageKey);
     if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))
       return id;
   } catch { /* Storage can be disabled. */ }
@@ -32,7 +32,7 @@ function persist(id: string) {
 }
 
 export function createOrderAttempt() {
-  let id = resume();
+  let id = readOrderReference(key);
   let pending = false;
   // Never write the submitted payload to storage. After a reload the server
   // can still identify the original order with the stored reference.
@@ -52,7 +52,7 @@ export function createOrderAttempt() {
       if (pending) return { status: 'busy' };
       const body = JSON.stringify(input);
       if (unresolvedBody && body !== unresolvedBody) return { status: 'review' };
-      id ??= resume();
+      id ??= readOrderReference(key);
       const retry = id !== undefined;
       pending = true;
       try {

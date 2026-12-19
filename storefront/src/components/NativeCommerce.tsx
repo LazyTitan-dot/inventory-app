@@ -176,6 +176,7 @@ function OrderSummary({ lines, count, total, busy, stage, start }: {
           <ChevronLeft size={17} /> Seguir comprando
         </ActionButton>
       </>}
+      {pendingReference && !busy && <p className="checkout-reference">Referencia: {pendingReference}</p>}
       <div className="checkout-payment" id={id + '-payment'}>
         <p>{pendingReference ? 'Consulta por WhatsApp si recibimos tu solicitud.'
           : typeof message === 'function' && draft.payment ? paymentLabel(draft.payment, fulfillment) + ' · Por confirmar'
@@ -195,7 +196,8 @@ export function Commerce({ lines, subtotal, favorites }: {
   lines: Line[]; subtotal: number; favorites: readonly string[];
 }) {
   const { order } = useContext(CheckoutDraftContext)!;
-  const { receipt } = order;
+  const { receipt, pendingReference, recoveredReference } = order;
+  const reference = pendingReference ?? recoveredReference;
   const busy = order.phase === 'sending' || order.phase === 'reviewing';
   const [stage, setStage] = useState<CheckoutStage | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -283,6 +285,23 @@ export function Commerce({ lines, subtotal, favorites }: {
               </aside>
               <button type="button" className="co-next" onClick={() => { go(null); order.dismiss(); }}>Cerrar confirmación</button>
             </div>
+          </div>
+        ) : !lines.length && reference ? (
+          <div className="basket-empty">
+            <h1 ref={title} tabIndex={-1}>{pendingReference ? 'Solicitud por verificar' : 'Referencia de tu pedido'}</h1>
+            <div className="co-panel" role="status">
+              <p className="checkout-reference">{reference}</p>
+              <p>{pendingReference
+                ? 'Consulta si recibimos tu solicitud antes de volver a enviarla o hacer un pago.'
+                : 'Conserva este número para consultar tu solicitud. La referencia no confirma un pago.'}</p>
+            </div>
+            <WhatsAppButton receipt message={orderWhatsApp([], '', {
+              step: pendingReference ? 'unresolved' : 'recovered', id: reference,
+            })} />
+            {!pendingReference && <button type="button" className="co-link" onClick={order.dismiss}>Cerrar confirmación</button>}
+            <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="co-next">
+              Ver catálogo <ChevronRight size={19} />
+            </ActionButton>
           </div>
         ) : !lines.length ? (
           <div className="basket-empty">
