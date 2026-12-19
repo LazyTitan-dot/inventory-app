@@ -128,7 +128,7 @@ async function test(browser, width, scenario) {
     }, contact);
     assert.ok(noLeak, 'Contact or delivery details escaped the private checkout draft');
   };
-  const readDraft = async () => {
+  const readDraft = async (pendingId) => {
     const chat = form.locator('button.checkout-whatsapp');
     assert.equal(await chat.getAttribute('href'), null);
     await chat.click();
@@ -139,6 +139,14 @@ async function test(browser, width, scenario) {
     const url = new URL(href);
     assert.equal(url.origin + url.pathname, 'https://wa.me/18099101481');
     const text = url.searchParams.get('text');
+    if (pendingId) {
+      assert.ok(text.includes('Referencia: ' + pendingId));
+      assert.match(text, /verificar si recibieron mi solicitud/);
+      assert.doesNotMatch(text, /Número de confirmación|Forma de pago|Dirección|Televisor|RD\$/);
+      assert.ok(Object.values(contact).every(value => !text.includes(value)));
+      await expect(form.getByText('El mensaje incluirá tu dirección de entrega.')).toHaveCount(0);
+      return text;
+    }
     const amount = money(priceMinor * 2);
     assert.ok(text.startsWith('2 × Televisor QA · 65 pulgadas · Azul — ' + amount + '\nTotal de productos: ' + amount + '\n\n'));
     assert.ok(!text.includes(contact.name) && !text.includes(contact.phone) && !text.includes('Número de confirmación'));
@@ -179,12 +187,15 @@ async function test(browser, width, scenario) {
     // After a timeout or price change, the draft still has the revised payment preference.
     await expect(payment(chosen)).toBeChecked();
     await expect(form.locator('[name=payment]:checked')).toHaveCount(1);
-    const draft = await readDraft();
-    assert.ok(draft.includes('Forma de pago: ' + paymentName));
-    assert.match(draft, chosen === 'transfer' ? /datos para la transferencia bancaria/ :
-      scenario === 'delayed' ? /retirar y pagar en efectivo/ : /efectivo contra entrega/);
+    const pendingId = scenario === 'retry' && count ? orders[0].body.id : undefined;
+    const draft = await readDraft(pendingId);
+    if (!pendingId) {
+      assert.ok(draft.includes('Forma de pago: ' + paymentName));
+      assert.match(draft, chosen === 'transfer' ? /datos para la transferencia bancaria/ :
+        scenario === 'delayed' ? /retirar y pagar en efectivo/ : /efectivo contra entrega/);
+    }
     await reviewOrder.click();
-    assert.equal(await readDraft(), draft, 'Payment and review should generate the same message');
+    assert.equal(await readDraft(pendingId), draft, 'Payment and review should generate the same message');
     await expect(form.locator('.co-review')).toContainText(paymentName);
     await expect(form.locator('.co-review')).toContainText(contact.name);
     await expect(form.locator('.co-review')).toContainText(contact.phone);
@@ -239,6 +250,7 @@ async function test(browser, width, scenario) {
     } else if (scenario === 'retry') {
       await first.route.abort('timedout');
       await expect(form.getByRole('alert')).toBeVisible();
+      const verification = await readDraft(first.body.id);
       await checkPrivacy();
       // An unacknowledged transfer may already be saved. A cash edit cannot
       // overwrite it, generate a second request or display a false receipt.
@@ -249,6 +261,7 @@ async function test(browser, width, scenario) {
       await expect(form.locator('.co-review')).toContainText(cash);
       await submit.click();
       await expect(form.getByRole('alert')).toContainText(first.body.id);
+      assert.equal(await readDraft(first.body.id), verification);
       await expect(shell.locator('.checkout-message')).toHaveCount(0);
       assert.equal(orders.length, 1);
       await editPayment.click();

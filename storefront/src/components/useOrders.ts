@@ -91,5 +91,5 @@ export function useOrders(
     }
   }
 
-  return { phase, error, receipt, submit, review, dismiss, cartChanged };
+  return { phase, error, receipt, pendingReference: attempt.reference, submit, review, dismiss, cartChanged };
 }

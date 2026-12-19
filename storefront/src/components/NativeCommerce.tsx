@@ -119,11 +119,13 @@ function CartItem({ p, n, busy, liked }: Line & { busy: boolean; liked?: boolean
 function OrderSummary({ lines, count, total, busy, stage, start }: {
   lines: Line[]; count: number; total: string; busy: boolean; stage: CheckoutStage | null; start: () => void;
 }) {
-  const { draft } = useContext(CheckoutDraftContext)!;
+  const { draft, order: { pendingReference } } = useContext(CheckoutDraftContext)!;
   const fulfillment = checkoutFulfillment(draft);
   const checkout = stage !== null;
   const items = lines.map(({ p, n }) => chatItem(p.brand, p.name, p.variantName, n, p.priceMinor ?? Math.round(p.price * 100)));
-  const message = (stage === 1 || stage === 2) && fulfillment
+  const message = pendingReference
+    ? () => orderWhatsApp(items, total, { step: 'unresolved', id: pendingReference })
+    : (stage === 1 || stage === 2) && fulfillment
     ? () => orderWhatsApp(items, total, { step: 'payment', payment: draft.payment, fulfillment, address: checkoutLocation(draft) })
     : orderWhatsApp(items, total, { step: checkout ? 'delivery' : 'cart' });
   const [expanded, setExpanded] = useState(false);
@@ -176,13 +178,14 @@ function OrderSummary({ lines, count, total, busy, stage, start }: {
         </ActionButton>
       </>}
       <div className="checkout-payment" id={id + '-payment'}>
-        <p>{typeof message === 'function' && draft.payment ? paymentLabel(draft.payment, fulfillment) + ' · Por confirmar'
+        <p>{pendingReference ? 'Consulta por WhatsApp si recibimos tu solicitud.'
+          : typeof message === 'function' && draft.payment ? paymentLabel(draft.payment, fulfillment) + ' · Por confirmar'
           : checkout && fulfillment === 'pickup' ? 'Transferencia bancaria o efectivo al retirar.'
           : checkout && fulfillment === 'outside' ? 'Transferencia. Contra entrega por confirmar.'
           : 'Transferencia bancaria o efectivo contra entrega.'}</p>
         <p>{responseByWhatsApp}</p>
         <WhatsAppButton message={message} />
-        {typeof message === 'function' && !draft.pickup &&
+        {!pendingReference && typeof message === 'function' && !draft.pickup &&
           <small>El mensaje incluirá tu dirección de entrega.</small>}
       </div>
     </aside>

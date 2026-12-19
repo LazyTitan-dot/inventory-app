@@ -22,6 +22,7 @@ export function paymentLabel(payment: Payment, fulfillment: Fulfillment | null) 
 }
 
 type OrderChat =
+  | { step: 'unresolved'; id: string }
   | { step: 'cart' }
   | { step: 'delivery' }
   | { step: 'payment'; fulfillment: Fulfillment; address: string; payment: Payment | null }
@@ -32,6 +33,13 @@ type OrderChat =
 export function orderWhatsApp(
   lines: { quantity: number; name: string; amount: string }[], total: string, chat: OrderChat,
 ) {
+  // A lost response can leave a stored reference even after a reload. The
+  // current cart, delivery details and payment may no longer match that order.
+  if (chat.step === 'unresolved') return [
+    'Hola, no recibí la confirmación de mi pedido.',
+    'Referencia: ' + chat.id,
+    '¿Pueden verificar si recibieron mi solicitud antes de que vuelva a enviarla o haga un pago?',
+  ].join('\n');
   const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
   const summary = [
     ...lines.map(line => `${line.quantity} × ${clean(line.name)} — ${line.amount}`),

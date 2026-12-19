@@ -16,6 +16,14 @@ const address = 'Calle de prueba #4, Apto. 3 + B, Sector Ñ, Santiago, Código p
 const chat = { step: 'payment', address, fulfillment: 'outside', payment: 'cash' };
 const message = details => orderWhatsApp(items, total, details);
 
+test('an unresolved request only shares the reference for verification, even with an edited cart', () => {
+  const id = 'da01cf70-1bb7-4c7f-82ea-4123456789ab';
+  const text = message({ ...chat, step: 'unresolved', id });
+  assert.ok(text.includes('Referencia: ' + id));
+  assert.match(text, /verificar si recibieron mi solicitud/);
+  assert.doesNotMatch(text, /Número de confirmación|Teléfono|Televisor|RD\$|efectivo|transferencia|Dirección|Calle/);
+});
+
 test('cart and delivery request help with each item and total without customer details', () => {
   for (const step of ['cart', 'delivery']) {
     const text = message({ ...chat, step });
