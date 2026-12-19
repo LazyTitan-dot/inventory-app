@@ -1,3 +1,12 @@
+import {
+  ChevronLeft, ChevronRight, CircleCheck, Heart, Minus, MoveHorizontal, Plus,
+  Ruler, ShieldCheck, ShoppingCart, Store, Truck, Wallet,
+} from 'lucide-react';
+import { ProductGallery } from './ProductGallery';
+import { FeatureBanner, productFeatures } from './ProductFeatures';
+import { productDetailStyles } from './productDetailStyles';
+import { ScreenTV, crystalFront } from './ScreenTV';
+import { astraCardStyles } from './astraCardStyles';
 import { productPaymentTerms } from './orderFulfillment';
 import { cardImage, catalogImage } from '../integration/catalog-image';
 import { DeferredImage } from './DeferredImage';
@@ -13,7 +22,7 @@ import { oledMeasurements } from '../data/samsung-oled';
 import { productFacts, purchaseName } from '../data/product-facts';
 import { applianceMeasurements } from '../data/appliance-measurements';
 import * as React from 'react';
-import { ActionButton, BrandCheckbox, useCardEvents } from './NativeEvents';
+import { ActionButton, BrandCheckbox, NativeEvents, useCardEvents } from './NativeEvents';
 import { selectProducts } from '../integration/shop-actions';
 import type { CatalogFlowStore } from '../integration/catalog-flow-model';
 import { commercialMoney, isCommercial } from '../data/commercial/contract';
@@ -39,10 +48,6 @@ export interface Category {
 }
 export const money = (n: number) => commercialMoney(Math.round(n * 100));
 export const priceOf = (p: Product) => isCommercial(p) ? commercialMoney(p.priceMinor) : money(p.price);
-const productLogos: Record<string, string> = {
-  samsung: '/brand/samsung.png', apple: '/brand/apple-wordmark.png',
-  hisense: '/brand/hisense.png', lg: '/brand/lg.png', frigidaire: '/brand/frigidaire.png',
-};
 export function Icon({
   name,
   size = 'small',
@@ -60,14 +65,14 @@ export function Icon({
 }
 // Keep each original cover and apply only presentation-specific framing.
 // The full-screen gallery deliberately bypasses these rules.
-type CoverFraming = { image: string; catalog: number; featured: number; mobileFeatured: number; detail: number };
+type CoverFraming = { image: string; crop: 'blue' | 'burgundy'; catalog: number; featured: number; mobileFeatured: number; detail: number };
 const cardCoverFraming: ReadonlyMap<string, CoverFraming> = new Map([
   ['481663ec-27d7-4bcf-b374-180b463ca8f5', {
-    catalog: 2.4, featured: 2.65, mobileFeatured: 2.1, detail: 2.45,
+    crop: 'blue', catalog: 2.4, featured: 2.45, mobileFeatured: 2.35, detail: 2.45,
     image: '/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7',
   }],
   ['ea906094-1f0a-43f8-9ca0-f1c9eedc68b9', {
-    catalog: 1.5, featured: 2.55, mobileFeatured: 1.72, detail: 1.55,
+    crop: 'burgundy', catalog: 1.5, featured: 1.55, mobileFeatured: 1.55, detail: 1.55,
     image: '/api/catalog/v1/media/f372e4de-ea91-9f69-df3d-e3ea10ed70f8',
   }],
 ]);
@@ -75,248 +80,217 @@ export function coverFraming(id: string, src: string) {
   const framing = cardCoverFraming.get(id);
   return framing?.image === src ? framing : undefined;
 }
-function HomeCard({
-  p,
-  favorites,
-  mobile,
-}: {
-  p: HomeProduct;
-  favorites: string[];
-  mobile: boolean;
-}) {
-  const events = useCardEvents({ type: 'product', id: p.id });
-  const title = cardName(p.name);
-  const available = p.available === true;
-  const meta = <div className="home-card-meta">
-    <span className="home-card-brand">{p.brand || p.cat}</span>
-    <span className="home-card-stock" data-available={available}>{available ? 'Disponible' : 'Agotado'}</span>
-  </div>;
-  const add = <ActionButton
-    type="button" action={{ type: 'card-add', id: p.id }} className="home-card-add" disabled={!available}
-    aria-label={available ? 'Agregar al carrito: ' + title : title + ': agotado'}
-  >{available ? 'Agregar al carrito' : 'Agotado'}</ActionButton>;
-  const framing = coverFraming(p.id, p.img);
-  const scale = mobile ? framing?.mobileFeatured : framing?.featured;
-  const photoStyle = scale ? {
-    transform: 'scale(' + scale + ')',
-    transformOrigin: 'center',
-    ...(mobile ? { clipPath: 'inset(' + ((1 - 1 / scale) * 50) + '%)', transition: 'none' } : {}),
-  } : undefined;
-  const heart = (
-    <ActionButton
-      action={{ type: 'favorite', id: p.id }}
-      className="heart"
-      aria-label={'Añadir ' + p.name + ' a favoritos'}
-      aria-pressed={favorites.includes(p.id)}
-      data-fav={p.id}
-    >
-      <Icon name="heart" hidden={false} />
-    </ActionButton>
-  );
-  const price = <div className="price">{p.price}</div>;
-  const cardProps = {
-    ...events,
-    tabIndex: 0,
-    role: 'link' as const,
-    'aria-label': 'Ver detalle de ' + title,
-    'data-card': p.id,
-  };
-  return mobile ? (
-    <article className="mobile-product" {...cardProps}>
-      {heart}
-      <DeferredImage {...cardImage(p.img, scale)} alt={title} style={photoStyle} />
-      <div className="info">
-        {meta}
-        <div className="name">{cardName(p.mobileName || p.name)}</div>
-        {price}
-        {add}
-      </div>
-    </article>
-  ) : (
-    <article className="product" {...cardProps}>
-      <div className="image" style={scale ? { overflow: 'hidden' } : undefined}>
-        <DeferredImage {...cardImage(p.img, scale)} alt={title} style={photoStyle} />
-        {heart}
-      </div>
-      <div className="product-body">
-        {meta}
-        <h3>{title}</h3>
-        {price}
-        {add}
-      </div>
-    </article>
-  );
-}
-
-const homeCardStyles = `
-:is(.product,.mobile-product) .home-card-meta{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:750;line-height:1.2}
-:is(.product,.mobile-product) .home-card-brand{color:#075a98;min-width:0;overflow-wrap:anywhere}
-:is(.product,.mobile-product) .home-card-stock{color:#116a51;white-space:nowrap}
-:is(.product,.mobile-product) .home-card-stock[data-available=false]{color:#8b5d12}
-:is(.product,.mobile-product) .home-card-add{width:100%;min-height:44px;margin-top:4px;padding:6px 4px;border:1px solid transparent;border-radius:9px;background:#075fac;color:#fff;font-size:11px;font-weight:750;text-align:center;line-height:1.2;cursor:pointer}
-:is(.product,.mobile-product) .home-card-add:focus-visible{outline:2px solid #0078b7;outline-offset:2px}
-:is(.product,.mobile-product) .home-card-add:not(:disabled):hover{background:#074d87}
-:is(.product,.mobile-product) .home-card-add:disabled{color:#55718b;background:#edf2f7;cursor:default}
-`;
-
-export function HomeCards({
-  items,
-  favorites,
-  mobile,
-}: {
-  items: HomeProduct[];
-  favorites: string[];
-  mobile: boolean;
-}) {
-  return items.length ? (
-    <><style>{homeCardStyles}</style>{items.map((p) => <HomeCard key={p.id} p={p} favorites={favorites} mobile={mobile} />)}</>
-  ) : (
-    <p style={{ fontSize: mobile ? 11 : 12, color: '#526b82', padding: mobile ? undefined : 10 }}>
-      Aún no hay productos destacados.
-    </p>
-  );
-}
-// Keep condition in source data and preserve informative labels like “Nuevo y sellado” and “Usado A+”.
+// Keep informative published conditions like “Nuevo y sellado” and “Usado A+”.
 export function cardName(name: string) {
   return name.split(/\s*·\s*/).filter((part) => !/^nuevo$/i.test(part.trim())).join(' · ') || name;
 }
-const catalogCardStyles = `
-/* The controls get their own row. Cropping and zoom stay inside the picture below it. */
-.catalog-product[data-shop-card-v2] .card-media { display:flex; flex-direction:column; min-width:0 }
-.catalog-product[data-shop-card-v2] .card-top {
-  display:flex; align-items:center; justify-content:space-between; gap:4px;
-  min-height:48px; padding:2px 5px 2px 12px; background:#fff;
+
+function cardFacts(p: Product, featured: boolean) {
+  const facts = productFacts(p);
+  const size = p.productId === samsungU8000h ? samsungSize(p.variantName || p.name) : null;
+  let title = facts.title;
+  let detail = facts.configuration;
+  if (size) {
+    title = featured ? 'Smart TV 4K de ' + size + '″' : 'Smart TV Crystal UHD 4K';
+    detail = facts.title;
+  } else if (p.brand === 'Samsung' && p.model === 'S90FD') {
+    title = 'Smart TV OLED 4K';
+    detail = facts.title;
+  } else if (featured && p.cat === 'Aires' && /^\d[\d,]* BTU$/i.test(detail)) {
+    title = 'Aire de ' + detail;
+  }
+  const tags = [
+    !featured && detail,
+    !featured && facts.model !== title && facts.model,
+    (p.cat === 'Celulares' || !featured) && facts.condition,
+    p.tag && !/^(nuevo|destacado)$/i.test(p.tag.trim()) && p.tag,
+  ];
+  return { title, detail: [...new Set(tags.filter(Boolean))].join(' · '), warranty: facts.warranty };
 }
-.catalog-product[data-shop-card-v2] .card-top .favorite {
-  position:static; flex:0 0 44px; width:44px; height:44px; margin-left:auto;
-}
-.catalog-product[data-shop-card-v2] .card-top .product-status {
-  position:static; min-width:0; max-width:none; line-height:1.25;
-}
-.catalog-product[data-shop-card-v2] .card-media .photo { height:136px; padding:0 }
-.catalog-product[data-shop-card-v2] .card-media .photo img { inset:4px 12px 12px; height:calc(100% - 16px) }
-.catalog-product-grid.list .catalog-product[data-shop-card-v2] .card-media { border-right:1px solid #f0f3f7 }
-.catalog-product-grid.list .catalog-product[data-shop-card-v2] .card-media .photo {
-  flex:1; height:auto; min-height:132px; border-right:0;
-}
-@media(max-width:1090px){.desk .catalog-product[data-shop-card-v2] .card-media .photo{height:114px}}
-.pdp-related .catalog-product[data-shop-card-v2] .card-media .photo { height:100px }
-.phone .catalog-product[data-shop-card-v2] .card-top { padding-inline:7px 1px }
-.phone .catalog-product[data-shop-card-v2] .card-media .photo { height:88px }
-.phone .catalog-product[data-shop-card-v2] .card-media .photo img {
-  inset:2px 8px 8px; width:calc(100% - 16px); height:calc(100% - 10px);
-}
-.phone .pdp-related .catalog-product[data-shop-card-v2] .card-media .photo { height:68px }
-.catalog-product[data-shop-card-v2] .details { gap:8px; padding-bottom:14px }
-.catalog-product[data-shop-card-v2] .card-meta { display:flex; align-items:center; justify-content:space-between; gap:4px 8px; min-height:18px }
-.catalog-product[data-shop-card-v2] .product-type { color:#075a98; font-weight:750; min-width:0; overflow-wrap:anywhere }
-.catalog-product[data-shop-card-v2] .availability { flex:none; white-space:nowrap; font-weight:650 }
-.catalog-product[data-shop-card-v2] h4 { min-height:2.6em }
-.catalog-product[data-shop-card-v2] .price { padding-top:4px }
-.catalog-product[data-shop-card-v2] .card-add {
-  display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px;
-  margin-top:3px; padding:7px 6px; width:100%; color:#fff; background:#075fac;
-  border:1px solid transparent; border-radius:10px; font-size:12px; font-weight:720;
-  text-align:center; line-height:1.15; cursor:pointer
-}
-.catalog-product[data-shop-card-v2] .card-add:not(:disabled):hover { background:#074d87 }
-.catalog-product[data-shop-card-v2] .card-add:focus-visible { outline:2px solid #0078b7; outline-offset:2px }
-.catalog-product[data-shop-card-v2] .card-add:disabled { color:#55718b; background:#edf2f7; cursor:default }
-.catalog-product[data-shop-card-v2] .card-add .icon { width:14px; height:14px; flex:none }
-.phone .catalog-product[data-shop-card-v2] .details { gap:7px; padding-bottom:11px }
-.phone .catalog-product[data-shop-card-v2] .card-add { font-size:11px; gap:4px }
-@media(max-width:360px){.phone .catalog-product[data-shop-card-v2] .card-add .icon{display:none}}
-`;
-export function ProductCard({
-  p,
-  favorite,
-  frameCatalogCover = false,
-}: {
-  p: Product;
+
+type CardProps = {
+  p: Product | HomeProduct;
+  product?: Product;
   favorite: boolean;
-  frameCatalogCover?: boolean;
-}) {
+  price: string;
+  featured?: boolean;
+  scale?: number;
+  catalog?: readonly Product[];
+};
+function StoreCard({ p, product, favorite, price, featured, scale, catalog }: CardProps) {
+  const dispatch = React.useContext(NativeEvents);
+  const href = product && productPath(product, catalog);
   const events = useCardEvents({ type: 'product', id: p.id });
-  const scale = frameCatalogCover ? coverFraming(p.id, p.img)?.catalog : undefined;
-  const title = cardName(purchaseName(p.name, p.variantName));
+  const label = cardName(purchaseName(p.name, product?.variantName));
+  const facts = product && cardFacts(product, !!featured);
+  const available = p.available === true;
+  const tv = p.img === crystalFront;
+  const air = p.img === '/api/catalog/v1/media/c041c207-2b21-f3a9-08f0-16164f5e3a74';
+  const photo = <DeferredImage {...cardImage(p.img, scale)} alt={label} style={scale ? { scale } : undefined} />;
+  const openProduct = (event: React.SyntheticEvent<HTMLElement>) => {
+    if (!dispatch) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dispatch({ type: 'product', id: p.id }, event.currentTarget);
+  };
   return (
     <article
       {...events}
-      className="catalog-product"
-      data-card-product={p.id}
-      data-shop-card-v2=""
-      tabIndex={0}
-      role="link"
-      aria-label={'Ver detalle de ' + title}
+      className="astra-card"
+      data-card={featured ? p.id : undefined}
+      data-card-product={featured ? undefined : p.id}
+      tabIndex={-1}
+      aria-label={'Ver detalle de ' + label}
     >
-      <div className="card-media">
-        <div className="card-top">
-          {p.tag && !/^nuevo$/i.test(p.tag.trim()) ? <span className="product-status">{p.tag}</span> : null}
-          <ActionButton
-            action={{ type: 'favorite', id: p.id }}
-            type="button"
-            data-favorite={p.id}
-            aria-label={(favorite ? 'Quitar de' : 'Agregar a') + ' favoritos ' + title}
-            aria-pressed={favorite}
-            className="favorite"
-          >
-            <Icon name="heart" />
-          </ActionButton>
+      <div className="ac-content">
+        <div className="ac-photo" data-air={air || undefined} data-framed={scale && coverFraming(p.id, p.img)?.crop}>
+          {tv ? <ScreenTV>{photo}</ScreenTV> : photo}
         </div>
-        <div className="photo">
-          <DeferredImage {...cardImage(p.img, scale)} alt={title} style={scale ? { scale } : undefined} />
+        <div className="ac-info">
+          <span className="ac-brand">{p.brand || p.cat}</span>
+          <h3 className="ac-title">
+            <a
+              href={href || undefined}
+              tabIndex={0}
+              role="link"
+              aria-label={'Ver detalle de ' + label}
+              onClick={event => {
+                if (!event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.button)
+                  openProduct(event);
+              }}
+              onKeyDown={event => {
+                if (event.key === ' ' || (!href && event.key === 'Enter')) openProduct(event);
+              }}
+            >{facts?.title || label}</a>
+          </h3>
+          {facts?.detail && <span className="ac-detail">{facts.detail}</span>}
+          <div className="ac-note">
+            <span className="ac-stock" data-available={available}>{available ? 'Disponible' : 'Agotado'}</span>
+            {facts?.warranty && <span className="ac-warranty">· {facts.warranty}</span>}
+          </div>
         </div>
       </div>
-      <div className="details">
-        <div className="card-meta">
-          <span className="product-type">{p.brand || p.cat}</span>
-          <span className={'availability ' + (p.available ? '' : 'ask')}>
-            <span className="dot" aria-hidden="true" />
-            {p.available ? 'Disponible' : 'Agotado'}
-          </span>
-        </div>
-        <h4>{title}</h4>
-        <strong className="price">{priceOf(p)}</strong>
+      <ActionButton
+        action={{ type: 'favorite', id: p.id }}
+        type="button"
+        data-fav={featured ? p.id : undefined}
+        data-favorite={featured ? undefined : p.id}
+        aria-label={(favorite ? 'Quitar de' : 'Agregar a') + ' favoritos ' + label}
+        aria-pressed={favorite}
+        className="ac-favorite"
+      >
+        <Heart size={19} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
+      </ActionButton>
+      <div className="ac-pay">
+        <strong className="price">{price}</strong>
         <ActionButton
-          type="button" className="card-add" disabled={!p.available}
+          type="button" className={featured ? 'home-card-add ac-buy' : 'card-add ac-buy'} disabled={!available}
           action={{ type: 'card-add', id: p.id }}
-          aria-label={p.available ? 'Agregar al carrito: ' + title : title + ': agotado'}
+          aria-label={available ? 'Agregar al carrito: ' + label : label + ': agotado'}
         >
-          {p.available ? <><Icon name="cart" />Agregar al carrito</> : 'Agotado'}
+          <Plus className="ac-plus" aria-hidden="true" size={20} strokeWidth={2.3} />
+          <ShoppingCart className="ac-cart" aria-hidden="true" size={18} />
+          <span>{available ? 'Agregar al carrito' : 'Agotado'}</span>
         </ActionButton>
       </div>
     </article>
   );
 }
+
+export function HomeCards({
+  items,
+  favorites,
+  mobile,
+  catalog,
+}: {
+  items: HomeProduct[];
+  favorites: string[];
+  mobile: boolean;
+  catalog?: readonly Product[];
+}) {
+  const products = new Map(catalog?.map(p => [p.id, p]));
+  if (!items.length) return <p>Aún no hay productos destacados.</p>;
+  return (
+    <>
+      <style>{astraCardStyles}</style>
+      <div className="astra-cards astra-featured">
+        {items.map(p => {
+          const framing = coverFraming(p.id, p.img);
+          return (
+            <StoreCard
+              key={p.id}
+              p={p}
+              product={products.get(p.id)}
+              catalog={catalog}
+              favorite={favorites.includes(p.id)}
+              price={p.price}
+              featured
+              scale={mobile ? framing?.mobileFeatured : framing?.featured}
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function ProductCard({
+  p,
+  favorite,
+  frameCatalogCover = false,
+  catalog,
+}: {
+  p: Product;
+  favorite: boolean;
+  frameCatalogCover?: boolean;
+  catalog?: readonly Product[];
+}) {
+  return (
+    <StoreCard
+      p={p}
+      product={p}
+      catalog={catalog}
+      price={priceOf(p)}
+      favorite={favorite}
+      scale={frameCatalogCover ? coverFraming(p.id, p.img)?.catalog : undefined}
+    />
+  );
+}
+
 export function CatalogCards({
   items,
   favorites,
   store,
   products,
   frameCatalogCovers = false,
+  view = 'list',
 }: {
   items: Product[];
   favorites: string[];
   store?: CatalogFlowStore;
   products?: Product[];
   frameCatalogCovers?: boolean;
+  view?: 'grid' | 'list';
 }) {
   const snapshot = React.useSyncExternalStore(
     store?.subscribe ?? noopSubscribe,
     store?.getSnapshot ?? noSnapshot,
   );
   const visible = snapshot && products ? selectProducts(products, snapshot.state) : items;
-  return <>
-    <style>{catalogCardStyles}</style>
-    {visible.map((p) => (
-    <ProductCard
-      key={p.id}
-      p={p}
-      favorite={favorites.includes(p.id)}
-      frameCatalogCover={frameCatalogCovers}
-    />
-    ))}
-  </>;
+  return (
+    <div className={'astra-cards ' + (view === 'list' ? 'astra-rows' : 'astra-grid')}>
+      <style>{astraCardStyles}</style>
+      {visible.map(p => (
+        <ProductCard
+          key={p.id}
+          p={p}
+          favorite={favorites.includes(p.id)}
+          catalog={products || items}
+          frameCatalogCover={frameCatalogCovers}
+        />
+      ))}
+    </div>
+  );
 }
 export function BrandFilters({
   brands,
@@ -430,6 +404,20 @@ export function FilterChips({ active }: { active: [string, string][] }) {
     ) : null,
   ];
 }
+const deliveryRows = [
+  {
+    icon: Truck, name: 'Entrega gratis en Santo Domingo', summary: 'Envío nacional por cotizar',
+    text: 'Para otras localidades cotizamos el envío por WhatsApp antes de facturar.',
+  },
+  {
+    icon: Store, name: 'Retiro coordinado', summary: '',
+    text: 'Elige «Pasar a retirar» al completar tu pedido. Coordinamos el punto y el horario por WhatsApp.',
+  },
+  { icon: Wallet, name: 'Métodos de pago', summary: '', text: productPaymentTerms },
+];
+
+type DetailSection = 'Características' | 'Especificaciones' | 'Dimensiones' | 'Envíos y garantía';
+
 export function Detail({
   p,
   related,
@@ -437,12 +425,14 @@ export function Detail({
   view,
   qty,
   favorites,
+  onHome,
   onGallery,
   onQuantity,
   store,
   desktop = false,
   variants = [],
   allProducts = [],
+  inCart = 0,
 }: {
   p: Product;
   related: Product[];
@@ -452,10 +442,12 @@ export function Detail({
   view: number;
   qty: number;
   favorites: string[];
+  onHome?: () => void;
   onGallery?: (index: number, source: HTMLElement) => void;
   onQuantity?: (delta: number, source: HTMLElement) => void;
   store?: CatalogFlowStore;
   desktop?: boolean;
+  inCart?: number;
 }) {
   const snapshot = React.useSyncExternalStore(
     store?.subscribe ?? noopSubscribe,
@@ -465,191 +457,240 @@ export function Detail({
     view = snapshot.flow.galleryView;
     qty = snapshot.flow.qty;
   }
-  const [measurements, showMeasurements] = React.useState(false);
-  const measurementSlot = React.useRef<HTMLDivElement>(null);
+  const remaining = Math.max(0, (p.maxQuantity ?? 9) - inCart);
+  const full = remaining === 0 && inCart > 0;
+  const count = Math.max(1, Math.min(qty, remaining));
+  const adjust = (delta: number, e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    onQuantity?.(count + delta - qty, e.currentTarget);
+  };
   const tvSize = p.productId === samsungU8000h ? samsungSize(p.variantName || p.name) : null;
   const iphoneUltra = isBurgundyUltra(p);
   const hisenseUltra = isHisenseUltra(p);
+  const feature = tvSize ? productFeatures.tv : iphoneUltra ? productFeatures.phone : hisenseUltra ? productFeatures.ac : null;
   const tvVariants = tvSize ? variants.flatMap(v => {
     const size = samsungSize(v.variantName || v.name);
     return size ? [{ v, size }] : [];
   }).sort((a,b) => a.size - b.size) : [];
-  const openMeasurements = () => {
-    showMeasurements(true);
-    requestAnimationFrame(() => measurementSlot.current?.scrollIntoView({block:'nearest', behavior:'instant'}));
-  };
-  const fav = favorites.includes(p.id);
-  const coverScale = coverFraming(p.id, images[view])?.detail;
   const facts = productFacts(p);
-  const measurementsForModel = oledMeasurements(p) ?? applianceMeasurements(p);
+  const measurements = oledMeasurements(p) ?? applianceMeasurements(p);
   const warranty = p.warrantyMonths && p.warrantyMonths > 0 ? p.warrantyMonths : null;
   const title = tvSize ? 'Smart TV Crystal UHD 4K' : hisenseUltra ? 'Aire acondicionado mini split de 12,000 BTU/h' : facts.title;
   const model = facts.model && facts.model !== title ? facts.model : '';
-  const logo = productLogos[p.brand.toLowerCase()];
-  const configuration = tvSize || hisenseUltra || iphoneUltra ? '' : facts.configuration;
+  const detailLine = [
+    model.length >= 24 ? model : '',
+    !tvSize && !hisenseUltra ? facts.configuration : '',
+  ].filter(Boolean).join(' · ');
   const rows = [
     ['Categoría', p.cat], ['Marca', p.brand], ['Modelo', facts.model],
-    ['Variante', p.variantName], ['Garantía', facts.warranty],
+    ['Variante', p.variantName], ['Ancho × alto × fondo', measurements?.dimensions], ['Garantía', facts.warranty],
   ].filter((row): row is [string, string] => Boolean(row[1]?.trim()));
-  return [
-    <div className="pdp-toolbar" key="toolbar">
-      <ActionButton action={{ type: 'detail-back' }} className="pdp-back" data-pdp-back="">
-        <Icon name="chevron-right" /> Volver al catálogo
+
+  const sections: DetailSection[] = ['Características', 'Especificaciones'];
+  if (tvSize || hisenseUltra || measurements) sections.push('Dimensiones');
+  sections.push('Envíos y garantía');
+  const [active, setActive] = React.useState<DetailSection>('Características');
+  const selected = sections.includes(active) ? active : 'Características';
+  const specifications = selected === 'Especificaciones';
+  const tabs = React.useRef<HTMLDivElement>(null);
+  const uid = React.useId();
+  const show = (target: DetailSection, scroll = true) => {
+    setActive(target);
+    tabs.current?.querySelectorAll('button')[sections.indexOf(target)]?.focus({ preventScroll: true });
+    if (scroll) tabs.current?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+  const openMeasurements = () => show('Dimensiones');
+  return <div className="pd">
+    <style>{productDetailStyles}</style>
+    {desktop && <nav className="pd-crumbs" aria-label="Ruta del producto">
+      <ActionButton action={{ type: 'detail-back' }} data-pdp-back="" aria-label="Volver al catálogo">
+        <ChevronLeft size={17} />
       </ActionButton>
-      <ActionButton action={{ type: 'detail-save' }} className="pdp-favorite" data-pdp-save=""
-        aria-pressed={fav} aria-label={fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
-        <SamsungUltraIcon name="heart" />
-      </ActionButton>
-      <ProductSharing key={p.id} p={p} variants={allProducts} />
-    </div>,
-    <div key="grid" className="pdp-grid tv-pdp-grid">
-      <div className="pdp-gallery" ref={measurementSlot}>
-        {measurements && tvSize ? <SamsungMeasurements size={tvSize} /> : measurements && hisenseUltra ? <HisenseMeasurements /> : <ActionButton
-          action={{ type: 'detail-zoom' }}
-          className="pdp-photo"
-          data-pdp-zoom=""
-          aria-label="Ver imagen a pantalla completa"
-        >
-          <img src={images[view]} alt={p.name + ' — fotografía'} style={iphoneUltra ? { scale: view === 2 ? 1 : 1.23 } : coverScale ? { scale: coverScale } : undefined} />
-          <span className="pdp-zoom-label">
-            <Icon name="search" /> Ampliar
-          </span>
-        </ActionButton>}
-        {(images.length > 1 || !!tvSize || hisenseUltra) && <div className="pdp-gallery-controls" role="group" aria-label="Fotografías del producto">
-          {images.map((src, i) => (
-            <button
-              key={i}
-              className="pdp-thumb"
-              data-gallery={i}
-              onClick={(e) => {
-                e.stopPropagation();
-                showMeasurements(false);
-                onGallery?.(i, e.currentTarget);
-              }}
-              aria-pressed={!measurements && view === i}
-              aria-label={'Ver imagen ' + (i + 1)}
-            >
-              <img src={src} alt="" />
-            </button>
-          ))}
-          {(tvSize || hisenseUltra) && <button type="button" className="tv-measure-tab" aria-pressed={measurements} onClick={() => showMeasurements(m => !m)}><SamsungUltraIcon name="ruler" /> Medidas</button>}
-          {images.length > 1 && <span className="pdp-gallery-note">
-            {images.length} fotos
-          </span>}
-        </div>}
-      </div>
+      <a href="/" onClick={e => {
+        if (!onHome || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        onHome();
+      }}>Inicio</a>
+      <ChevronRight size={14} />
+      <ActionButton action={{ type: 'category', category: 'Todos' }}>Catálogo</ActionButton>
+      <ChevronRight size={14} />
+      <ActionButton action={{ type: 'category', category: p.cat }}>{p.cat}</ActionButton>
+      <ChevronRight size={14} />
+      <span aria-current="page">{p.brand} {facts.model || title}</span>
+    </nav>}
+    <div className="pdp-grid pd-layout">
+      <ProductGallery title={p.name} images={images} view={view} onGallery={onGallery} desktop={desktop}
+        favorite={favorites.includes(p.id)} scale={coverFraming(p.id, images[0])?.detail ?? (hisenseUltra ? 1.12 : undefined)}>
+        <ProductSharing key={p.id} p={p} variants={allProducts} />
+      </ProductGallery>
       <div className="pdp-info">
-        <div className={'tv-identity' + (p.brand === 'Apple' ? ' iphone-identity' : '')}>
-          {logo ? <img src={logo} alt={p.brand} /> : <b>{p.brand}</b>}
-          {model && <span className="pdp-model">{model}</span>}
-          <span role="status" className={'pdp-stock ' + (p.available ? '' : 'no')}><i />{p.available ? 'Disponible' : 'Agotado'}</span>
-        </div>
-        <h2 className="pdp-title" tabIndex={-1}>{title}</h2>
-        {configuration && <p className="pdp-configuration">{configuration}</p>}
-        <p className="tv-facts"><SamsungUltraIcon name="shield" />
-          {facts.warranty ?? 'Consulta la garantía'}
-          {facts.condition && <><i aria-hidden="true" />{facts.condition}</>}
-        </p>
-        {tvSize ? (
-          <div className="tv-choice tv-sizes" role="group" aria-label="Elige el tamaño">
-            <div className="tv-choice-head">
-              <h3>Elige el tamaño</h3>
-              <button type="button" onClick={openMeasurements}><SamsungUltraIcon name="ruler" /> Medidas</button>
+        <div className="pd-synopsis">
+          <div className="pd-title">
+            <div className="pd-brand">
+              <b>{p.brand}</b>
+              {model && model.length < 24 && <span>{model}</span>}
+              <span role="status" className="pd-status" data-stock={p.available}>{p.available ? 'Disponible' : 'Agotado'}</span>
             </div>
-            <div className="tv-choices">{tvVariants.map(({v, size}) => (
-              <ActionButton key={v.id} action={{type:'detail-variant', id:v.id}} data-variant={v.id} aria-pressed={p.id === v.id}>
-                {p.id === v.id && <span aria-hidden="true" className="tv-mark"><SamsungUltraIcon name="check" /></span>}
-                <strong>{size}″</strong><span>{priceOf(v)}</span>{!v.available && <span>Agotado</span>}
-              </ActionButton>
-            ))}</div>
-            <button type="button" className="tv-metric-link" onClick={openMeasurements}><SamsungUltraIcon name="width" />
-              {[samsungDimensions[tvSize].width, samsungDimensions[tvSize].standHeight].map(n => (n / 10).toLocaleString('es-DO', { maximumFractionDigits: 1 }) + ' cm').join(' de ancho · ')} de alto con base <SamsungUltraIcon name="arrow" />
+            <h1 className="pdp-title" tabIndex={-1}>{title}</h1>
+            {detailLine && <p className={iphoneUltra ? 'iphone-option-grid' : 'pdp-configuration'}>{detailLine}</p>}
+          </div>
+          <div className="pd-warranty">
+            <ShieldCheck size={19} />
+            <span>{facts.warranty ?? 'Consulta la garantía'}{facts.condition && ' · ' + facts.condition}</span>
+          </div>
+          {tvSize ? <section className="pd-options">
+            <div className="pd-split">
+              <b>Tamaño de pantalla</b>
+              <button type="button" className="pd-link" onClick={openMeasurements}><Ruler size={17} /> Medidas</button>
+            </div>
+            <div className="pd-sizes" role="group" aria-label="Tamaño de pantalla">
+              {tvVariants.map(({ v, size }) => (
+                <ActionButton key={v.id} action={{type:'detail-variant', id:v.id}} data-variant={v.id} aria-pressed={p.id === v.id}>
+                  <b>{size}″</b><span>{priceOf(v)}</span>{!v.available && <span>Agotado</span>}
+                  {v.id === p.id && <CircleCheck size={15} />}
+                </ActionButton>
+              ))}
+            </div>
+            <button type="button" className="pd-fit" onClick={openMeasurements}><MoveHorizontal size={16} />
+              {[samsungDimensions[tvSize].width, samsungDimensions[tvSize].standHeight].map(n => (n / 10).toLocaleString('es-DO', { maximumFractionDigits: 1 }) + ' cm').join(' de ancho · ')} de alto con base
             </button>
-          </div>
-        ) : iphoneUltra ? (
-          <div className="tv-choice iphone-config" role="group" aria-label="Configuración">
-            <div className="tv-choice-head"><h3>Configuración</h3></div>
-            <div className="iphone-option-grid">
-              <div className="iphone-option"><small>Color</small><strong><i aria-hidden="true" /> Burgundy</strong></div>
-              <div className="iphone-option"><small>Capacidad</small><strong>{facts.storage}</strong></div>
-            </div>
-            {/sin restricción(?: de)? SIM/i.test(p.variantName ?? '') && <p className="iphone-sim"><SamsungUltraIcon name="check" /> Sin restricción de SIM</p>}
-          </div>
-        ) : variants.length > 1 ? (
-          <div className="tv-choice" role="group" aria-label="Variantes">
-            <div className="tv-choice-head"><h3>Elige una variante</h3></div>
-            <div className="tv-choices variant-options">
+          </section> : variants.length > 1 && <section className="pd-options">
+            <div className="pd-split"><b>Elige una variante</b></div>
+            <div className="pd-sizes pd-variants" role="group" aria-label="Variantes">
               {variants.map(v => <ActionButton key={v.id} action={{ type: 'product', id: v.id }}
                 data-variant={v.id} aria-pressed={v.id === p.id}>
                 <b>{v.variantName || v.name}</b><span>{priceOf(v)}</span>{!v.available && <span>Agotado</span>}
               </ActionButton>)}
             </div>
-          </div>
-        ) : null}
-        {measurementsForModel && <details className="pdp-measurements">
-          <summary>
-            <SamsungUltraIcon name="ruler" />
-            <span><b>{measurementsForModel.clearance ? 'Medidas e instalación' : 'Medidas'}</b><small>{measurementsForModel.dimensions}</small></span>
-            <SamsungUltraIcon name="arrow" />
-          </summary>
-          <p>Ancho × alto × fondo</p>
-          {measurementsForModel.clearance && <p>{measurementsForModel.clearance}</p>}
-          <a href={measurementsForModel.source} target="_blank" rel="noopener noreferrer">Ver guía de {p.brand}</a>
-        </details>}
-        {p.cat === 'Aires' && !hisenseUltra && <p className="pdp-installation">
-          Confirma con el instalador las medidas de ambas unidades y el espacio libre para ventilación antes de comprar.
-        </p>}
-        {hisenseUltra && <div className="hisense-spec-strip"><span>Solo frío</span><span>220 V / 60 Hz</span></div>}
-        {(!tvSize && !iphoneUltra) && <div className="pdp-quantity">
-          <span>Cantidad</span>
-          <div className="pdp-stepper">
-            <button type="button" data-qty="-1" aria-label="Reducir cantidad" disabled={qty <= 1 || !p.available}
-              onClick={e => { e.stopPropagation(); onQuantity?.(-1, e.currentTarget); }}>−</button>
-            <output aria-live="polite">{qty}</output>
-            <button type="button" data-qty="1" aria-label="Aumentar cantidad" disabled={qty >= (p.maxQuantity ?? 9) || !p.available}
-              onClick={e => { e.stopPropagation(); onQuantity?.(1, e.currentTarget); }}>+</button>
-          </div>
-        </div>}
-        {desktop && <div className="tv-buy">
-          <div aria-live="polite"><div className="pdp-price">{priceOf(p)}</div><p className="pdp-tax">ITBIS incluido</p></div>
-          <div className="pdp-actions"><ActionButton action={{type:'detail-add'}} className="pdp-add" data-pdp-add="" disabled={!p.available}>
-            <SamsungUltraIcon name="add" /> {p.available ? 'Añadir al carrito' : 'Agotado'}
-          </ActionButton></div>
-        </div>}
-        <details className="tv-delivery">
-          <summary>
-            <SamsungUltraIcon name="truck" />
-            <span><b>Entrega y pago</b><small>Entrega gratis en Santo Domingo</small><small>Envío nacional por cotizar</small></span>
-            <SamsungUltraIcon name="arrow" />
-          </summary>
-          <p>{productPaymentTerms}</p>
-        </details>
-        {hisenseUltra && <HisenseRoomGuide />}
-      </div>
-    </div>,
-    <div key="lower" className="pdp-lower tv-pdp-lower">
-      {tvSize ? <SamsungUltraDetails size={tvSize} warranty={warranty} />
-        : iphoneUltra ? <IphoneUltraDetails warranty={warranty} />
-        : hisenseUltra ? <HisenseUltraDetails warranty={warranty} onMeasures={openMeasurements} />
-        : <>
-          <EnhancedDescription key={p.id} product={p} />
-          {rows.length > 0 && <section className="tv-ultra-lower">
-            <div className="tv-ultra-specs tv-ultra-specs-compact">
-              <div className="tv-ultra-spec-title"><h3>Ficha técnica</h3></div>
-              <div className="tv-ultra-spec-groups"><dl>
-                {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-              </dl></div>
-            </div>
           </section>}
-        </>}
-      {related.length ? <h3 style={{ marginTop: 24 }}>También te puede interesar</h3> : null}
-      {related.length ? (
-        <div className="pdp-related">
-          <CatalogCards items={related} favorites={favorites} />
+          {measurements && <details className="pdp-measurements">
+            <summary className="pd-measure-link">
+              <Ruler size={20} />
+              <span><b>{measurements.clearance ? 'Medidas e instalación' : 'Medidas'}</b>{measurements.dimensions}</span>
+              <ChevronRight size={17} />
+            </summary>
+            <p>Ancho × alto × fondo</p>
+            {measurements.clearance && <p>{measurements.clearance}</p>}
+            <a href={measurements.source} target="_blank" rel="noopener noreferrer">Ver guía de {p.brand}</a>
+          </details>}
+          {hisenseUltra && <button type="button" className="pd-measure-link" onClick={openMeasurements}>
+            <Ruler size={20} /><span><b>Medidas del equipo</b>Ver medidas y calcular el área</span><ChevronRight size={17} />
+          </button>}
+          {p.cat === 'Aires' && !hisenseUltra && <p className="pdp-installation">
+            Confirma con el instalador las medidas de ambas unidades y el espacio libre para ventilación antes de comprar.
+          </p>}
+          {feature ? <div className="pd-highlights">
+            {feature.highlights.map(([Symbol, label, text]) => (
+              <div key={label}><Symbol size={22} /><span><b>{label}</b>{text}</span></div>
+            ))}
+          </div> : <div className="pd-summary">
+            <p>{p.spec || measurements?.clearance || p.variantName || p.name}</p>
+            <button type="button" className="pd-link" onClick={() => show('Especificaciones')}>
+              Ver especificaciones <ChevronRight size={17} />
+            </button>
+          </div>}
         </div>
-      ) : null}
-    </div>,
-  ];
+        <aside className="pd-actions" aria-label="Opciones de compra">
+          {desktop && <div className="pd-price" aria-live="polite">
+            <b className="pdp-price">{priceOf(p)}</b>
+            <span>{count > 1 ? 'Por unidad · ' : ''}ITBIS incluido</span>
+          </div>}
+          {p.available && remaining > 0 && <div className="pd-qty">
+            <span>Cantidad</span>
+            <div>
+              <button type="button" data-qty="-1" aria-label="Reducir cantidad" disabled={count <= 1}
+                onClick={e => adjust(-1, e)}><Minus size={17} /></button>
+              <output aria-live="polite" aria-label="Cantidad seleccionada">{count}</output>
+              <button type="button" data-qty="1" aria-label="Aumentar cantidad" disabled={count >= remaining}
+                onClick={e => adjust(1, e)}><Plus size={17} /></button>
+            </div>
+            {count > 1 && <small>Subtotal <b>{commercialMoney(count * (p.priceMinor ?? Math.round(p.price * 100)))}</b></small>}
+          </div>}
+          {desktop && <div className="pd-purchase">
+            <ActionButton action={full ? { type: 'shop-dialog', kind: 'carrito' } : { type: 'detail-add' }}
+              className="pdp-add pd-buy" data-pdp-add="" disabled={!full && (!p.available || !remaining)}>
+              <ShoppingCart size={20} /> {full ? 'Ver carrito' : p.available ? 'Añadir al carrito' : 'Agotado'}
+            </ActionButton>
+          </div>}
+          {inCart > 0 && <ActionButton action={{ type:'shop-dialog', kind:'carrito' }} className="pd-incart">
+            {inCart === 1 ? '1 unidad' : inCart + ' unidades'} en tu carrito <ChevronRight size={16} />
+          </ActionButton>}
+          <div className="pd-fulfill">
+            {deliveryRows.map(({ icon: Symbol, name, summary, text }) => (
+              <details key={name} className={summary ? 'tv-delivery' : undefined}>
+                <summary><Symbol size={22} /><span><b>{name}</b>{summary}</span><ChevronRight size={16} /></summary>
+                <p>{summary ? productPaymentTerms : text}</p>
+              </details>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </div>
+    <div className="pdp-lower">
+      <div className="pd-tabs" ref={tabs} role="tablist" aria-label="Detalles">
+        {sections.map((section, i) => (
+          <button type="button" id={uid + '-item-' + i} key={section} role="tab"
+            aria-controls={uid + '-panel'} tabIndex={selected === section ? 0 : -1}
+            aria-selected={selected === section} onClick={() => setActive(section)}
+            onKeyDown={e => {
+              const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1
+                : e.key === 'Home' ? 0 : e.key === 'End' ? sections.length - 1 : null;
+              if (to === null) return;
+              e.preventDefault();
+              show(sections[(to + sections.length) % sections.length], false);
+            }}>
+            {section}
+          </button>
+        ))}
+      </div>
+      <section className="pd-content" role="tabpanel" tabIndex={0} id={uid + '-panel'}
+        aria-labelledby={uid + '-item-' + sections.indexOf(selected)}>
+        {selected === 'Envíos y garantía' ? <div className="pd-notes">
+          {deliveryRows.map(({ icon: Symbol, name, text }) => (
+            <article key={name}><Symbol /><h3>{name}</h3><p>{text}</p></article>
+          ))}
+          <article><ShieldCheck /><h3>{facts.warranty ?? 'Garantía por confirmar'}</h3>
+            <p>Consulta con S-Mart Living la cobertura para este modelo antes de comprar.</p>
+          </article>
+        </div> : selected === 'Dimensiones' ? (
+          tvSize ? <SamsungMeasurements size={tvSize} />
+            : hisenseUltra ? <div className="pd-measure"><HisenseMeasurements /><HisenseRoomGuide /></div>
+            : measurements && <div className="pd-notes pd-two">
+              <article><Ruler /><h3>{measurements.dimensions}</h3><p>Ancho × alto × fondo del equipo.</p></article>
+              <article><MoveHorizontal /><h3>Espacio para instalarlo</h3>
+                {measurements.clearance && <p>{measurements.clearance}</p>}
+                <a href={measurements.source} target="_blank" rel="noopener noreferrer">Ver guía de {p.brand}</a>
+              </article>
+            </div>
+        ) : <>
+          {feature && !specifications && <FeatureBanner feature={feature} onSpecs={() => show('Especificaciones')} />}
+          {tvSize ? <SamsungUltraDetails size={tvSize} warranty={warranty} specifications={specifications} />
+            : iphoneUltra ? <IphoneUltraDetails key={selected} warranty={warranty} specifications={specifications} />
+            : hisenseUltra ? <HisenseUltraDetails warranty={warranty} onMeasures={openMeasurements} specifications={specifications} />
+            : specifications ? <dl className="pd-table">
+              {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl> : <>
+              {!p.spec && <div className="pd-notes pd-two">
+                <article><h3>{p.brand} {facts.model}</h3><p>{p.variantName || p.name}</p></article>
+                {measurements ? <article><h3>{measurements.dimensions}</h3><p>{measurements.clearance || 'Ancho × alto × fondo del equipo.'}</p></article>
+                  : <article><h3>{facts.warranty ?? 'Garantía por confirmar'}</h3>
+                    <p>Consulta la cobertura y los accesorios incluidos con S-Mart Living.</p></article>}
+              </div>}
+            </>}
+        </>}
+        {!feature && <div hidden={selected !== 'Características'}>
+          <EnhancedDescription key={p.id} product={p} />
+        </div>}
+      </section>
+      {!!related.length && <section className="pd-related">
+        <h3>También te puede interesar</h3>
+        <CatalogCards view="grid" items={related} products={allProducts} favorites={favorites} frameCatalogCovers />
+      </section>}
+    </div>
+  </div>;
 }
 
 function ProductSharing({ p, variants }: { p: Product; variants: Product[] }) {
@@ -681,7 +722,7 @@ function ProductSharing({ p, variants }: { p: Product; variants: Product[] }) {
   };
   return (
     <>
-      <button type="button" className="pdp-share" onClick={share} aria-label="Compartir producto">
+      <button type="button" className="pd-icon pdp-share" onClick={share} aria-label="Compartir producto">
         <SamsungUltraIcon name="share" />
       </button>
       {message && <span className="pdp-share-message" role="status">{message}</span>}

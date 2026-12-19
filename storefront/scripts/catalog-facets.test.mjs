@@ -45,3 +45,19 @@ test('published filter URLs round trip and ignore irrelevant or unavailable valu
     '/catalogo?categoria=Televisores',
   );
 });
+
+test('price ranges include expensive appliances, cents and a real zero maximum', () => {
+  for (const suffix of [
+    '?precio-min=85000.5&precio-max=150000&vista=cuadricula',
+    '?precio-min=90000', '?precio-max=80000', '?precio-max=0', '?vista=cuadricula',
+  ]) {
+    const url = '/catalogo' + suffix;
+    assert.equal(catalogPath(catalogOptions(url, catalog)), url);
+  }
+  const low = catalogOptions('/catalogo?precio-min=800&precio-max=100', catalog);
+  assert.equal(low.minimum, 0);
+  assert.equal(low.budget, 100);
+  assert.equal(catalogOptions('/catalogo?precio-max=-1', catalog).budget, Infinity);
+  assert.equal(catalogOptions('/catalogo?vista=lista', catalog).view, 'list');
+  assert.equal(catalogOptions('/catalogo', catalog).view, 'list');
+});

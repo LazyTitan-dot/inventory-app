@@ -4,81 +4,21 @@ export function useShopBrowserEffects({
   root,
   viewer,
   zoomed,
-  mode,
   step,
   close,
 }: {
   root: ShadowRoot;
   viewer: boolean;
   zoomed: boolean;
-  mode: string;
   step: (delta: number) => void;
   close: () => void;
 }) {
-  const [rails, setRails] = React.useState({
-    desktopHidden: false,
-    desktopDisabled: false,
-    mobileHidden: false,
-    mobileDisabled: false,
-  });
   const [dragging, setDragging] = React.useState(false);
   const drag = React.useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(
       null,
     ),
     touch = React.useRef<[number, number] | null>(null);
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s);
-  const updateRails = React.useCallback(() => {
-    const desk = root.querySelector<HTMLElement>('#desktopCategories'),
-      mobile = root.querySelector<HTMLElement>('#mobileCatalogCategories'),
-      wrap = root.querySelector<HTMLElement>('#mobileCategoryCarousel');
-    setRails((old) => {
-      const max = desk ? Math.max(0, desk.scrollWidth - desk.clientWidth - 2) : 0;
-      const m =
-        mobile && wrap && mobile.clientWidth
-          ? {
-              mobileHidden: mobile.scrollWidth <= wrap.clientWidth + 2,
-              mobileDisabled: mobile.scrollLeft + mobile.clientWidth >= mobile.scrollWidth - 2,
-            }
-          : { mobileHidden: old.mobileHidden, mobileDisabled: old.mobileDisabled };
-      const next = {
-        desktopHidden: max <= 0,
-        desktopDisabled: !!desk && desk.scrollLeft >= max,
-        ...m,
-      };
-      return Object.keys(next).every(
-        (k) => next[k as keyof typeof next] === old[k as keyof typeof old],
-      )
-        ? old
-        : next;
-    });
-  }, [root]);
-  React.useLayoutEffect(() => {
-    const observer = new ResizeObserver(updateRails);
-    for (const id of [
-      '#stage',
-      '#desktopCategories',
-      '#mobileCatalogCategories',
-      '#mobileCategoryCarousel',
-    ]) {
-      const node = root.querySelector(id);
-      if (node) observer.observe(node);
-    }
-    updateRails();
-    return () => observer.disconnect();
-  }, [root, updateRails]);
-  React.useLayoutEffect(() => {
-    updateRails();
-  }, [mode, updateRails]);
-  const scrollRail = (mobile: boolean) => {
-    const rail = q(mobile ? '#mobileCatalogCategories' : '#desktopCategories');
-    if (!rail) return;
-    const step = (rail.querySelector<HTMLElement>('.mobile-cat')?.offsetWidth || 88) + 8;
-    rail.scrollBy({
-      left: mobile ? step * Math.max(1, Math.floor(rail.clientWidth / step)) : 430,
-      behavior:
-        mobile && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-  };
   const stop = (canvas?: HTMLElement) => {
     const active = drag.current;
     drag.current = null;
@@ -178,5 +118,5 @@ export function useShopBrowserEffects({
       if (e.key === 'Escape') e.stopPropagation();
     },
   };
-  return { rails, updateRails, scrollRail, viewerEvents, dialogEvents, dragging };
+  return { viewerEvents, dialogEvents, dragging };
 }

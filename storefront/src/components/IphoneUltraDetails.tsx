@@ -15,7 +15,7 @@ const sections = [
   ['Pantalla, cámara y chip', [['Pantalla', 'OLED Super Retina XDR de 6.9″ · hasta 120 Hz'], ['Cámara principal', 'Fusion de 48 MP con apertura variable'], ['Procesador', 'A20 Pro']]],
 ] as const;
 
-export function IphoneUltraDetails({warranty}: {warranty: number | null}) {
+export function IphoneUltraDetails({warranty, specifications}: {warranty: number | null; specifications: boolean}) {
   const [active, setActive] = React.useState(0);
   const [visible, setVisible] = React.useState(false);
   const [playing, setPlaying] = React.useState(false);
@@ -66,7 +66,14 @@ export function IphoneUltraDetails({warranty}: {warranty: number | null}) {
     else { setManual(true); if (video.ended) video.currentTime = 0; void video.play().catch(() => {/* native policy */}); }
   };
   return <div className="iphone-editorial">
-    <section aria-label="Conoce el iPhone 18 Pro Max">
+    {!specifications ? <section aria-label="Conoce el iPhone 18 Pro Max">
+      <div className="pd-story">
+        <div>
+          <h3>Pantalla Super Retina XDR de 6.9″</h3>
+          <p>La pantalla OLED con ProMotion admite hasta 120 Hz. Esta versión en color Burgundy incluye 256 GB. El chip A20 Pro incorpora una cámara de vapor para disipar el calor.</p>
+        </div>
+        <img src={root + 'burgundy-pantalla.webp'} loading="lazy" decoding="async" alt="Pantalla del iPhone 18 Pro Max" />
+      </div>
       <p className="iphone-kicker">En video</p><h3>Conoce el iPhone 18 Pro Max</h3>
       <div className="iphone-screen tv-ultra-movie" ref={frame} role="region" aria-roledescription="carrusel" aria-label="Unboxing Burgundy y tres videos oficiales de Apple">
         <video key={slide.src} ref={ref} src={slide.src} poster={slide.poster} muted playsInline preload="metadata" aria-label={slide.title}
@@ -82,13 +89,7 @@ export function IphoneUltraDetails({warranty}: {warranty: number | null}) {
       <div className="iphone-video-tabs" role="group" aria-label="Videos del producto">
         {clips.map(({title},i) => <button type="button" key={title} aria-pressed={active === i} onClick={() => select(i)}>{title}</button>)}
       </div>
-      <div className="iphone-features">
-        <article><b>6.9″ Super Retina XDR</b><p>Pantalla OLED con ProMotion de hasta 120 Hz.</p></article>
-        <article><b>48 MP Fusion</b><p>Cámara principal con apertura variable.</p></article>
-        <article><b>A20 Pro</b><p>Chip con cámara de vapor para disipar el calor.</p></article>
-      </div>
-    </section>
-    <section className="iphone-specs" aria-label="Ficha técnica">
+    </section> : <section className="iphone-specs" aria-label="Ficha técnica">
       <p className="iphone-kicker">Detalles de esta versión</p><h3>Ficha técnica</h3>
       {sections.map(([label, rows],i) => <details key={label} open={i===0}>
         <summary>{label}<SamsungUltraIcon name="plus" /></summary>
@@ -99,6 +100,6 @@ export function IphoneUltraDetails({warranty}: {warranty: number | null}) {
           <div><dt>Pago</dt><dd>{productPaymentTerms}</dd></div>
           {warranty && <div><dt>Garantía</dt><dd>{warranty} {warranty === 1 ? 'mes' : 'meses'}</dd></div>}</dl>
       </details>
-    </section>
+    </section>}
   </div>;
 }

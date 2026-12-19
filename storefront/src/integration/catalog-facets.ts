@@ -61,7 +61,7 @@ export function availableFacetValues(products: readonly Product[], key: FacetKey
 
 type CatalogOptions = {
   cat: string; brands: readonly string[]; search: string; sort: string; view: string;
-  budget: number; onlyAvailable: boolean; offers: boolean; facets: Facets;
+  minimum: number; budget: number; onlyAvailable: boolean; offers: boolean; facets: Facets;
 };
 const sortFromSlug = { 'mas-nuevo': 'newest', 'precio-asc': 'priceAsc', 'precio-desc': 'priceDesc', 'nombre': 'name' } as const;
 export function catalogPath(f: CatalogOptions) {
@@ -69,13 +69,14 @@ export function catalogPath(f: CatalogOptions) {
   if (f.cat !== 'Todos') q.set('categoria', f.cat);
   if (f.search.trim()) q.set('q', f.search.trim().slice(0, 120));
   for (const brand of f.brands) q.append('marca', brand);
-  if (f.budget < 80000) q.set('precio-max', String(f.budget));
+  if (f.minimum > 0) q.set('precio-min', String(f.minimum));
+  if (Number.isFinite(f.budget)) q.set('precio-max', String(f.budget));
   if (f.onlyAvailable) q.set('disponibles', '1');
   if (f.offers) q.set('ofertas', '1');
   for (const [slug, key] of Object.entries(sortFromSlug)) {
     if (f.sort === key) q.set('orden', slug);
   }
-  if (f.view === 'list') q.set('vista', 'lista');
+  if (f.view === 'grid') q.set('vista', 'cuadricula');
   for (const key of facetKeysFor(f.cat)) if (f.facets[key]) q.set(key, f.facets[key]!);
   const search = q.toString();
   return '/catalogo' + (search ? '?' + search : '');
@@ -92,8 +93,12 @@ export function catalogOptions(url: string, products: readonly Product[]): Catal
     const label = labels.get(brand.trim().replace(/\s+/g, ' ').toLowerCase());
     if (label) brands.add(label);
   }
-  const amount = q.get('precio-max');
-  const budget = amount && /^\d{1,5}$/.test(amount) ? Math.min(80000, Number(amount)) : 80000;
+  const price = (name: string, fallback: number) => {
+    const value = q.get(name);
+    return value && /^\d{1,9}(?:\.\d{1,2})?$/.test(value) ? Number(value) : fallback;
+  };
+  const budget = price('precio-max', Infinity);
+  const minimum = price('precio-min', 0);
   const facets: Facets = {};
   for (const key of facetKeysFor(cat)) {
     const value = q.get(key);
@@ -101,9 +106,9 @@ export function catalogOptions(url: string, products: readonly Product[]): Catal
   }
   return {
     cat, facets, brands: [...brands],
-    search: (q.get('q') ?? '').slice(0, 120), budget,
+    search: (q.get('q') ?? '').slice(0, 120), minimum: minimum <= budget ? minimum : 0, budget,
     sort: Object.entries(sortFromSlug).find(([slug]) => slug === q.get('orden'))?.[1] ?? 'featured',
-    view: q.get('vista') === 'lista' ? 'list' : 'grid',
+    view: q.get('vista') === 'cuadricula' ? 'grid' : 'list',
     onlyAvailable: q.get('disponibles') === '1', offers: q.get('ofertas') === '1',
   };
 }

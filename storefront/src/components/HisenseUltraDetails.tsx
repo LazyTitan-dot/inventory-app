@@ -1,5 +1,6 @@
 import { productPaymentTerms } from './orderFulfillment';
 import * as React from 'react';
+import { ChevronRight } from 'lucide-react';
 import { hisenseDimensions, hisenseSpecSheet } from '../data/hisense-ultra';
 import { SamsungUltraIcon } from './SamsungUltraDetails';
 
@@ -12,7 +13,7 @@ const dimension = (s: string) => {
 };
 
 export function HisenseMeasurements() {
-  return <section className="pdp-photo hisense-blueprint" aria-label="Medidas del equipo Hisense">
+  return <section className="hisense-blueprint" aria-label="Medidas del equipo Hisense">
     <div className="hisense-blueprint-content">
     <p className="tv-ultra-eyebrow">GUÍA DE INSTALACIÓN</p><h3>Medidas del equipo</h3>
     <div className="hisense-blueprint-grid">
@@ -83,32 +84,38 @@ const specs = [
   ]],
 ] satisfies [string, string[][]][];
 
-export function HisenseUltraDetails({ warranty, onMeasures }: { warranty: number | null; onMeasures: () => void }) {
+export function HisenseUltraDetails({ warranty, onMeasures, specifications }: { specifications: boolean; warranty: number | null; onMeasures: () => void }) {
   return <div className="tv-ultra-lower hisense-ultra-lower">
-    <section className="tv-ultra-story" aria-label="Conoce el Hisense AC122CE">
-      <div className="tv-ultra-movie hisense-story-image"><img src={media + 'ac122ce-habitacion.webp'} alt="Unidad Hisense instalada en una habitación" loading="lazy" decoding="async"/></div>
-      <div className="tv-ultra-story-head"><p className="tv-ultra-eyebrow">HISENSE · SERIE CE</p>
-        <h3>Para cuando toca descansar.</h3><p>Activa el modo Sleep o programa el apagado con el temporizador de 24 horas.</p>
+    {!specifications ? <section className="tv-ultra-story" aria-label="Conoce el Hisense AC122CE">
+      <div className="pd-story">
+        <div>
+          <h3>Antes de instalar tu aire</h3>
+          <p>Confirma con tu técnico la alimentación de 220 V / 60 Hz y el espacio para ventilar ambas unidades. Cotiza aparte la mano de obra, las tuberías, los soportes y los materiales.</p>
+          <button type="button" className="pd-link" onClick={onMeasures}>Calcular el área de mi habitación <ChevronRight size={17} /></button>
+        </div>
+        <img loading="lazy" decoding="async" src={media + 'ac122ce-flujo.webp'} alt="Flujo de aire de la unidad interior" />
       </div>
-      <div className="tv-ultra-features hisense-features">
-        <article><img src={media + 'ac122ce-flujo.webp'} alt="" loading="lazy"/><div><h4>Flujo de aire</h4><p>La unidad interior mueve hasta 660 m³ de aire por hora. La ubicación y los obstáculos afectan su distribución.</p></div></article>
-        <article><img src={media + 'ac122ce-golden-fin.webp'} alt="" loading="lazy"/><div><h4>Protección Golden Fin</h4><p>Recubrimiento anticorrosivo e incorporación de un filtro 4 en 1.</p></div></article>
+      <div className="pd-story">
+        <div>
+          <h3>Protección Golden Fin y filtro 4 en 1</h3>
+          <p>La unidad interior mueve hasta 660 m³ de aire por hora. La ubicación y los obstáculos afectan su distribución. Para descansar, activa el modo Sleep o programa el apagado con el temporizador de 24 horas.</p>
+        </div>
+        <img src={media + 'ac122ce-golden-fin.webp'} alt="Recubrimiento anticorrosivo Golden Fin" loading="lazy" decoding="async" />
       </div>
-    </section>
-    <section className="tv-ultra-specs tv-ultra-specs-compact" aria-label="Ficha técnica">
+    </section> : <section className="tv-ultra-specs tv-ultra-specs-compact" aria-label="Ficha técnica">
       <div className="tv-ultra-spec-title"><p className="tv-ultra-eyebrow">HISENSE AC122CE</p><h3>Ficha técnica</h3>
         <p>Medidas en orden de ancho, alto y fondo. <a href={hisenseSpecSheet} target="_blank" rel="noopener noreferrer">Consultar la ficha técnica en PDF</a>.</p></div>
       <div className="tv-ultra-spec-groups">
         {specs.map(([title, fields], i) => <details key={title} open={i === 0}>
           <summary>{title}<SamsungUltraIcon name="arrow"/></summary>
           <dl>{fields.map(([field,value]) => <div key={field}><dt>{field}</dt><dd>{value}</dd></div>)}</dl>
-          {i === 0 && <button type="button" className="tv-metric-link" onClick={onMeasures}><SamsungUltraIcon name="ruler"/> Ver medidas del equipo</button>}
+          {i === 0 && <button type="button" className="pd-link" onClick={onMeasures}><SamsungUltraIcon name="ruler"/> Ver medidas del equipo</button>}
         </details>)}
         <details><summary>Entrega, pago y garantía<SamsungUltraIcon name="arrow"/></summary>
           <p>Entrega gratis en Santo Domingo. {productPaymentTerms}</p>
           {warranty && <p>Garantía: {warranty} {warranty === 1 ? 'mes' : 'meses'}. Consulta los términos con S-Mart Living.</p>}
         </details>
       </div>
-    </section>
+    </section>}
   </div>;
 }

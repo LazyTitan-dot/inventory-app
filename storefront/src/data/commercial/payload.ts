@@ -1,7 +1,6 @@
-import type { HomePayload } from '../../integration/shadow-home';
 import type { CommercialSnapshot } from './contract';
 import { commercialMoney } from './contract';
-export function commercialPayloads(home: HomePayload, shop: HomePayload, data: CommercialSnapshot) {
+export function commercialPayloads(data: CommercialSnapshot) {
   const products = data.products;
   // Only featured, available variants on Homepage. Product keys remain variant IDs everywhere.
   const seen = new Set<string>();
@@ -12,7 +11,6 @@ export function commercialPayloads(home: HomePayload, shop: HomePayload, data: C
   });
   return {
     homePayload: {
-      ...home,
       products: featured.map((p) => ({
         id: p.id,
         name: p.name,
@@ -24,6 +22,6 @@ export function commercialPayloads(home: HomePayload, shop: HomePayload, data: C
         commercial: true,
       })),
     },
-    shopPayload: { ...shop, products },
+    shopPayload: { products },
   };
 }

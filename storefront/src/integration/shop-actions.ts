@@ -5,6 +5,7 @@ export interface Filters {
   cat: string;
   brands: readonly string[];
   facets?: Facets;
+  minimum: number;
   budget: number;
   onlyAvailable: boolean;
   offers: boolean;
@@ -14,7 +15,7 @@ export interface Filters {
 export type CheckoutAction = 'cart' | 'catalog';
 export type NativeAction =
   | { type: 'catalog-search'; value: string }
-  | { type: 'catalog-budget'; value: number }
+  | { type: 'catalog-budget'; minimum: number; value: number }
   | { type: 'catalog-stock' | 'catalog-offer'; value: boolean }
   | { type: 'catalog-sort'; value: string }
   | { type: 'shop-dialog'; kind: string }
@@ -55,7 +56,7 @@ export function selectProducts(products: readonly Product[], f: Filters) {
     return (
       (f.cat === 'Todos' || p.cat === f.cat) &&
       (!f.brands?.length || f.brands.includes(p.brand)) &&
-      (f.budget >= 80000 || p.price <= f.budget) &&
+      p.price >= f.minimum && p.price <= f.budget &&
       (!f.onlyAvailable || p.available) &&
       (!f.offers || p.offer) &&
       activeFacets.every((key) => specs[key] === f.facets?.[key]) &&

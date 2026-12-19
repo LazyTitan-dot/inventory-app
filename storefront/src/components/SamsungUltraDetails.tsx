@@ -23,7 +23,7 @@ export function SamsungUltraIcon({ name }: { name: 'heart' | 'share' | 'bag' | '
 
 const cm = (mm: number) => (mm / 10).toLocaleString('es-DO', { maximumFractionDigits: 2 });
 const asset = '/story-media/samsung-u8000h/';
-export function SamsungUltraDetails({ size, warranty }: { size: keyof typeof samsungDimensions; warranty: number | null }) {
+export function SamsungUltraDetails({ size, warranty, specifications }: { specifications: boolean; size: keyof typeof samsungDimensions; warranty: number | null }) {
   const [videoError, setVideoError] = React.useState(false);
   const d = samsungDimensions[size];
   const dimensions = [
@@ -36,21 +36,20 @@ export function SamsungUltraDetails({ size, warranty }: { size: keyof typeof sam
   const samsungSource = 'https://www.samsung.com/co/' + (size === 50 ? 'business/' : '') + `tvs/uhd-4k-tv/u8000h-${size}-inch-crystal-uhd-4k-smart-tv-${code}/`;
   const rows = (values: string[][]) => <dl>{values.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
   return <div className="tv-ultra-lower">
-    <section className="tv-ultra-story" aria-label="Características">
+    {!specifications ? <section className="tv-ultra-story" aria-label="Características">
+      <div className="pd-story">
+        <div>
+          <h3>Tus aplicaciones en una pantalla</h3>
+          <p>One UI Tizen reúne tus servicios de streaming. Con AirPlay puedes mostrar las fotos y videos de tu iPhone en el televisor cuando ambos usan la misma red Wi-Fi. Con SmartThings puedes controlar dispositivos compatibles.</p>
+          <p>El procesador Crystal 4K mejora la imagen de videos de menor resolución. La calidad final depende de la fuente.</p>
+        </div>
+        <img src={asset + 'one-ui-tizen.webp'} loading="lazy" decoding="async" alt="Pantalla de inicio de One UI Tizen" />
+      </div>
       <div className="tv-ultra-movie">
         {videoError ? <img src={asset + 'vision-ai-poster.webp'} alt="Samsung Crystal UHD 4K" /> :
           <EditorialClip src={asset + 'vision-ai.mp4'} poster={asset + 'vision-ai-poster.webp'} label="Demostración de Samsung Vision AI" onError={() => setVideoError(true)} />}
       </div>
-      <div className="tv-ultra-story-head">
-        <p className="tv-ultra-eyebrow">SAMSUNG U8000H</p><h3>Del iPhone a la pantalla grande.</h3>
-        <p>Con AirPlay puedes mostrar fotos, videos y música desde tu iPhone. Conecta los dos dispositivos a la misma red Wi-Fi y elige el televisor en el menú de AirPlay.</p>
-      </div>
-      <div className="tv-ultra-features">
-        <article><div className="tv-ultra-art" aria-hidden="true">4K</div><div><h4>Más detalle en tus películas</h4><p>El procesador Crystal 4K mejora la imagen de videos de menor resolución. La calidad final depende de la fuente.</p></div></article>
-        <article><div className="tv-ultra-art"><SamsungUltraIcon name="screen" /></div><div><h4>Tus apps, en un solo lugar</h4><p>One UI Tizen reúne tus servicios de streaming. Con SmartThings también puedes controlar dispositivos compatibles desde el televisor.</p></div></article>
-      </div>
-    </section>
-    <section className="tv-ultra-specs tv-ultra-specs-compact" aria-label="Ficha técnica">
+    </section> : <section className="tv-ultra-specs tv-ultra-specs-compact" aria-label="Ficha técnica">
       <div className="tv-ultra-spec-title"><p className="tv-ultra-eyebrow">DETALLES DE ESTA VERSIÓN</p><h3>Ficha técnica</h3>
         <p><strong>Samsung U8000H de {size}″.</strong>{' '}Medidas de <a href={samsungSource} target="_blank" rel="noopener noreferrer">referencia de Samsung</a>. Confirma el código regional antes de comprar un soporte.</p></div>
       <div className="tv-ultra-spec-groups">
@@ -68,6 +67,6 @@ export function SamsungUltraDetails({ size, warranty }: { size: keyof typeof sam
           <p>El precio en pesos dominicanos incluye ITBIS. Entrega gratis en Santo Domingo. {productPaymentTerms}</p><p>{warranty ? `Este televisor tiene ${warranty} ${warranty === 1 ? 'mes' : 'meses'} de garantía. ` : ''}Consulta la cobertura con S-Mart Living.</p>
         </details>
       </div>
-    </section>
+    </section>}
   </div>;
 }

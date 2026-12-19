@@ -1,14 +1,8 @@
-import type { ShellNode } from '../components/ApprovedShell';
-export interface HomePayload {
-  tree: ShellNode[];
-  css: string;
-  products: unknown[];
-}
-/** Scope approved CSS; the Homepage is rendered declaratively by its owner portal. */
-export function mountShadowHome(el: HTMLElement, payload: HomePayload) {
+import { astraStyles } from '../components/astraStyles';
+export function mountShadowHome(el: HTMLElement) {
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = payload.css;
+  style.textContent = astraStyles;
   const viewport = document.createElement('div');
   viewport.className = 'home-viewport';
   const body = document.createElement('div');

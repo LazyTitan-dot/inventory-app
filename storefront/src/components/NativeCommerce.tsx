@@ -1,11 +1,14 @@
+import {
+  Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Heart, Minus, Plus, ShoppingCart, Trash2, Truck,
+} from 'lucide-react';
 import { purchaseName } from '../data/product-facts';
 import { cardImage } from '../integration/catalog-image';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { checkoutStyles } from './checkoutStyles';
-import { WebOrderForm } from './WebOrderForm';
+import { WebOrderForm, type CheckoutStage, validOrderLines } from './WebOrderForm';
 import { ActionButton } from './NativeEvents';
-import { coverFraming, Icon } from './NativeCatalog';
+import { coverFraming } from './NativeCatalog';
 import { commercialMoney } from '../data/commercial/contract';
 import { CheckoutDraftContext, checkoutFulfillment } from './CheckoutDraft';
 import { fulfillmentOptions, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';
@@ -22,168 +25,261 @@ function WhatsAppButton({ reference, message }: { reference?: string; message?: 
   </a>;
 }
 
-const arrow = <Icon name="chevron-right" />;
-function CartItem({ p, n, busy }: { p: Product; n: number; busy: boolean }) {
-  const scale = coverFraming(p.id, p.img)?.catalog;
+type Line = { p: Product; n: number };
+const steps = ['Entrega', 'Pago', 'Revisión'] as const;
+const stageTitles = ['Completa tu pedido', 'Formas de pago', 'Revisa tu pedido'];
+
+function ItemControls({ p, n, busy, liked }: Line & { busy: boolean; liked?: boolean }) {
+  const name = purchaseName(p.name, p.variantName);
   return (
-    <article className="commerce-item">
-      <div className="commerce-photo">
-        <img {...cardImage(p.img, scale, true)} alt={p.name} style={scale ? { transform: `scale(${scale})` } : undefined} />
-      </div>
-      <div className="commerce-item-info">
-        <span className="commerce-item-brand">
-          {p.brand} · {p.cat}
-        </span>
-        <div className="commerce-item-name">{purchaseName(p.name, p.variantName)}</div>
-        <strong className="commerce-item-price">
-          {p.priceMinor !== undefined
-            ? commercialMoney(p.priceMinor)
-            : commercialMoney(Math.round(p.price * 100))}
-        </strong>
-        <small className="checkout-compact-quantity">{n} {n === 1 ? 'unidad' : 'unidades'}</small>
-      </div>
-      <div className="commerce-item-actions">
-        <div className="commerce-quantity">
-          <ActionButton
-            action={{ type: 'cart-quantity', id: p.id, delta: -1 }}
-            type="button"
-            data-commerce-qty="-1"
-            data-item={p.id}
-            aria-label={'Disminuir ' + p.name}
-            disabled={busy || n === 1}
-          >
-            −
-          </ActionButton>
-          <span aria-live="polite">{n}</span>
-          <ActionButton
-            action={{ type: 'cart-quantity', id: p.id, delta: 1 }}
-            type="button"
-            data-commerce-qty="1"
-            data-item={p.id}
-            aria-label={'Aumentar ' + p.name}
-            disabled={busy || n >= (p.maxQuantity ?? 9)}
-          >
-            +
-          </ActionButton>
-        </div>
-        <ActionButton
-          action={{ type: 'cart-remove', id: p.id }}
-          type="button"
-          data-commerce-remove={p.id}
-          disabled={busy}
-          className="commerce-remove"
-        >
-          Eliminar
+    <div className="basket-edit">
+      <div className="basket-step" role="group" aria-label={'Cantidad de ' + name}>
+        <ActionButton action={{ type: 'cart-quantity', id: p.id, delta: -1 }} type="button"
+          data-commerce-qty="-1" data-item={p.id} aria-label={'Disminuir cantidad de ' + name}
+          disabled={busy || n <= 1}>
+          <Minus size={17} />
+        </ActionButton>
+        <output>{n}</output>
+        <ActionButton action={{ type: 'cart-quantity', id: p.id, delta: 1 }} type="button"
+          data-commerce-qty="1" data-item={p.id} aria-label={'Aumentar cantidad de ' + name}
+          disabled={busy || !p.available || n >= (p.maxQuantity ?? 9)}>
+          <Plus size={17} />
         </ActionButton>
       </div>
-    </article>
+      {liked !== undefined && (
+        <ActionButton action={{ type: 'favorite', id: p.id }} type="button" disabled={busy}
+          className="basket-fav" aria-pressed={liked}
+          aria-label={(liked ? 'Quitar de favoritos ' : 'Añadir a favoritos ') + name}>
+          <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+          {liked ? 'En favoritos' : 'Guardar'}
+        </ActionButton>
+      )}
+      <ActionButton action={{ type: 'cart-remove', id: p.id }} type="button" data-commerce-remove={p.id}
+        aria-label={'Eliminar ' + name} disabled={busy} className="basket-remove">
+        <Trash2 size={17} /> Eliminar
+      </ActionButton>
+    </div>
   );
 }
-export function Commerce(props: { lines: { p: Product; n: number }[]; subtotal: number }) {
-  const { draft, order } = useContext(CheckoutDraftContext)!;
+
+function CartItem({ p, n, busy, liked }: Line & { busy: boolean; liked?: boolean }) {
+  const scale = coverFraming(p.id, p.img)?.catalog;
+  const image = <img {...cardImage(p.img, scale, true)} alt={p.name}
+    style={scale ? { transform: `scale(${scale})` } : undefined} />;
+  const name = purchaseName(p.name, p.variantName);
+  const [title, ...rest] = name.split(' · ');
+  const detail = rest.join(' · ') || (p.model && !title.includes(p.model) ? p.model : '');
+  const price = p.priceMinor ?? Math.round(p.price * 100);
+  const amount = commercialMoney(price * n);
+  if (liked === undefined) return (
+    <li>
+      <div className="co-thumb commerce-photo">{image}</div>
+      <div className="co-item">
+        <span>{p.brand}</span>
+        <b>{title}</b>
+        {detail && <small>{detail}</small>}
+        <div className="co-line-price"><span>{n} × {commercialMoney(price)}</span><b>{amount}</b></div>
+        <ItemControls p={p} n={n} busy={busy} />
+      </div>
+    </li>
+  );
+  return (
+    <li className="basket-line">
+      <ActionButton className="basket-pic commerce-photo" type="button" aria-label={'Ver ' + name}
+        action={{ type: 'product', id: p.id }}>{image}</ActionButton>
+      <div className="basket-info">
+        <span>{p.brand}</span>
+        <h2><ActionButton type="button" action={{ type: 'product', id: p.id }}>{title}</ActionButton></h2>
+        {detail && <p>{detail}</p>}
+        {!p.available || n > (p.maxQuantity ?? 9)
+          ? <small className="basket-alert">Revisa la disponibilidad.</small>
+          : n === p.maxQuantity && <small>{n === 1 ? 'Límite de 1 unidad' : 'Máximo por pedido'}</small>}
+      </div>
+      <div className="basket-price">
+        <b className={n === 1 ? 'commerce-item-price' : undefined}>{amount}</b>
+        {n > 1 && <span><span className="commerce-item-price">{commercialMoney(price)}</span> c/u</span>}
+      </div>
+      <ItemControls p={p} n={n} busy={busy} liked={liked} />
+    </li>
+  );
+}
+
+function OrderSummary({ lines, count, total, busy, checkout, start }: {
+  lines: Line[]; count: number; total: string; busy: boolean; checkout: boolean; start: () => void;
+}) {
+  const { draft } = useContext(CheckoutDraftContext)!;
+  const fulfillment = checkoutFulfillment(draft);
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const valid = validOrderLines(lines);
+  return (
+    <aside className={'commerce-summary ' + (checkout ? 'co-panel co-summary' : 'basket-summary')}
+      aria-label="Resumen del pedido" data-summary-expanded={checkout ? expanded : undefined}>
+      <h2>{checkout ? <>Tu pedido<span>{count} {count === 1 ? 'artículo' : 'artículos'}</span></> : 'Resumen del pedido'}</h2>
+      {checkout && <ul className="co-lines" id={id + '-lines'}>
+        {lines.map(line => <CartItem key={line.p.id} {...line} busy={busy} />)}
+      </ul>}
+      {checkout && <button type="button" className="checkout-summary-toggle co-link co-expand" data-more={lines.length > 2}
+        aria-controls={[id + '-lines', id + '-subtotal', id + '-payment'].join(' ')}
+        aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Ocultar detalles' : lines.length > 2 ? 'Ver el pedido completo' : 'Ver detalles'}<ChevronDown size={16} />
+      </button>}
+      <div className="checkout-totals">
+        <div className={'checkout-subtotal ' + (checkout ? 'co-cost' : 'basket-pair')} id={id + '-subtotal'}>
+          <span>Subtotal</span><b>{total}</b>
+        </div>
+        {!checkout ? (
+          <div className="basket-ship">
+            <Truck size={21} />
+            <span><b>Entrega en Santo Domingo <span className="co-green">Gratis</span></b>
+              <small>Envío nacional por cotizar o retiro coordinado.</small></span>
+          </div>
+        ) : fulfillment && (
+          <div className="co-cost">
+            {fulfillment === 'santo-domingo' ? <><span>Entrega en Santo Domingo</span><b className="co-green">Gratis</b></>
+              : fulfillment === 'outside' ? <><span>Envío fuera de Santo Domingo</span><b>Por cotizar</b></>
+              : <><span>Retiro</span><b>Por coordinar</b></>}
+          </div>
+        )}
+        <div className={'checkout-total ' + (checkout ? 'co-total' : 'basket-pair basket-total')} aria-live="polite">
+          <span>{!checkout || !fulfillment || fulfillment === 'outside' ? 'Total de productos' : 'Total'}
+            <small>ITBIS incluido</small></span>
+          <strong>{total}</strong>
+        </div>
+      </div>
+      {!checkout && <>
+        {!valid && <p role="alert" className="basket-alert">{lines.length > 20
+          ? 'Elige hasta 20 productos distintos por pedido.'
+          : 'Revisa los productos y las cantidades disponibles.'}</p>}
+        <button type="button" className="co-next web-order-submit" disabled={busy || !valid} onClick={start}>
+          Continuar con el pedido <ChevronRight size={19} />
+        </button>
+        <ActionButton type="button" className="co-link" action={{ type: 'checkout', action: 'catalog' }}>
+          <ChevronLeft size={17} /> Seguir comprando
+        </ActionButton>
+      </>}
+      <div className="checkout-payment" id={id + '-payment'}>
+        <p>{checkout && fulfillment === 'pickup' ? 'Transferencia bancaria o efectivo al retirar.'
+          : checkout && fulfillment === 'outside' ? 'Transferencia. Contra entrega por confirmar.'
+          : 'Transferencia bancaria o efectivo contra entrega.'}</p>
+        <p>{responseByWhatsApp}</p>
+        <WhatsAppButton message={checkout ? undefined : cartWhatsAppMessage} />
+      </div>
+    </aside>
+  );
+}
+
+export function Commerce({ lines, subtotal, favorites }: {
+  lines: Line[]; subtotal: number; favorites: readonly string[];
+}) {
+  const { order } = useContext(CheckoutDraftContext)!;
   const { receipt } = order;
   const busy = order.phase === 'sending' || order.phase === 'reviewing';
-  const fulfillment = checkoutFulfillment(draft);
-  const [checkout, setCheckout] = useState(false);
-  const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const summaryId = useId();
+  const [stage, setStage] = useState<CheckoutStage | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const changeStep = useRef(false);
-  const step = receipt ? 'receipt' : !props.lines.length ? 'empty' : (checkout || busy) ? 'checkout' : 'cart';
-  const total = commercialMoney(Math.round(props.subtotal * 100));
-  const count = props.lines.reduce((sum, line) => sum + line.n, 0);
-  useEffect(() => {
-    if (!changeStep.current && step !== 'receipt') return;
-    changeStep.current = false;
-    title.current?.focus();
-  }, [step]);
-  const go = (open: boolean) => {
+  const checkout = !!lines.length && !receipt && (stage !== null || busy);
+  const current = stage ?? (busy ? 2 : 0);
+  const total = commercialMoney(Math.round(subtotal * 100));
+  const count = lines.reduce((sum, line) => sum + line.n, 0);
+  const go = (next: CheckoutStage | null) => {
     changeStep.current = true;
-    setCheckout(open);
-    setSummaryExpanded(false);
+    setStage(next);
   };
-  const items = props.lines.map((l) => <CartItem key={l.p.id} {...l} busy={busy} />);
+  useEffect(() => {
+    if (!changeStep.current && !receipt) return;
+    changeStep.current = false;
+    title.current?.focus({ preventScroll: true });
+    // Desktop scrolls the shop portal, mobile scrolls the document.
+    const scroller = window.matchMedia('(max-width: 830px)').matches
+      ? window : title.current?.closest('.shop-viewport');
+    scroller?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [stage, receipt]);
+  const summary = <OrderSummary lines={lines} count={count} total={total} checkout={checkout}
+    busy={busy} start={() => go(0)} />;
   return (
     <div className="checkout-shell">
       <style>{checkoutStyles}</style>
-      <div className="checkout-path" aria-label="Etapas del pedido">
-        {step === 'checkout'
-          ? <button className="checkout-back" type="button" disabled={busy} onClick={() => go(false)}>‹ Volver al carrito</button>
-          : <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="checkout-back">
-              {arrow} Volver al catálogo
+      <section className={'co-root' + (checkout || receipt ? '' : ' basket')}>
+        {(checkout || receipt) && <div className="checkout-path">
+          {checkout
+            ? <button className="co-link co-back checkout-back" type="button" disabled={busy} onClick={() => go(null)}>
+                <ChevronLeft size={17} /> Volver al carrito
+              </button>
+            : <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="co-link co-back checkout-back">
+                <ChevronLeft size={17} /> Volver al catálogo
+              </ActionButton>}
+        </div>}
+        {(receipt || lines.length > 0) && <div className="co-top">
+          <h1 ref={title} tabIndex={-1}>{receipt ? 'Pedido recibido' : checkout ? stageTitles[current] : 'Mi carrito'}</h1>
+          {checkout ? <ol className="co-steps" aria-label="Pasos del pedido">
+            {steps.map((label, index) => {
+              const content = <><span>{index < current ? <Check size={15} strokeWidth={3} /> : index + 1}</span>{label}</>;
+              return <li key={label} className={index <= current ? 'co-reached' : ''}
+                aria-current={current === index ? 'step' : undefined}>
+                {index < current
+                  ? <button type="button" disabled={busy} onClick={() => go(index === 0 ? 0 : 1)}>{content}</button>
+                  : <div>{content}</div>}
+              </li>;
+            })}
+          </ol> : !receipt && <span aria-live="polite">{count} {count === 1 ? 'artículo' : 'artículos'}</span>}
+        </div>}
+        {receipt ? (
+          <div className="checkout-message co-grid" role="status">
+            <div className="co-content">
+              <div className="co-success">
+                <CircleCheck size={37} />
+                <div><b>Recibimos tu solicitud.</b><p>{responseByWhatsApp}</p></div>
+              </div>
+              <section className="co-panel">
+                <h2>Referencia del pedido</h2>
+                <p className="checkout-reference">{receipt.id}</p>
+                <p>Confirmaremos la disponibilidad, la entrega o el retiro y la forma de pago. No se ha realizado ningún cobro.</p>
+                <WhatsAppButton reference={receipt.id} />
+              </section>
+            </div>
+            <div className="co-aside">
+              <aside className="co-panel co-summary">
+                <h2>Tu pedido</h2>
+                <ul className="co-lines">
+                  {receipt.lines.map(line => <li key={line.variantId}><div className="co-item">
+                    <b>{purchaseName(line.name, line.variant)}</b>
+                    <div className="co-line-price">
+                      <span>{line.quantity} × {commercialMoney(line.priceMinor)}</span>
+                      <b>{commercialMoney(line.quantity * line.priceMinor)}</b>
+                    </div>
+                  </div></li>)}
+                </ul>
+                <p>{fulfillmentOptions.find(choice => choice.id === receipt.fulfillment)?.title}
+                  {receipt.fulfillment === 'outside' && ' · Envío por cotizar'}</p>
+                <div className="co-total"><span>Total de productos</span><strong>{commercialMoney(receipt.total)}</strong></div>
+              </aside>
+              <button type="button" className="co-next" onClick={() => { go(null); order.dismiss(); }}>Cerrar confirmación</button>
+            </div>
+          </div>
+        ) : !lines.length ? (
+          <div className="basket-empty">
+            <span><ShoppingCart size={42} strokeWidth={1.7} /></span>
+            <h1>Tu carrito está vacío</h1>
+            <p>Explora el catálogo y añade los productos que te interesan.</p>
+            <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="co-next">
+              Ver catálogo <ChevronRight size={19} />
+            </ActionButton>
+            {!!favorites.length && <ActionButton className="co-link" action={{ type: 'shop-dialog', kind: 'favoritos' }}>
+              <Heart size={18} /> Ver favoritos
             </ActionButton>}
-        {(step === 'cart' || step === 'checkout') && <span className="checkout-steps">
-          <span aria-current={step === 'cart' ? 'step' : undefined}>1. Carrito</span>
-          <span aria-hidden="true">›</span>
-          <span aria-current={step === 'checkout' ? 'step' : undefined}>2. Recibir pedido</span>
-        </span>}
-      </div>
-      <h2 ref={title} tabIndex={-1} className="checkout-title">
-        {step === 'receipt' ? 'Pedido recibido' : step === 'checkout' ? 'Completa tu pedido' : 'Tu carrito'}
-      </h2>
-      {receipt ? (
-        <div className="checkout-panel checkout-message" role="status">
-          {receipt.lines.map(line => <p key={line.variantId}>
-            <b>{purchaseName(line.name, line.variant)}</b>
-            <br />{line.quantity} × {commercialMoney(line.priceMinor)} · {commercialMoney(line.quantity * line.priceMinor)}
-          </p>)}
-          <p><b>Total de productos {commercialMoney(receipt.total)}</b></p>
-          <p>{fulfillmentOptions.find(choice => choice.id === receipt.fulfillment)?.title}
-            {receipt.fulfillment === 'outside' && ' · Envío por cotizar'}
-          </p>
-          <p><b>Referencia del pedido</b></p>
-          <p className="checkout-reference">{receipt.id}</p>
-          <p>{responseByWhatsApp} Confirmaremos la disponibilidad, la entrega o el retiro y la forma de pago. No se ha realizado ningún cobro.</p>
-          <WhatsAppButton reference={receipt.id} />
-          <button type="button" className="commerce-secondary" onClick={() => { setCheckout(false); order.dismiss(); }}>Cerrar confirmación</button>
-        </div>
-      ) : step === 'empty' ? (
-        <div className="checkout-panel checkout-message">
-          <p>Tu carrito está vacío.</p>
-          <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="commerce-primary">Seguir explorando</ActionButton>
-        </div>
-      ) : (
-        <div className={`checkout-grid checkout-grid--${step}`}>
-          {step === 'cart' && <section className="checkout-panel checkout-items" aria-label="Productos en tu carrito">
-            <h3>Productos <span>{count}</span></h3>
-            {items}
-          </section>}
-          <aside className="checkout-panel checkout-summary commerce-summary" aria-label="Resumen del pedido"
-            data-summary-expanded={step === 'checkout' ? summaryExpanded : undefined}>
-            <div className="checkout-summary-heading">
-              <h3>Resumen del pedido</h3>
-              {step === 'checkout' && <button type="button" className="checkout-summary-toggle"
-                aria-expanded={summaryExpanded} aria-controls={`${summaryId}-subtotal ${summaryId}-payment`}
-                onClick={() => setSummaryExpanded(value => !value)}>
-                {summaryExpanded ? 'Ocultar detalles' : 'Ver detalles'}
-                <Icon name="chevron-right" />
-              </button>}
-            </div>
-            {step === 'checkout' && <div className="checkout-summary-items">{items}</div>}
-            <div className="checkout-totals">
-              <div className="checkout-subtotal" id={`${summaryId}-subtotal`}><span>Subtotal</span><b>{total}</b></div>
-              {step==='cart'||fulfillment==='santo-domingo'
-                ? <div><span>Entrega en Santo Domingo</span><b className="checkout-free">Gratis</b></div>
-                : fulfillment==='outside' ? <div><span>Envío fuera de Santo Domingo</span><b>Por cotizar</b></div>
-                : fulfillment==='pickup' ? <div><span>Retiro</span><b>Por coordinar</b></div>
-                : null}
-              <div className="checkout-total"><span>{step==='cart'||!fulfillment||fulfillment==='outside'?'Total de productos':'Total'} <small>ITBIS incluido</small></span><strong>{total}</strong></div>
-            </div>
-            <div className="checkout-payment" id={`${summaryId}-payment`}>
-              <b>Formas de pago</b>
-              <p>{step==='checkout'&&fulfillment==='pickup'?'Transferencia bancaria o efectivo al retirar.':step==='checkout'&&fulfillment==='outside'?'Transferencia. Contra entrega por confirmar.':'Transferencia bancaria o efectivo contra entrega.'}</p>
-              <p>{responseByWhatsApp}</p>
-              {step==='cart'&&<small>Retiro disponible. Envíos nacionales por cotizar.</small>}
-              {step==='checkout'&&fulfillment==='outside'&&<p>Envío por cotizar vía WhatsApp.</p>}
-              <WhatsAppButton message={step === 'cart' ? cartWhatsAppMessage : undefined} />
-            </div>
-            {step === 'cart' && <button type="button" className="commerce-primary web-order-submit" disabled={busy} onClick={() => go(true)}>Continuar con el pedido</button>}
-          </aside>
-          {step === 'checkout' && <section className="checkout-panel checkout-details" aria-label="Contacto y entrega">
-            <WebOrderForm lines={props.lines} total={total} onBack={() => go(false)} />
-          </section>}
-        </div>
-      )}
+          </div>
+        ) : checkout ? (
+          <WebOrderForm lines={lines} stage={current} go={go} summary={summary} />
+        ) : (
+          <div className="basket-layout">
+            <ul className="basket-list checkout-items" aria-label="Productos en tu carrito">
+              {lines.map(line => <CartItem key={line.p.id} {...line} busy={busy} liked={favorites.includes(line.p.id)} />)}
+            </ul>
+            {summary}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

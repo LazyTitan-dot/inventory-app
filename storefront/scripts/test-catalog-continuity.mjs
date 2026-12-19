@@ -254,7 +254,72 @@ async function detailLayout({ page, card, selected, add }) {
   await expect(page).toHaveURL(origin + '/producto/qa-u8000h?variante=' + id(65));
 }
 
+async function filtersAndSaved({ page, feed, card, cards }) {
+  const shop = page.locator('#shop');
+  const mobile = page.viewportSize().width < 831;
+  const panel = shop.locator('.filters:visible');
+  const min = panel.getByLabel('Desde'), max = panel.getByLabel('Hasta');
+  const apply = panel.getByRole('button', {name: mobile ? /^Ver \d+ producto/ : 'Aplicar precio'});
+  Object.assign(feed.products.find(p => p.id === id(16)), {price: 115000, priceMinor: 11500000});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(cards).toHaveCount(6);
+  await expect(shop.locator('[data-view="list"]')).toHaveAttribute('aria-pressed','true');
+  await shop.locator('[data-view="grid"]').click();
+  await expect(shop.locator('.astra-grid [data-card-product]')).toHaveCount(6);
+  await shop.locator('[data-sort]:visible').selectOption('priceDesc');
+  await expect(cards.first()).toHaveAttribute('data-card-product', id(16));
+  if (mobile) {
+    await shop.locator('#openMobileFilters').click();
+    await expect(shop.locator('#closeMobileFilters')).toBeFocused();
+    await panel.locator('[data-brand-filter="LG"]').check();
+    await expect(apply).toContainText('Ver 1 producto');
+    await page.keyboard.press('Escape');
+    await expect(shop.locator('#openMobileFilters')).toBeFocused();
+    await expect(cards).toHaveCount(6);
+    await shop.locator('#openMobileFilters').click();
+    await expect(panel.locator('[data-brand-filter="LG"]')).not.toBeChecked();
+  }
+  await min.fill('50000');
+  await max.fill('40000');
+  await expect(apply).toBeDisabled();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await min.fill('29499.99');
+  await max.fill('100000');
+  await apply.click();
+  await expect(cards).toHaveCount(3);
+  const path = origin + '/catalogo?precio-min=29499.99&precio-max=100000&orden=precio-desc&vista=cuadricula';
+  await expect(page).toHaveURL(path);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(cards).toHaveCount(3);
+  await expect(shop.locator('[data-view="grid"]')).toHaveAttribute('aria-pressed','true');
+  await expect(cards.first()).toHaveAttribute('data-card-product', id(65));
+  await card(55).locator('[data-favorite]').click();
+  const open = shop.locator('.head-fav');
+  await open.press('Enter');
+  const saved = shop.locator('#conceptDialog');
+  await expect(saved).toContainText('29,500.00');
+  await expect(shop.locator('#closeConcept')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await open.click();
+  await saved.getByRole('button', {name:/Quitar de favoritos/}).click();
+  await expect(saved).toContainText('Aún no has guardado');
+  await shop.locator('#closeConcept').click();
+  await expect(page).toHaveURL(path);
+  await shop.locator('.chips [data-reset]').click();
+  await expect(cards).toHaveCount(6);
+  await shop.locator('[data-menu-trigger]').click();
+  await shop.locator('#store-menu [data-cat="Televisores"]').click();
+  await expect(cards).toHaveCount(3);
+  if (mobile) await shop.locator('#openMobileFilters').click();
+  await panel.locator('.sml-facet-values button').filter({hasText:'65'}).click();
+  if (mobile) await apply.click();
+  await expect(cards).toHaveCount(1);
+  await expect(card(65)).toBeVisible();
+}
+
 const cases = [
+  ['price bounds, views, filter drafts, favorites and keyboard navigation', 200, filtersAndSaved],
   ['product and selectable TV sizes stay clear of the order controls', 200, detailLayout],
   ['navigation follows published categories and canonical brands', 200, publishedNavigation],
   ['home provides a catalog link without campaigns', 503, homeFallback],

@@ -26,8 +26,7 @@ export type ShopActionOptions = {
 /** Business actions dispatch to the domain stores. Browser effects are limited to focus/scroll and cancellable timers. */
 export function useShopActions(o: ShopActionOptions) {
   const { root, viewport, store, products, session, route, onApi } = o;
-  const [submenu, setSubmenu] = React.useState<string | null>(null),
-    [viewer, setViewer] = React.useState(false);
+  const [viewer, setViewer] = React.useState(false);
   // The shareable URL trims whitespace. Preserve the in-progress search
   // only for the first route after remount, never on browser history changes.
   const searchDraft = React.useRef(session.read().searchDraft);
@@ -49,15 +48,12 @@ export function useShopActions(o: ShopActionOptions) {
   const commit = (fn: () => void) => flushSync(fn);
   const focus = (sel: string) => q(sel)?.focus({ preventScroll: true });
   const nativeMobile = () => state().mode === 'iphone' && window.matchMedia('(max-width: 830px)').matches;
-  const readPhoneScroll = () => nativeMobile() ? window.scrollY : q('#phoneContent')?.scrollTop ?? 0;
-  const scrollPhone = (top: number, behavior: ScrollBehavior = 'auto') => {
+  const readScroll = () => nativeMobile() ? window.scrollY : viewport.scrollTop;
+  const scrollPage = (top: number, behavior: ScrollBehavior = 'auto') => {
     if (nativeMobile()) window.scrollTo({ top, behavior });
-    else q('#phoneContent')?.scrollTo({ top, behavior });
+    else viewport.scrollTo({ top, behavior });
   };
-  const scrollTop = () => {
-    scrollPhone(0);
-    viewport.scrollTo(0, 0);
-  };
+  const scrollTop = () => scrollPage(0);
   const toast = (message: string) => {
     patch({ toast: message });
     clearTimeout(toastTimer.current);
@@ -69,7 +65,6 @@ export function useShopActions(o: ShopActionOptions) {
     },
     [],
   );
-  const filters = () => setSubmenu(null);
   // Keep the existing session and shop mounted: URL history is a projection of navigation.
   const historyPending = React.useRef(false);
   const restoring = React.useRef(false);
@@ -110,10 +105,13 @@ export function useShopActions(o: ShopActionOptions) {
     commit(() => send({ type: 'detail-close' }));
     syncLocation();
     if (restore) {
-      scrollPhone(before.savedPhoneScroll);
-      const scope = q(nativeMobile() || before.detailOrigin === 'mobile' ? '#mobileCatalogPage' : '#desktopCatalogPage');
+      scrollPage(before.savedPhoneScroll);
+      const scope = q(nativeMobile() ? '#mobileCatalogPage' : '#desktopCatalogPage');
       const b = scope?.querySelector<HTMLElement>(`[data-card-product="${CSS.escape(before.currentProduct.id)}"]`);
-      if (b?.offsetParent) b.focus({ preventScroll: true });
+      if (b?.offsetParent) {
+        b.focus({ preventScroll: true });
+        b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     }
   };
   const exitCommerce = () => {
@@ -126,7 +124,7 @@ export function useShopActions(o: ShopActionOptions) {
     if (!product) return;
     if (flow().commerceActive) exitCommerce();
     commit(() =>
-      send({ type: 'detail-open', product, origin, scroll: readPhoneScroll() }),
+      send({ type: 'detail-open', product, origin, scroll: readScroll() }),
     );
     syncLocation();
     scrollTop();
@@ -207,7 +205,6 @@ export function useShopActions(o: ShopActionOptions) {
       if (flow().commerceActive) exitCommerce();
       send({ type: 'filter-patch', patch: filtersFromLink });
       back();
-      filters();
       syncLocation();
       return;
     }
@@ -219,14 +216,14 @@ export function useShopActions(o: ShopActionOptions) {
       openCommerce();
       return;
     }
-    showCatalog();
-    if (kind === 'detail') {
-      if (value) openDetail(value, state().mode === 'iphone' ? 'mobile' : 'desktop');
-      return;
-    }
     if (kind === 'favoritos') {
       openDialog('favoritos');
       syncLocation();
+      return;
+    }
+    showCatalog();
+    if (kind === 'detail') {
+      if (value) openDetail(value, state().mode === 'iphone' ? 'mobile' : 'desktop');
       return;
     }
     if (kind !== 'catalog-search') send({ type: 'filter-reset' });
@@ -234,7 +231,7 @@ export function useShopActions(o: ShopActionOptions) {
     if (kind === 'brand' && value) send({ type: 'filter-patch', patch: { brands: [value] } });
     if (kind === 'search' || kind === 'catalog-search') send({ type: 'filter-patch', patch: { search: value || '' } });
     if (kind === 'ofertas') send({ type: 'filter-patch', patch: { offers: true } });
-    filters();
+    scrollTop();
     syncLocation();
   };
   React.useEffect(() => {
@@ -292,7 +289,6 @@ export function useShopActions(o: ShopActionOptions) {
         } else if (action.action === 'apply') {
           send({ type: 'sheet-apply' });
           closeSheet();
-          filters();
         } else if (action.action === 'close') closeSheet();
         else send({ type: 'sheet-reset' });
         return;
@@ -306,14 +302,13 @@ export function useShopActions(o: ShopActionOptions) {
         if (f.commerceActive) exitCommerce();
         back(false);
         send({ type: 'filter-patch', patch: { search: action.value } });
-        filters();
         return;
       case 'catalog-budget':
       case 'catalog-stock':
       case 'catalog-offer': {
         const p =
           action.type === 'catalog-budget'
-            ? { budget: action.value }
+            ? { minimum: action.minimum, budget: action.value }
             : action.type === 'catalog-stock'
               ? { onlyAvailable: action.value }
               : { offers: action.value };
@@ -325,7 +320,6 @@ export function useShopActions(o: ShopActionOptions) {
       }
       case 'catalog-sort':
         send({ type: 'filter-patch', patch: { sort: action.value } });
-        filters();
         return;
       case 'catalog-view':
         send({ type: 'filter-patch', patch: { view: action.value } });
@@ -357,15 +351,12 @@ export function useShopActions(o: ShopActionOptions) {
           category: action.category,
           draft: !!(f.draft && source.closest('#mobileFilterSheet')),
         });
-        filters();
         return;
       case 'filter-remove':
         send({ type: 'filter-remove', key: action.key });
-        filters();
         return;
       case 'filter-reset':
         send({ type: 'filter-reset' });
-        filters();
         return;
       case 'favorite':
         toggle(action.id);
@@ -418,6 +409,7 @@ export function useShopActions(o: ShopActionOptions) {
             return;
           }
           cartSet(p.id, before + added);
+          patch({ qty: 1 });
           const size = p.productId === samsungU8000h ? samsungSize(p.variantName || p.name) : null;
           toast(size ? `Samsung U8000H de ${size}″ · ${added} ${added === 1 ? 'unidad añadida' : 'unidades añadidas'} al carrito`
             : `${added} ${added === 1 ? 'unidad añadida' : 'unidades añadidas'} al carrito`);
@@ -435,42 +427,9 @@ export function useShopActions(o: ShopActionOptions) {
     }
   };
   const shell = {
-    home: () => {
-      route('home');
-    },
-    mode: (m: string) => {
-      send({ type: 'filter-patch', patch: { mode: m } });
-    },
-    category: (c: string) => {
-      if (flow().commerceActive) exitCommerce();
-      back(false);
-      send({ type: 'category', category: c, draft: false });
-      filters();
-    },
-    tab: (t: string) => {
-      if (t === 'inicio') {
-        route('home');
-        return;
-      }
-      if (t === 'carrito') {
-        openCommerce();
-        return;
-      }
-      if (flow().commerceActive) exitCommerce();
-      back(false);
-      if (t === 'ofertas') send({ type: 'filter-patch', patch: { offers: true } });
-      filters();
-      scrollPhone(t === 'ofertas' ? 190 : 0, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-    },
-    toggleMenu: (id: string) => setSubmenu((x) => (x === id ? null : id)),
-    escape: () => {
-      if (state().sheet) closeSheet();
-      closeDialog();
-      setSubmenu(null);
-    },
     closeViewer,
     stepViewer,
     zoom: () => patch({ viewerZoomed: !flow().viewerZoomed }),
   };
-  return { dispatch, submenu, viewer, shell, notify: toast };
+  return { dispatch, viewer, shell };
 }

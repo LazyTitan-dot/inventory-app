@@ -6,7 +6,7 @@ import type { HomeProduct } from './NativeCatalog';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Session } from '../integration/session-model';
 import { useStoreSession, type SessionBridge } from '../integration/session';
-import { mountShadowHome, type HomePayload } from '../integration/shadow-home';
+import { mountShadowHome } from '../integration/shadow-home';
 import { mountShadowShop, type ShopHost, type ShopApi } from '../integration/shadow-shop';
 
 import type { Mode, Route } from '../integration/controller';
@@ -18,8 +18,8 @@ interface ShellOptions {
   firstPaintPending?: boolean;
   onPaint?: () => void;
   onMountError?: () => void;
-  homePayload: HomePayload;
-  shopPayload: HomePayload;
+  homePayload: { products: HomeProduct[] };
+  shopPayload: { products: Product[] };
 }
 export function SessionShell(options: ShellOptions) {
   const [shopView, setShopView] = useState<{ node: HTMLElement; element: React.ReactNode } | null>(
@@ -33,7 +33,6 @@ export function SessionShell(options: ShellOptions) {
     [homeView, setHomeView] = useState<{
       root: ShadowRoot;
       body: HTMLElement;
-      payload: HomePayload;
     } | null>(null),
     [ready, setReady] = useState(false),
     [error, setError] = useState('');
@@ -69,13 +68,11 @@ export function SessionShell(options: ShellOptions) {
     (async () => {
       try {
         await Promise.resolve();
-        const payload = options.homePayload;
         if (!alive) return;
-        if (!payload) throw Error('Missing Homepage payload');
-        const mounted = mountShadowHome(homeEl.current!, payload);
+        const mounted = mountShadowHome(homeEl.current!);
         home.current = true;
         disposeHome = mounted.dispose;
-        setHomeView({ root: mounted.root, body: mounted.body, payload });
+        setHomeView({ root: mounted.root, body: mounted.body });
         const shopPayload = options.shopPayload;
         if (!alive) return;
         if (!shopPayload) throw Error('Missing shop payload');
@@ -161,15 +158,14 @@ export function SessionShell(options: ShellOptions) {
         createPortal(
           <NativeHome
             active={inHome}
-            tree={homeView.payload.tree}
-            products={homeView.payload.products as HomeProduct[]}
+            products={options.homePayload.products}
             root={homeView.root}
-            catalog={options.shopPayload.products as Product[]}
+            catalog={options.shopPayload.products}
             mode={state.mode}
             session={bridge.snapshot()}
             onRoute={(kind, value) => routeRef.current(kind, value)}
             onAdd={(id) => {
-              const p = (options.shopPayload.products as Product[]).find((item) => item.id === id);
+              const p = options.shopPayload.products.find((item) => item.id === id);
               if (!p?.available) return 'Producto agotado';
               const before = bridge.read().cart.get(id) ?? 0;
               if (before >= (p.maxQuantity ?? 9)) return 'Límite de unidades disponibles.';

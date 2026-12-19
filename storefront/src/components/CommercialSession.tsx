@@ -1,7 +1,6 @@
 'use client';
 import { catalogFromLocation } from '../integration/catalog-facets';
 import * as React from 'react';
-import type { HomePayload } from '../integration/shadow-home';
 import { initialSession, type Session } from '../integration/session-model';
 import { selectionChange } from '../data/commercial/catalog-change';
 import { optionalCampaigns } from '../data/commercial/optional-campaigns';
@@ -23,9 +22,6 @@ import { inStockCampaigns } from '../data/commercial/content';
 interface Props {
   catalog?: boolean;
   productSlug?: string;
-  home?: HomePayload;
-  shop?: HomePayload;
-  visualError?: boolean;
   read: () => Promise<CommercialSnapshot>;
 }
 interface Current {
@@ -33,14 +29,13 @@ interface Current {
   revision: number;
   seed?: Session;
 }
-export function CommercialSession({ home, shop, visualError, read, catalog = false, productSlug }: Props) {
+export function CommercialSession({ read, catalog = false, productSlug }: Props) {
   const [current, setCurrent] = React.useState<Current | null>(null),
     [failed, setFailed] = React.useState(false),
     [notice, setNotice] = React.useState('');
   const [draft, setDraft] = React.useState(emptyCheckoutDraft);
   const [painted, setPainted] = React.useState(false);
   const [shellError, setShellError] = React.useState(false);
-  const unavailable = visualError || shellError;
   const [campaigns, setCampaigns] = React.useState<Campaigns | null>(null);
   const latest = React.useRef<Current | null>(null),
     session = React.useRef<SessionBridge | null>(null),
@@ -176,7 +171,7 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
     };
   }, [read, catalog, productSlug]);
   const liveCampaigns = campaigns && current ? inStockCampaigns(campaigns, current.data.products) : null;
-  const showShell = !failed && !unavailable && current && home && shop;
+  const showShell = !failed && !shellError && current;
   return (
     <>
       {(!showShell || !painted) && (
@@ -185,8 +180,8 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
           product={!!productSlug}
           products={current?.data.products}
           campaigns={liveCampaigns}
-          error={failed || unavailable}
-          retry={() => unavailable ? window.location.reload() : refresh.current()}
+          error={failed || shellError}
+          retry={() => shellError ? window.location.reload() : refresh.current()}
         />
       )}
       {showShell && (
@@ -203,7 +198,7 @@ export function CommercialSession({ home, shop, visualError, read, catalog = fal
             <CampaignContext.Provider value={liveCampaigns}>
               <SessionShell
                 key={current.revision}
-                {...commercialPayloads(home, shop, current.data)}
+                {...commercialPayloads(current.data)}
                 initialSession={current.seed}
                 saveCart={(cart) => {
                   order.cartChanged(cart);

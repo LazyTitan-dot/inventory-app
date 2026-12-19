@@ -30,7 +30,7 @@ export function CheckoutSector({value,province,city,onChange,onChoose}:{
   const visible=open&&options.length>0;
   useEffect(()=>{if(visible&&active>=0)list.current?.children[active]?.scrollIntoView({block:'nearest'});},[active,visible]);
   const pick=(item:Suggestion)=>{onChoose(item);setOpen(false);setActive(-1);};
-  return <div className="checkout-sector">
+  return <div className="co-field checkout-sector">
     <label htmlFor={id}>Sector (opcional)</label>
     <input id={id} name="sector" autoComplete="off" role="combobox" aria-autocomplete="list"
       aria-expanded={visible} aria-controls={listId} aria-activedescendant={visible&&active>=0&&options[active]?listId+'-'+active:undefined}

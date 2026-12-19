@@ -1,3 +1,4 @@
+import { astraStyles } from '../components/astraStyles';
 import * as React from 'react';
 import { ShopControlsShell } from '../components/ShopControlsShell';
 import type { ShopApi } from './use-shop-actions';
@@ -5,7 +6,6 @@ import type { SessionBridge } from './session';
 import { createCatalogFlowStore } from './catalog-flow-model';
 import type { Product } from '../data/contracts';
 import type { Route } from './controller';
-import type { HomePayload } from './shadow-home';
 export type { ShopApi } from './use-shop-actions';
 export type ShopHost = Window;
 export type ShopPorts = {
@@ -16,26 +16,25 @@ export type ShopPorts = {
 /** Container only: styles, viewport, local stores and a fixed React portal. */
 export function mountShadowShop(
   el: HTMLElement,
-  payload: HomePayload,
+  payload: { products: Product[] },
   host: ShopHost,
   ports: ShopPorts,
 ) {
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = payload.css;
+  style.textContent = astraStyles;
   const viewport = document.createElement('div');
   viewport.className = 'shop-viewport';
   const body = document.createElement('div');
   body.className = 'shop-body';
   viewport.append(body);
   root.replaceChildren(style, viewport);
-  const products = payload.products as Product[];
+  const products = payload.products;
   const store = createCatalogFlowStore(products);
   let api: ShopApi | undefined;
   ports.mount(
     body,
     React.createElement(ShopControlsShell, {
-      tree: payload.tree,
       root,
       viewport,
       store,

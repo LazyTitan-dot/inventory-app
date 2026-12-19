@@ -120,6 +120,16 @@ async function test(browser, width, scenario) {
   };
   const send = async () => {
     const count = orders.length;
+    await form.getByRole('button', { name: 'Continuar al pago' }).click();
+    await expect(form.getByRole('heading', { name: 'Coordinamos el pago por WhatsApp' })).toBeVisible();
+    await expect(form.locator('.co-pay')).toContainText('Transferencia bancaria');
+    await form.getByRole('button', { name: 'Revisar pedido' }).click();
+    await expect(form.locator('.co-review')).toContainText(contact.name);
+    await expect(form.locator('.co-review')).toContainText(contact.phone);
+    await expect(form.locator('.co-review')).toContainText(scenario === 'delayed' ? 'Retiro' : contact.address);
+    assert.equal(orders.length, count, 'Delivery and payment review must not send an order');
+    await checkPrivacy();
+    await expect(submit).toHaveAccessibleName('Enviar solicitud sin pagar');
     await submit.click();
     await expect.poll(() => orders.length).toBe(count + 1);
     const order = orders[count];
@@ -210,13 +220,16 @@ async function test(browser, width, scenario) {
     await checkPrivacy();
     await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), cartKey)).toBeNull();
 
-    // Confirm that a new catalog revision has rendered before comparing the receipt.
+    // The redesigned catalog unmounts while checkout is visible. Wait for the new
+    // session shell, then verify the published price after leaving the receipt.
+    const original = await receipt.elementHandle();
     priceMinor += 500;
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(card.locator('.price').first()).toHaveText(money(priceMinor));
+    await original.waitForElementState('hidden', { timeout: 15_000 });
     await expect(receipt).toBeVisible();
     assert.equal(await receipt.innerText(), summary, 'Price changes must not rewrite a received order');
     await back.click();
+    await expect(card.locator('.price').first()).toHaveText(money(priceMinor));
     await addToCart();
     await expect(receipt).toHaveCount(0);
     await expect(shell.locator('.checkout-total strong')).toHaveText(money(priceMinor));

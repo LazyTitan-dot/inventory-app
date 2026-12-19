@@ -1,3 +1,4 @@
+import { catalogImage } from "../integration/catalog-image";
 import * as React from 'react';
 import type { Product } from '../data/contracts';
 import { productSearchMatches } from '../data/product-search';
@@ -79,6 +80,7 @@ export function useProductSearchSuggestions(
               event.preventDefault();
               choose(item);
             }}>
+            <img src={catalogImage(product.img, 192)} alt="" />
             <span><b>{product.brand && !title.toLowerCase().startsWith(product.brand.toLowerCase()) ? product.brand + ' ' : ''}{title}</b>{variant && <small>{variant}</small>}</span>
             <strong>{price}</strong>
           </a>

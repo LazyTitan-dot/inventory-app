@@ -5,6 +5,7 @@ export type Draft = {
   brands: readonly string[];
   facets: Facets;
   cat: string;
+  minimum: number;
   budget: number;
   onlyAvailable: boolean;
   offers: boolean;
@@ -54,12 +55,13 @@ const defaults = (): Draft => ({
   brands: [],
   facets: {},
   cat: 'Todos',
-  budget: 80000,
+  minimum: 0,
+  budget: Infinity,
   onlyAvailable: false,
   offers: false,
 });
 export const initialCatalogFlow = (): CatalogFlow => ({
-  state: { ...defaults(), sort: 'featured', view: 'grid', search: '', mode: 'both', sheet: false },
+  state: { ...defaults(), sort: 'featured', view: 'list', search: '', mode: 'both', sheet: false },
   flow: {
     draft: null,
     currentProduct: null,
@@ -79,6 +81,7 @@ function draftOf(s: FilterState): Draft {
     brands: [...s.brands],
     facets: { ...s.facets },
     cat: s.cat,
+    minimum: s.minimum,
     budget: s.budget,
     onlyAvailable: s.onlyAvailable,
     offers: s.offers,
@@ -144,8 +147,10 @@ export function reduceCatalogFlow(
       switch (k) {
         case 'cat':
           return filter({ cat: 'Todos', facets: {} });
+        case 'minimum':
+          return filter({ minimum: 0 });
         case 'budget':
-          return filter({ budget: 80000 });
+          return filter({ budget: Infinity });
         case 'available':
           return filter({ onlyAvailable: false });
         case 'offers':

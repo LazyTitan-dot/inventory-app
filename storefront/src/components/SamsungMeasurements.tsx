@@ -9,7 +9,7 @@ export function SamsungMeasurements({ size }: { size: Size }) {
   const h = stand ? d.standHeight : d.height;
   const depth = stand ? d.standDepth : d.depth;
   const widthValue = Number(width.trim().replace(',', '.'));
-  const valid = width.trim() !== '' && Number.isFinite(widthValue) && widthValue > 0;
+  const valid = /^\d+([.,]\d+)?$/.test(width.trim()) && Number.isFinite(widthValue) && widthValue > 0;
   return <section className="tv-measurements" aria-label="Medidas del televisor">
     <div className="tv-blueprint">
       <svg viewBox="0 0 580 335" role="img" aria-label={size + ' pulgadas; ancho ' + cm(d.width) + '; alto ' + cm(h)}>
@@ -31,9 +31,10 @@ export function SamsungMeasurements({ size }: { size: Size }) {
       <div className="tv-measure-footer"><span>Medidas de referencia</span><button type="button" onClick={() => setStand(v => !v)} aria-pressed={stand}>{stand ? 'Con base' : 'Sin base'} <span aria-hidden="true">↻</span></button></div>
     </div>
     <div className="tv-fit">
+      <h3>¿Cabe en tu espacio?</h3>
       <p>Profundidad: <strong>{cm(depth)}</strong>{stand && <> · Ancho de la base: <strong>{cm(d.standWidth)}</strong></>}</p>
-      <label>Ancho disponible (cm)<input inputMode="decimal" value={width} placeholder="Ej. 130" onChange={e => setWidth(e.currentTarget.value)} /></label>
-      <p role="status">{valid ? widthValue >= d.width / 10 ? 'El ancho del TV entra. Confirma la profundidad, la ventilación y el espacio para los cables.' : 'El TV supera el ancho disponible.' : 'Compara el ancho de tu espacio con el del televisor.'}</p>
+      <label>Ancho disponible (cm)<input inputMode="decimal" maxLength={8} value={width} placeholder="Ej. 130" onChange={e => setWidth(e.currentTarget.value)} /></label>
+      <p role="status">{valid ? widthValue >= d.width / 10 ? 'El ancho del TV entra. Confirma la profundidad, la ventilación y el espacio para los cables.' : 'El TV supera el ancho disponible.' : width ? 'Escribe un ancho mayor que cero.' : 'Compara el ancho de tu espacio con el del televisor.'}</p>
       <small>Referencia del modelo regional Samsung. Confirma el código antes de comprar un soporte.</small>
     </div>
   </section>;

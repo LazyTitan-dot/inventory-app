@@ -100,8 +100,9 @@ try {
     const cart = page.locator(mobile ? '#shop [data-mobiletab="carrito"]:visible'
       : '#shop [data-dialog="carrito"]:visible').first();
     if (mobile) {
-      const notice = await toast.boundingBox(), dock = await cart.boundingBox();
-      assert.ok(notice && dock && notice.y + notice.height <= dock.y, 'Toast sits above the cart navigation');
+      const notice = await toast.boundingBox(), bar = await page.locator('#mobileDetailBar').boundingBox();
+      assert.ok(notice && bar && notice.y + notice.height <= bar.y, 'Toast sits above the fixed purchase bar');
+      assert.equal(await cart.isVisible(), true, 'Cart remains accessible from the product header');
     }
     await cart.click();
     const summary=page.locator('.commerce-summary:visible');
@@ -133,12 +134,22 @@ try {
     const start = page.getByRole('button',{name:'Continuar con el pedido',exact:true});
     const submit = page.getByRole('button',{name:'Enviar solicitud sin pagar',exact:true});
     const form = page.locator('.web-order-form:visible');
+    const review = async () => {
+      const count = orderData.length;
+      await form.getByRole('button',{name:'Continuar al pago'}).click();
+      assert.match(await form.locator('.co-pay').innerText(), pickup ? /Efectivo al retirar/ : /Efectivo contra entrega/);
+      await form.getByRole('button',{name:'Revisar pedido'}).click();
+      assert.match(await form.locator('.co-review').innerText(), pickup ? /Retiro/ : /Dirección ficticia de prueba/);
+      assert.equal(orderData.length,count);
+    };
     const fill = async () => {
       if(pickup) await form.getByRole('button',{name:'Pasar a retirar',exact:true}).click();
       await form.locator('[name=name]').fill('Cliente de prueba');
       await form.locator('[name=phone]').fill('809-555-0100');
       if(!pickup){
         await form.locator('[name=address]').fill('Dirección ficticia de prueba');
+        const extra = form.getByRole('button',{name:'Apartamento, sector o código postal'});
+        if (await extra.getAttribute('aria-expanded') === 'false') await extra.click();
         await form.locator('[name=unit]').fill('Edificio de prueba, apto. 4B');
         await form.locator('[name=city]').fill(method==='outside'?'Santiago':'Santo Domingo');
         await form.locator('[name=province]').selectOption(method==='outside'?'Santiago':'Distrito Nacional');
@@ -221,7 +232,7 @@ try {
     }
     assert.equal(await page.locator('.checkout-grid--checkout:visible').evaluate(el=>getComputedStyle(el).display), 'grid');
     const summaryBox = await summary.boundingBox();
-    const formBox = await form.boundingBox();
+    const formBox = await form.locator('.co-content').boundingBox();
     assert.ok(summaryBox && formBox);
     if (mobile) assert.ok(summaryBox.y + summaryBox.height <= formBox.y, 'summary precedes mobile form');
     else assert.ok(formBox.x + formBox.width <= summaryBox.x, 'form left, summary right on desktop');
@@ -252,6 +263,7 @@ try {
       assert.equal(await form.locator('[name=sector]').inputValue(),'Sector manual de prueba');
       assert.equal(await page.locator('.loc-map').count(),0);
     }
+    await review();
     await submit.click();
     await form.getByRole('alert').getByText(/precio o las existencias/).waitFor();
     assert.equal(await submit.isEnabled(),false);
@@ -264,6 +276,7 @@ try {
     else assert.equal(await form.locator('[name=province]').inputValue(),method==='outside'?'Santiago':'Distrito Nacional');
     if(!pickup) assert.equal(await form.locator('[name=address]').inputValue(),'Dirección ficticia de prueba');
     else assert.equal(await form.locator('[name=address]').count(),0);
+    await review();
     await submit.click();
     await page.getByRole('heading',{name:'Pedido recibido',exact:true}).waitFor({state:'visible'});
     assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),key),null);
