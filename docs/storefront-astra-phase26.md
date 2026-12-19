@@ -36,3 +36,11 @@ TEST_BROWSER=webkit TEST_WIDTHS=320,390,430,1440 node scripts/test-reference-rec
 ```
 
 Queda por revisar en Safari de iPhone y en Windows reales el regreso desde WhatsApp, la autorización de ubicación y la navegación con teclado. La recuperación depende del almacenamiento de sesión de la pestaña. En una revisión posterior conviene verificar también la persistencia de favoritos y el historial del navegador al cambiar de tamaño de televisor.
+
+## Cierre de la fase 2.6
+
+Se publicó `6caef02` en el dominio de la tienda. Se validaron las 60 variantes, 84 controles generales, 36 comprobaciones de navegación, 24 de ubicación y 16 casos de recuperación sobre el código publicado. En las pruebas de errores se simularon las respuestas del navegador y del servicio de pedidos.
+
+El propietario confirmó la revisión física en iPhone y Windows y compartió las respuestas de Alfred a los dos mensajes de recuperación. El asistente reconoció que ambas solicitudes estaban canceladas. En el segundo caso aclaró que la solicitud original había llegado. En ninguno pidió pago o reenvío. Una comprobación posterior en producción confirmó que ambos registros conservaron sus importes, preferencias y fechas de cancelación. No hubo reservas, ventas ni eventos adicionales en esas solicitudes.
+
+**Fase 2.6 cerrada.** Esta es la referencia de aceptación para la fase 3.
