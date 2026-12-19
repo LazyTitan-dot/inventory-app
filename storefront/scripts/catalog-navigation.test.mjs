@@ -55,3 +55,18 @@ test('category deep links and legacy brand casing select the right published var
   assert.deepEqual(featuredBrands(storefrontProducts([rows[4]])), ['Hisense']);
   assert.deepEqual(featuredBrands([{brand:' Otro  nombre '}, {brand:'otro nombre'}, {brand:'  '}]), ['Otro nombre']);
 });
+
+test('customer descriptions retain disclosures and use structured prices instead of old price notes', () => {
+  const phone = {
+    cat: 'Celulares', brand: 'Apple', priceMinor: 2500000,
+    spec: 'Imagen ilustrativa. Precio retail RD$20000 actualizado el 16/11/2026. Grado y porcentaje exacto de batería pendientes de verificación por unidad. Costo de compra pendiente.',
+  };
+  const ac = { cat: 'Aires', brand: 'CASIO', spec: 'Conjunto de dos unidades. Precio de venta por conjunto completo: RD$35,000.' };
+  const [visible, set] = storefrontProducts([phone, ac]);
+  assert.match(visible.spec, /Imagen ilustrativa.*Confirma el grado.*batería/);
+  assert.doesNotMatch(visible.spec, /RD\$|costo de compra/i);
+  assert.equal(visible.priceMinor, phone.priceMinor);
+  assert.equal(set.spec, 'Conjunto de dos unidades.');
+  assert.match(phone.spec, /RD\$20000/);
+  assert.deepEqual(storefrontProducts([visible, set]), [visible, set]);
+});

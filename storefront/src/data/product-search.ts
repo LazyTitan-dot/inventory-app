@@ -8,6 +8,7 @@ export function normalizedProductSearch(input: string): string {
     .replace(/\b(\d{1,3})\s+(\d{3})(?=\s*btu\b)/g, '$1$2')
     .replace(/\b(\d+)\s*["″”]/g, '$1 pulgada ')
     .replace(/\b(\d+)(gb|tb|btu|hz|mp|kg|v|pulg(?:adas?)?|pies?)\b/g, '$1 $2')
+    .replace(/\biphone(\d{1,2})\b/g, 'iphone $1')
     .replace(/\ba\/c\b/g, 'aire')
     .replace(/[^a-z0-9]+/g, ' ').trim()
     .replace(/\b(?:refrigerador(?:a|es|as)?|frigorificos?|neveras)\b/g, 'nevera')
@@ -33,15 +34,21 @@ function matches(product: Product, text: string, tokens: readonly string[]): boo
   const tvSize = normalizedProductSearch(product.cat) === 'televisor'
     ? normalizedProductSearch([product.variantName, product.name].join(' ')).match(/\b(\d{2,3}) pulgada\b/)?.[1]
     : undefined;
+  const phoneModel = product.cat === 'Celulares'
+    ? normalizedProductSearch(product.model || product.name).split(' ') : undefined;
   return tokens.every((token, i) => {
-    // "Aire" is also the ending of "Frigidaire".
-    if (token === 'aire') return words.includes(token);
+    // Avoid brand and model collisions such as "LG" inside "pulgada",
+    // "aire" in "Frigidaire" and "Pro" at the start of "propietario".
+    if (token === 'lg' || token === 'aire') return words.includes(token);
+    if (phoneModel && /^(pro|max|plus|mini|se)$/.test(token)) return phoneModel.includes(token);
     if (!/^\d+$/.test(token)) return words.some((word) => word.includes(token));
     const unit = tokens[i + 1];
     if (tvSize && unit === 'pulgada') return token === tvSize;
     // Do not match e.g. "iPhone 14 GB" to "iPhone 14 · 128 GB".
     if (/^(gb|tb|btu|hz|mp|kg|v|pulgada|pies?)$/.test(unit))
       return words.some((word, j) => word === token && words[j + 1] === unit);
+    // An unqualified generation number must not match a warranty duration.
+    if (phoneModel?.includes('iphone') && token.length <= 2) return phoneModel.includes(token);
     if (tvSize && Number(token) >= 19 && Number(token) <= 120) return token === tvSize;
     return words.includes(token);
   });

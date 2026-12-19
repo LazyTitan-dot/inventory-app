@@ -79,3 +79,20 @@ test('a full model outranks descriptions mentioning it and partial model lookup 
   checkSearch(['U8000H', 'U8000'], ['tv50', 'tv55', 'tv65']);
   checkSearch(['grms2773af'], ['fridge']);
 });
+
+test('a generation, edition or brand is not a fragment of the description', () => {
+  const rows = [
+    ...products,
+    { id:'14', cat:'Celulares', brand:'Apple', model:'iPhone 14', variantName:'128 GB', spec:'Confirmado por el propietario' },
+    { id:'pro', cat:'Celulares', brand:'Apple', model:'iPhone 14 Pro', variantName:'128 GB' },
+    { id:'18', cat:'Celulares', brand:'Apple', model:'iPhone 18 Pro Max', variantName:'256 GB · Nuevo', spec:'12 meses de garantía' },
+    { id:'lg', cat:'Neveras', brand:'LG', model:'LRFLC2716S' },
+  ];
+  for (const [q, expected] of [
+    ['iPhone 12 Pro Max 256 GB', []], ['iPhone 12 nuevo', []],
+    ['iPhone14 Pro 128gb', ['pro']], ['TV LG', []], ['LG', ['lg']],
+  ]) {
+    assert.deepEqual(productSearchMatches(rows, q).map(p => p.id), expected, q);
+    assert.deepEqual(rows.filter(p => productMatchesSearch(p, q)).map(p => p.id), expected, q);
+  }
+});

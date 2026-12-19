@@ -35,6 +35,18 @@ function brandLabels(products: readonly Product[]) {
   return labels;
 }
 
+// Some public descriptions end with dated pricing or internal intake notes.
+// Keep the actual item disclosure, and use the live price and warranty fields.
+function publicDescription(p: Product) {
+  const spec = p.spec ?? '';
+  if (p.cat === 'Celulares' && /Precio retail RD\$.*batería pendientes de verificación por unidad/i.test(spec)) {
+    const description = spec.split(/Precio retail RD\$/i, 1)[0].trim();
+    return [description, 'Confirma el grado, la salud de la batería y los accesorios de esta unidad antes de comprar.']
+      .filter(Boolean).join(' ');
+  }
+  return spec.replace(/\s*Precio de venta por conjunto completo:\s*RD\$[\d,.]+\s*$/i, '').trim();
+}
+
 // Apply display labels only after validation of the published public feed.
 // Preserve every variant, publication flag, price, image and its position.
 export function storefrontProducts<T extends Product>(products: readonly T[]): T[] {
@@ -42,6 +54,7 @@ export function storefrontProducts<T extends Product>(products: readonly T[]): T
   return products.map((p) => ({
     ...p,
     cat: categoryFor(p),
+    ...(p.spec ? { spec: publicDescription(p) } : {}),
     brand: labels.get(cleanBrand(p.brand).toLowerCase()) ?? '',
   }));
 }
