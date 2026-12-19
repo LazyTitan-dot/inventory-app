@@ -81,7 +81,7 @@ export function selectProducts(products: readonly Product[], f: Filters) {
 export function brandsFor(products: readonly Product[], category: string) {
   return [
     ...new Set(
-      products.filter((p) => category === 'Todos' || p.cat === category).map((p) => p.brand),
+      products.filter((p) => p.brand && (category === 'Todos' || p.cat === category)).map((p) => p.brand),
     ),
   ].sort((a, b) => a.localeCompare(b, 'es'));
 }

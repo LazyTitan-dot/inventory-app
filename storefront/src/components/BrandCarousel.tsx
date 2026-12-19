@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { revealRailFocus } from '../integration/catalog-focus';
 const logos: Record<string, string> = {
   samsung: '/brand/samsung.png',
   lg: '/brand/lg.png',
@@ -141,6 +142,7 @@ export function BrandCarousel({
         ref={railRef}
         aria-label="Marcas destacadas"
         className="brand-rail"
+        onFocus={revealRailFocus}
         onPointerDown={() => {
           interaction.current.touch = true;
           interaction.current.until = performance.now() + 2200;

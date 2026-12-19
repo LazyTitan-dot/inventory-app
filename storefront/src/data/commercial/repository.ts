@@ -1,4 +1,6 @@
+import { productMatchesSearch } from '../product-search';
 import type { CatalogQuery } from '../contracts';
+import { storefrontProducts } from '../editorial';
 import type { CommercialRepository, CommercialSnapshot, CommercialVariant } from './contract';
 const safeImage = (s: unknown): s is string =>
   typeof s === 'string' &&
@@ -88,7 +90,8 @@ export class HttpCommercialRepository implements CommercialRepository {
   async snapshot() {
     const r = await this.request('/api/catalog/v1/products');
     if (!r.ok) throw Error('Catálogo comercial no disponible');
-    return validateSnapshot(await r.json());
+    const data = validateSnapshot(await r.json());
+    return { ...data, products: storefrontProducts(data.products) };
   }
   async list(q: CatalogQuery = {}) {
     const { products } = await this.snapshot();
@@ -99,8 +102,7 @@ export class HttpCommercialRepository implements CommercialRepository {
         (q.maxPrice === undefined || p.price <= q.maxPrice) &&
         (!q.availableOnly || p.available) &&
         (!q.offersOnly || p.offer) &&
-        (!q.search ||
-          `${p.name} ${p.brand} ${p.spec}`.toLowerCase().includes(q.search.toLowerCase())),
+        (!q.search || productMatchesSearch(p, q.search)),
     );
   }
   async get(id: string) {

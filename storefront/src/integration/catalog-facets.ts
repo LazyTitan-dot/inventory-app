@@ -85,6 +85,13 @@ export function catalogOptions(url: string, products: readonly Product[]): Catal
   const category = q.get('categoria');
   const cat = products.some((p) => p.cat === category) ? category! : 'Todos';
   const subset = products.filter((p) => cat === 'Todos' || p.cat === cat);
+  // Resolve legacy links such as ?marca=HIsense to the same displayed filter.
+  const labels = new Map(subset.map(p => [p.brand.toLowerCase(), p.brand]));
+  const brands = new Set<string>();
+  for (const brand of q.getAll('marca')) {
+    const label = labels.get(brand.trim().replace(/\s+/g, ' ').toLowerCase());
+    if (label) brands.add(label);
+  }
   const amount = q.get('precio-max');
   const budget = amount && /^\d{1,5}$/.test(amount) ? Math.min(80000, Number(amount)) : 80000;
   const facets: Facets = {};
@@ -93,7 +100,7 @@ export function catalogOptions(url: string, products: readonly Product[]): Catal
     if (value && availableFacetValues(subset, key).includes(value)) facets[key] = value;
   }
   return {
-    cat, facets, brands: [...new Set(q.getAll('marca').filter((b) => subset.some(p => p.brand === b)))],
+    cat, facets, brands: [...brands],
     search: (q.get('q') ?? '').slice(0, 120), budget,
     sort: Object.entries(sortFromSlug).find(([slug]) => slug === q.get('orden'))?.[1] ?? 'featured',
     view: q.get('vista') === 'lista' ? 'list' : 'grid',

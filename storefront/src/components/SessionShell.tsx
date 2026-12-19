@@ -160,6 +160,7 @@ export function SessionShell(options: ShellOptions) {
       {homeView &&
         createPortal(
           <NativeHome
+            active={inHome}
             tree={homeView.payload.tree}
             products={homeView.payload.products as HomeProduct[]}
             root={homeView.root}

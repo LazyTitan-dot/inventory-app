@@ -1,3 +1,12 @@
+import type { FocusEvent } from 'react';
+
+// Native Tab navigation can leave a partly visible tile clipped by its rail.
+export function revealRailFocus({ target }: FocusEvent<HTMLElement>) {
+  if (target.matches(':focus-visible')) {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }
+}
+
 // A new commercial snapshot remounts the shadow tree. Preserve the exact
 // focused result, never an ordinal that could now belong to another product.
 export function rememberCatalogFocus() {

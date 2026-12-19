@@ -1,3 +1,5 @@
+import type { Product } from '../data/contracts';
+import { productMatchesSearch } from '../data/product-search';
 import type { Route } from './controller';
 export function homeRoute(
   p: Record<string, unknown>,
@@ -11,11 +13,14 @@ export function homeRoute(
   if (t === 'carrito' || t === 'ofertas') return { route: t, value: 'Todos' };
   return undefined;
 }
-export function homeItems<T extends { name: string; cat: string }>(
+export function homeItems<T extends { id: string }>(
   products: readonly T[],
   term: string,
+  catalog: readonly Product[],
 ): T[] {
-  return products.filter(
-    (p) => !term || (p.name + ' ' + p.cat).toLowerCase().includes(term.toLowerCase()),
-  );
+  if (!term.trim()) return [...products];
+  // Home cards omit the model and specs. Match against the full variant but
+  // preserve the featured subset and its original ordering.
+  const matching = new Set(catalog.filter((p) => productMatchesSearch(p, term)).map((p) => p.id));
+  return products.filter((p) => matching.has(p.id));
 }

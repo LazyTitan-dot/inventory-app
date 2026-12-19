@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { categoryCards } from '../data/editorial';
+import { catalogImage } from '../integration/catalog-image';
+import { revealRailFocus } from '../integration/catalog-focus';
 import type { Product } from '../data/contracts';
 import type { Route } from '../integration/controller';
 import { productPath } from '../integration/product-links';
@@ -56,10 +58,10 @@ export function StorefrontOpening({ catalog, product, products, campaigns, error
     };
     hero = <>
       <section className="opening-real-desktop desktop-hero">
-        <RotatingHero mobile={false} managed={managed} productHeroes={productHeroes} open={open} route={navigate} />
+        <RotatingHero catalog={products} mobile={false} managed={managed} productHeroes={productHeroes} open={open} route={navigate} />
       </section>
       <section className="opening-real-mobile phone"><div className="mobile-hero">
-        <RotatingHero mobile managed={managed} productHeroes={productHeroes} open={open} route={navigate} />
+        <RotatingHero catalog={products} mobile managed={managed} productHeroes={productHeroes} open={open} route={navigate} />
       </div></section>
     </>;
   } else {
@@ -83,18 +85,19 @@ export function StorefrontOpening({ catalog, product, products, campaigns, error
       </form>
       <a className="opening-browse" href="/catalogo" aria-label="Ver catálogo"><Icon name="search" /><span>Ver catálogo</span></a>
     </header>
-    <nav className="opening-desktop-nav" aria-label="Categorías principales">
+    <nav className="opening-desktop-nav" aria-label="Categorías principales" onFocus={revealRailFocus}>
       <a href="/catalogo">Todas las categorías</a>
       {categories.map((c) => <a href={categoryHref(c.name)} key={c.name}>{c.label}</a>)}
     </nav>
     {home && !error && hero}
     {home && <>
-      <nav className="opening-mobile-nav" aria-label="Categorías principales">
+      <nav className="opening-mobile-nav" aria-label="Categorías principales" onFocus={revealRailFocus}>
+        {!categories.length && <a href="/catalogo"><span><Icon name="search" /></span>Catálogo</a>}
         {categories.map((c) => <a href={categoryHref(c.name)} key={c.name}>
-          <span><img src={c.image} width={60} height={55} alt="" /></span>{c.label}
+          <span><img src={catalogImage(c.image, 192)} loading="lazy" decoding="async" width={60} height={55} alt="" /></span>{c.label}
         </a>)}
       </nav>
-      <div className="opening-shortcuts phone"><EditorialPromos /></div>
+      <div className="opening-shortcuts phone"><EditorialPromos catalog={products ?? []} /></div>
     </>}
     {error ? <section className="opening-error" role="alert">
       <h1>No pudimos conectar con el catálogo</h1>

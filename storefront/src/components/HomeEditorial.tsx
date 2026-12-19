@@ -1,19 +1,26 @@
+import { DeferredImage } from './DeferredImage';
 import * as React from 'react';
 import { Icon } from './NativeCatalog';
 import type { Route } from '../integration/controller';
+import type { Product } from '../data/contracts';
+import { productMatchesSearch } from '../data/product-search';
 type Navigate=(r:Route,v?:string)=>void;
 const shortcuts = [
-  { title: 'iPhones por presupuesto', subtitle: 'Del menor al mayor precio', href: '/catalogo?categoria=Celulares&q=iPhone&orden=precio-asc', icon: 'phone' },
-  { title: 'TV por tamaño', subtitle: 'Encuentra las pulgadas ideales', href: '/catalogo?categoria=Televisores', icon: 'tv' },
-  { title: 'Aires por BTU', subtitle: 'Elige la capacidad que necesitas', href: '/catalogo?categoria=Aires', icon: 'air' },
+  { category: 'Celulares', query: 'iPhone', title: 'iPhones por presupuesto', subtitle: 'Del menor al mayor precio', href: '/catalogo?categoria=Celulares&q=iPhone&orden=precio-asc', icon: 'phone' },
+  { category: 'Televisores', query: '', title: 'TV por tamaño', subtitle: 'Encuentra las pulgadas ideales', href: '/catalogo?categoria=Televisores', icon: 'tv' },
+  { category: 'Aires', query: '', title: 'Aires por BTU', subtitle: 'Elige la capacidad que necesitas', href: '/catalogo?categoria=Aires', icon: 'air' },
 ] as const;
 export function UtilityBar(){return <div className="utility"><div className="utility-features"><span><Icon name="pin"/> Santo Domingo, RD</span><span><Icon name="truck"/> Entrega gratis en Santo Domingo</span><span><Icon name="card"/> Transferencia o efectivo contra entrega</span></div></div>}
 export function EditorialHero({mobile,route}:{mobile:boolean;route:Navigate}){
  return <><div className={mobile?'mobile-hero-copy':'desktop-hero-copy'}><h2>Tecnología y hogar, a tu alcance.</h2><p>Encuentra lo que necesitas para tu día a día. Explora tecnología y electrodomésticos con información clara y atención cercana.</p><div className="hero-actions"><button type="button" className="actionprimary" onClick={()=>route('category','Todos')}>Explorar productos <Icon name="chevron-right"/></button></div></div>{mobile?<img className="hero-image" src="/editorial/hero.png" alt="Tecnología y electrodomésticos, imagen editorial"/>:<div className="desktop-hero-art"><img src="/editorial/hero.png" alt="Tecnología y electrodomésticos, imagen editorial"/></div>}</>
 }
-export function EditorialPromos() {
+export function EditorialPromos({ catalog }: { catalog: readonly Product[] }) {
+  const links = shortcuts.filter(({ category, query }) =>
+    catalog.some(p => p.cat === category && (!query || productMatchesSearch(p, query))),
+  );
+  if (!links.length) return null;
   return <nav className="home-shop-shortcuts" aria-label="Compra por lo que necesitas">
-    {shortcuts.map(({title, subtitle, href, icon}) => (
+    {links.map(({title, subtitle, href, icon}) => (
       <a key={href} href={href}>
         <span className="shortcut-icon"><Icon name={icon} /></span>
         <span className="shortcut-copy"><strong>{title}</strong><small>{subtitle}</small></span>
@@ -22,7 +29,7 @@ export function EditorialPromos() {
     ))}
   </nav>;
 }
-export function EditorialDelivery({route}:{route:Navigate}){return <div className="shipping-banner"><div className="shipping-copy"><span>ENTREGAS S-MART LIVING</span><h2>Entrega gratis en Santo Domingo</h2><p>De nuestra tienda a tu puerta.</p><small>Fuera de Santo Domingo, te cotizamos el envío por WhatsApp. También puedes pasar a retirar.</small><button className="actionsecondary editorial-delivery-cta" type="button" onClick={()=>route('category','Todos')}>Explorar productos <Icon name="chevron-right"/></button></div><img className="shipping-fleet" src="/editorial/fleet.jpg" alt="Vehículo de entregas S-mart Living, imagen conceptual" loading="lazy"/></div>}
+export function EditorialDelivery({route}:{route:Navigate}){return <div className="shipping-banner"><div className="shipping-copy"><span>ENTREGAS S-MART LIVING</span><h2>Entrega gratis en Santo Domingo</h2><p>De nuestra tienda a tu puerta.</p><small>Fuera de Santo Domingo, te cotizamos el envío por WhatsApp. También puedes pasar a retirar.</small><button className="actionsecondary editorial-delivery-cta" type="button" onClick={()=>route('category','Todos')}>Explorar productos <Icon name="chevron-right"/></button></div><DeferredImage className="shipping-fleet" src="/editorial/fleet.jpg" width={1350} height={550} alt="Vehículo de entregas S-mart Living, imagen conceptual"/></div>}
 const groups=[
  {title:'Nuestra empresa',items:['Sobre nosotros','Contáctanos','Nuestra tienda']},
  {title:'Servicios',items:['Envíos y entregas','Retiro en tienda','Garantías']},

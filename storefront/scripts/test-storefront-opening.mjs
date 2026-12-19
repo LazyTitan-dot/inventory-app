@@ -23,7 +23,11 @@ try {
   const staticPage = await staticCtx.newPage();
   await staticPage.goto(origin, { waitUntil:'domcontentloaded' });
   assert.ok(await staticPage.locator('[data-store-opening] img[alt="S-Mart Living"]').isVisible());
-  assert.ok(await staticPage.locator('.opening-mobile-nav').getByText('Televisores').isVisible());
+  // Until the published inventory is known the first HTML can only promise the full catalog.
+  const staticNav = staticPage.locator('.opening-mobile-nav');
+  assert.ok(await staticNav.getByRole('link', {name:'Catálogo', exact:true}).isVisible());
+  assert.equal(await staticNav.getByRole('link').getAttribute('href'), '/catalogo');
+  assert.equal(await staticPage.locator('[data-store-opening] a[href*="categoria="]').count(), 0);
   assert.ok(await staticPage.locator('.opening-hero').isVisible());
   assert.equal(await staticPage.getByText(/Cargando catálogo/i).count(), 0);
   await staticCtx.close();
@@ -51,7 +55,8 @@ try {
     assert.ok(await stub.isVisible());
     assert.ok(await stub.locator('img[alt="S-Mart Living"]').isVisible());
     const nav = stub.locator(mobile ? '.opening-mobile-nav' : '.opening-desktop-nav');
-    assert.equal(await nav.getByRole('link',{name:'Televisores',exact:true}).getAttribute('href'), '/catalogo?categoria=Televisores');
+    assert.equal(await nav.locator('a[href="/catalogo"]').count(), 1);
+    assert.equal(await stub.locator('a[href*="categoria="]').count(), 0);
     assert.ok(await stub.locator('.opening-bone').first().isVisible());
     assert.equal(await page.getByText(/Cargando catálogo/i).count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -60,6 +65,10 @@ try {
     productWait.release();
     await stub.getByText(expectedBanners[0], {exact:true}).filter({visible:true}).waitFor(timeout);
     assert.ok(await stub.locator('.opening-bone').first().isVisible());
+    assert.equal(await nav.getByRole('link',{name:'Televisores',exact:true}).getAttribute('href'), '/catalogo?categoria=Televisores');
+    if (!products.products.some(p => p.cat === 'Estufa')) {
+      assert.equal(await nav.getByRole('link',{name:'Estufa',exact:true}).count(), 0);
+    }
     const previewHero=stub.locator(mobile ? '.mobile-hero' : '.desktop-hero');
     const earlyHref=await previewHero.getByRole('link',{name:'Ver producto'}).getAttribute('href');
     visualWait.release();

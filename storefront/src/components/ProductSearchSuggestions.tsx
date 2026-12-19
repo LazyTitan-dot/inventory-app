@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { Product } from '../data/contracts';
 import { productSearchMatches } from '../data/product-search';
+import { commercialMoney } from '../data/commercial/contract';
 import { productPath } from '../integration/product-links';
 
 type SearchMode = 'desktop' | 'iphone';
@@ -9,14 +10,15 @@ type Entry = { product: Product; href: string };
 export function useProductSearchSuggestions(
   products: readonly Product[], query: string,
   openProduct: (id: string) => void, submit: () => void, closeMobile: () => void,
+  candidates: readonly Product[] = products,
 ) {
   const id = React.useId();
   const [focused, setFocused] = React.useState<SearchMode | null>(null);
   const [highlight, setHighlight] = React.useState(-1);
-  const matches = React.useMemo(() => productSearchMatches(products, query).flatMap((product): Entry[] => {
+  const matches = React.useMemo(() => productSearchMatches(candidates, query).flatMap((product): Entry[] => {
     const href = productPath(product, products);
     return href ? [{ product, href }] : [];
-  }), [products, query]);
+  }), [candidates, products, query]);
   React.useEffect(() => setHighlight(-1), [query]);
   const choose = (item: Entry) => {
     setFocused(null);
@@ -68,7 +70,7 @@ export function useProductSearchSuggestions(
         const title = product.name.replace(/\s*·\s*Nuevo$/i, '');
         const variant = product.variantName?.split('·').map((value) => value.trim()).filter((value) =>
           value && !/^nuevo$/i.test(value) && !title.toLowerCase().includes(value.toLowerCase())).join(' · ');
-        const price = 'RD$ ' + new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(product.price);
+        const price = commercialMoney(product.priceMinor ?? Math.round(product.price * 100));
         return <li key={product.id} role="presentation">
           <a id={listId(mode) + '-' + i} role="option" aria-selected={i === highlight} href={href} tabIndex={-1}
             onMouseDown={(event) => { if (event.button === 0 && !event.ctrlKey && !event.metaKey) event.preventDefault(); }}

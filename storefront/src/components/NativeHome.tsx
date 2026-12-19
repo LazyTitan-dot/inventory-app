@@ -14,6 +14,8 @@ import type { Mode, Route, SessionSnapshot } from '../integration/controller';
 import { homeItems, homeRoute } from '../integration/home-model';
 import type { NativeDispatch } from '../integration/shop-actions';
 import { productPath } from '../integration/product-links';
+import { catalogImage } from '../integration/catalog-image';
+import { revealRailFocus } from '../integration/catalog-focus';
 
 
 const editorialSlides = [
@@ -71,14 +73,15 @@ function ProductHero({ mobile, slide, campaign }: { mobile: boolean; slide: Link
   </>;
 }
 
-export function RotatingHero({mobile,managed,open,route,productHeroes}:{mobile:boolean;managed:readonly LiveBanner[];open:(item:Campaign)=>void;route:(r:Route,v?:string)=>void;productHeroes:readonly LinkedHero[]}) {
+export function RotatingHero({mobile,managed,open,route,productHeroes,catalog}:{catalog:readonly Product[];mobile:boolean;managed:readonly LiveBanner[];open:(item:Campaign)=>void;route:(r:Route,v?:string)=>void;productHeroes:readonly LinkedHero[]}) {
   const [index,setIndex]=React.useState(0);
   const [paused,setPaused]=React.useState(false);
   const [reduced,setReduced]=React.useState(false);
   const controls=React.useRef<HTMLDivElement>(null);
   // The public campaign feed is ordered and only includes campaigns active now.
   const slideTitles = [...managed.map((item) => item.title), ...productHeroes.map((item) => item.data.title)];
-  const count=slideTitles.length || editorialSlides.length+1;
+  const slides = editorialSlides.filter(slide => catalog.some(p => p.cat === slide.category));
+  const count = slideTitles.length || slides.length + 1;
   const activeIndex=index%count;
   React.useEffect(()=>{
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -88,7 +91,7 @@ export function RotatingHero({mobile,managed,open,route,productHeroes}:{mobile:b
     return ()=>media.removeEventListener('change',sync);
   },[]);
   React.useEffect(()=>{
-    if(paused||reduced)return;
+    if(paused||reduced||count===1)return;
     const timer=window.setInterval(()=>{
       const section=controls.current?.parentElement;
       if(!section||document.hidden||section.getClientRects().length===0)return;
@@ -126,7 +129,7 @@ export function RotatingHero({mobile,managed,open,route,productHeroes}:{mobile:b
       section.removeEventListener('touchcancel',cancel);
     };
   },[mobile,count]);
-  const slide=slideTitles.length===0&&activeIndex>0?editorialSlides[activeIndex-1]:undefined;
+  const slide=slideTitles.length===0&&activeIndex>0?slides[activeIndex-1]:undefined;
   const art=slide&&<img src={slide.asset} alt="" className={mobile?'hero-image editorial-slide-image':'editorial-slide-image'}/>;
   const campaign=managed[activeIndex];
   const productSlide=productHeroes[activeIndex-managed.length];
@@ -140,6 +143,7 @@ export function RotatingHero({mobile,managed,open,route,productHeroes}:{mobile:b
       : slide
         ? <><div className={mobile?'mobile-hero-copy':'desktop-hero-copy'}><h2>{slide.title}</h2><p>{slide.subtitle}</p><div className="hero-actions"><button type="button" className="actionprimary" onClick={()=>route('category',slide.category)}>Explorar productos <Icon name="chevron-right"/></button></div></div>{mobile?art:<div className="desktop-hero-art editorial-slide-art">{art}</div>}</>
         : <EditorialHero mobile={mobile} route={route}/>;
+  if (count === 1) return current;
   return <>{current}<div ref={controls} className="commercial-hero-controls" role="group" aria-label="Banners comerciales">
     {Array.from({length:count},(_,i)=><button key={i} type="button" aria-label={'Banner '+(i+1)+' de '+count+(slideTitles[i]?': '+slideTitles[i]:'')} aria-current={i===activeIndex?'true':undefined} onClick={()=>setIndex(i)}><span className={'commercial-dot'+(i===activeIndex?' active':'')}/></button>)}
     <button type="button" className="commercial-play" aria-label={reduced?'Carrusel detenido por preferencia de movimiento':paused?'Reproducir banners':'Pausar banners'} aria-pressed={paused||reduced} disabled={reduced} onClick={()=>setPaused(v=>!v)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">{paused||reduced?<path d="M6 3.5 16 10 6 16.5Z"/>:<><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></>}</svg></button>
@@ -263,6 +267,7 @@ export function resolveHomeHeroes(catalog: readonly Product[], campaigns: React.
   return { managed, productHeroes: campaigns?.managedPrincipal ? [] : productHeroes };
 }
 interface HomeProps {
+  active: boolean;
   tree: ShellNode[];
   products: HomeProduct[];
   catalog: Product[];
@@ -272,7 +277,7 @@ interface HomeProps {
   onRoute: (route: Route, value?: string) => void;
   onAdd: (id: string) => string;
 }
-export function NativeHome({ tree, products, catalog, root, mode, session, onRoute, onAdd }: HomeProps) {
+export function NativeHome({ active, tree, products, catalog, root, mode, session, onRoute, onAdd }: HomeProps) {
   const [term, setTerm] = React.useState('');
   const mobileSearch = useMobileHeaderSearch(root, mode === 'iphone');
   const suggestions = useProductSearchSuggestions(
@@ -289,7 +294,7 @@ export function NativeHome({ tree, products, catalog, root, mode, session, onRou
     const timer = window.setTimeout(() => setCartAnnouncement(null), 3400);
     return () => window.clearTimeout(timer);
   }, [cartAnnouncement]);
-  const featured = homeItems(products, term);
+  const featured = homeItems(products, term, catalog);
   const featuredCategories = Array.from(new Set(featured.map((item) => item.cat).filter(Boolean)));
   const effectiveFeaturedCategory = featuredCategories.includes(featuredCategory) ? featuredCategory : 'Todos';
   const featuredMatches = featured.filter((item) => effectiveFeaturedCategory === 'Todos' || item.cat === effectiveFeaturedCategory);
@@ -364,9 +369,10 @@ export function NativeHome({ tree, products, catalog, root, mode, session, onRou
       ));
     }
     if (cls === 'editorial-utility') return <UtilityBar key={i} />;
-    if (cls === 'editorial-promo-slot') return <EditorialPromos key={i} />;
-    if (cls === 'mobile-category') return <div className="mobile-category" key={i}>{cards.map(c=><button type="button" key={c.name} onClick={()=>route('category',c.name)}><span className="cat-icon"><img src={c.image} alt="" /></span>{c.label}</button>)}</div>;
-    if (cls === 'desktop-nav')
+    if (cls === 'editorial-promo-slot') return <EditorialPromos key={i} catalog={catalog} />;
+    if (cls === 'mobile-category') return <div className="mobile-category" onFocus={revealRailFocus} key={i}>{cards.map(c=><button type="button" key={c.name} onClick={()=>route('category',c.name)}><span className="cat-icon"><img src={catalogImage(c.image, 192)} alt="" loading="lazy" decoding="async" /></span>{c.label}</button>)}</div>;
+    if (cls === 'desktop-nav') {
+      props.onFocus = revealRailFocus;
       children.push(
         ...categories.map((c) => (
           <button key={c} onClick={() => route('category', c)}>
@@ -375,10 +381,13 @@ export function NativeHome({ tree, products, catalog, root, mode, session, onRou
           </button>
         )),
       );
+    }
     if ('data-count' in p) children = [String(session.count)];
     if (id === 'desktopHero' || id === 'mobileHero') {
+      // The inactive home portal stays mounted while the shopper browses.
+      if (!active || (id === 'mobileHero') !== (mode === 'iphone')) return null;
       children = campaigns
-        ? [<RotatingHero key="hero" managed={managed} productHeroes={productHeroes} mobile={id === 'mobileHero'} open={open} route={route} />]
+        ? [<RotatingHero key="hero" catalog={catalog} managed={managed} productHeroes={productHeroes} mobile={id === 'mobileHero'} open={open} route={route} />]
         : [<div key="browse" className={id === 'mobileHero' ? 'mobile-hero-copy' : 'desktop-hero-copy'}>
             <h2>Tecnología y hogar, a tu alcance.</h2>
             <div className="hero-actions"><a className="actionprimary product-hero-link" href="/catalogo">Ver catálogo <Icon name="chevron-right" /></a></div>
@@ -428,7 +437,7 @@ export function NativeHome({ tree, products, catalog, root, mode, session, onRou
           <BrandCarousel
             key={brands.join('|')}
             names={brands}
-            onBrand={(name) => route('search', name)}
+            onBrand={(name) => route('brand', name)}
           />,
         );
     }

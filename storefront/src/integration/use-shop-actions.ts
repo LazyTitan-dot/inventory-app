@@ -233,9 +233,10 @@ export function useShopActions(o: ShopActionOptions) {
       syncLocation();
       return;
     }
-    send({ type: 'filter-reset' });
+    if (kind !== 'catalog-search') send({ type: 'filter-reset' });
     if (kind === 'category') send({ type: 'category', category: value || 'Todos', draft: false });
-    if (kind === 'search') send({ type: 'filter-patch', patch: { search: value || '' } });
+    if (kind === 'brand' && value) send({ type: 'filter-patch', patch: { brands: [value] } });
+    if (kind === 'search' || kind === 'catalog-search') send({ type: 'filter-patch', patch: { search: value || '' } });
     if (kind === 'ofertas') send({ type: 'filter-patch', patch: { offers: true } });
     filters();
     syncLocation();

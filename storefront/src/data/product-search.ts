@@ -1,9 +1,23 @@
 import type { Product } from './contracts';
 
+// Keep product codes intact. Only split a number from a recognized unit,
+// so AC122CE and U8000H still work as model searches.
 export function normalizedProductSearch(input: string): string {
   return input.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/(\d)[,.](?=\d{3}(?:\D|$))/g, '$1')
-    .replace(/[^a-z0-9]+/g, ' ').trim();
+    .replace(/\b(\d{1,3})\s+(\d{3})(?=\s*btu\b)/g, '$1$2')
+    .replace(/\b(\d+)\s*["″”]/g, '$1 pulgada ')
+    .replace(/\b(\d+)(gb|tb|btu|hz|mp|kg|v|pulg(?:adas?)?|pies?)\b/g, '$1 $2')
+    .replace(/\ba\/c\b/g, 'aire')
+    .replace(/[^a-z0-9]+/g, ' ').trim()
+    .replace(/\b(?:refrigerador(?:a|es|as)?|frigorificos?|neveras)\b/g, 'nevera')
+    .replace(/\b(?:tvs?|televisores|television(?:es)?|teles?)\b/g, 'televisor')
+    .replace(/\b(?:pulg|pulgadas|inch|inches)\b/g, 'pulgada')
+    .replace(/\b(?:telefonos?|movil(?:es)?|celulares|smartphones?)\b/g, 'celular')
+    .replace(/\baires?(?: acondicionados?)?\b/g, 'aire')
+    .replace(/\b(?:lavaplatos|lavavajilla|fregaplatos)\b/g, 'lavavajillas')
+    .replace(/\b(?:freezers?|frizer(?:es)?|congeladores)\b/g, 'congelador')
+    .replace(/\b(secadora|lavadora)s\b/g, '$1');
 }
 
 function searchable(p: Product) {
@@ -12,36 +26,43 @@ function searchable(p: Product) {
   );
 }
 
-export function productMatchesSearch(product: Product, query: string): boolean {
-  const tokens = normalizedProductSearch(query).split(' ').filter(Boolean);
-  if (!tokens.length) return true;
-  const words = searchable(product).split(' ');
-  // A shared TV description may list every size. Prefer the actual variant's
-  // own title/label for screen sizes, so 55 does not suggest 50 or 65.
-  const tv = normalizedProductSearch(product.cat).includes('televisor');
-  const variantSizes = Array.from(
-    [product.variantName, product.name].filter(Boolean).join(' ').matchAll(/\b(\d{2,3})\s*(?:["″”]|pulgadas?\b)/gi),
-    (match) => match[1],
-  );
-  return tokens.every((token) => {
-    if (/^\d+$/.test(token)) {
-      if (tv && variantSizes.length && Number(token) >= 19 && Number(token) <= 120)
-        return variantSizes.includes(token);
-      return words.includes(token);
-    }
-    return words.some((word) => word.includes(token));
+function matches(product: Product, text: string, tokens: readonly string[]): boolean {
+  const words = text.split(' ');
+  // A shared TV description may list every size. Use the actual variant
+  // first, then the title, never a sibling size in the common description.
+  const tvSize = normalizedProductSearch(product.cat) === 'televisor'
+    ? normalizedProductSearch([product.variantName, product.name].join(' ')).match(/\b(\d{2,3}) pulgada\b/)?.[1]
+    : undefined;
+  return tokens.every((token, i) => {
+    // "Aire" is also the ending of "Frigidaire".
+    if (token === 'aire') return words.includes(token);
+    if (!/^\d+$/.test(token)) return words.some((word) => word.includes(token));
+    const unit = tokens[i + 1];
+    if (tvSize && unit === 'pulgada') return token === tvSize;
+    // Do not match e.g. "iPhone 14 GB" to "iPhone 14 · 128 GB".
+    if (/^(gb|tb|btu|hz|mp|kg|v|pulgada|pies?)$/.test(unit))
+      return words.some((word, j) => word === token && words[j + 1] === unit);
+    if (tvSize && Number(token) >= 19 && Number(token) <= 120) return token === tvSize;
+    return words.includes(token);
   });
+}
+
+export function productMatchesSearch(product: Product, query: string): boolean {
+  const norm = normalizedProductSearch(query);
+  return !norm || matches(product, searchable(product), norm.split(' '));
 }
 
 export function productSearchMatches(products: readonly Product[], query: string, limit = 5): Product[] {
   const norm = normalizedProductSearch(query);
   if (norm.length < 2) return [];
-  return products.filter((product) => productMatchesSearch(product, norm))
-    .sort((a, b) => {
-      const rank = (p: Product) => {
-        const title = normalizedProductSearch(`${p.brand} ${p.name}`);
-        return Number(title.startsWith(norm)) * 3 + Number(searchable(p).includes(norm)) * 2 + Number(p.available);
-      };
-      return rank(b) - rank(a);
-    }).slice(0, limit);
+  const tokens = norm.split(' ');
+  return products.flatMap((product) => {
+    const text = searchable(product);
+    if (!matches(product, text, tokens)) return [];
+    const model = normalizedProductSearch(product.model ?? '');
+    const title = normalizedProductSearch(`${product.brand} ${product.name}`);
+    const rank = Number(model === norm) * 8 + Number(title.startsWith(norm)) * 3
+      + Number(text.includes(norm)) * 2 + Number(product.available);
+    return [{ product, rank }];
+  }).sort((a, b) => b.rank - a.rank).slice(0, limit).map(({ product }) => product);
 }
