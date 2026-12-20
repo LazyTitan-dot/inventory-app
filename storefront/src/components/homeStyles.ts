@@ -145,6 +145,7 @@ to {opacity:1;}
 .alt-hero.custom > img {width:72%;left:auto;object-fit:contain;}
 .alt-hero.custom strong {max-width:none;-webkit-line-clamp:3;}
 .campaign-cover {position:absolute;right:0;inset-block:0;height:100%;width:56%;object-fit:contain;mask-image:linear-gradient(to right,transparent,#000 30%);}
+.campaign-cover[src="/editorial/hero.png"] {mask-image:linear-gradient(to right,transparent 6%,#000 35%);}
 .hero-copy.custom-copy {width:48%;}
 .hero-copy.custom-copy .hero-title {font-size:clamp(24px,2.8vw,39px);line-height:1.12;}
 .hero-copy.custom-copy .hero-spec {font-size:clamp(13px,1.1vw,16px);}
