@@ -1,11 +1,17 @@
 import * as React from 'react';
 
 type Photo = { src: string; index: number };
-type Frame = Photo & { failed?: boolean };
+type Frame = Photo & { failed?: boolean; preview?: boolean };
 
 /** Keep the previous photo in place until the requested original has decoded. */
-export function ViewerPhoto({ src, index, title }: Photo & { title: string }) {
-  const [frames, setFrames] = React.useState<Frame[]>([]);
+export function ViewerPhoto({ src, index, title, preview }: Photo & { title: string; preview?: string }) {
+  // On a slow connection, show the rendition already visible in the gallery
+  // until the original decodes. Never reuse a previous variant's photograph.
+  const [frames, setFrames] = React.useState<Frame[]>(() => {
+    if (!preview) return [];
+    const url = new URL(preview);
+    return url.origin === location.origin && url.pathname === src && url.search ? [{ src: preview, index, preview: true }] : [];
+  });
   const current = frames.at(-1);
   const loading = current?.src !== src;
   const pending = React.useRef<HTMLImageElement>(null);
@@ -37,9 +43,9 @@ export function ViewerPhoto({ src, index, title }: Photo & { title: string }) {
       ? <span key={frame.src} role="status">No se pudo cargar la imagen.</span>
       : <img key={frame.src} src={frame.src} draggable={false}
           ref={frame === request ? pending : null}
-          id={frame === current ? 'viewerImage' : undefined}
+          id={frame === current && !frame.preview ? 'viewerImage' : undefined}
           alt={frame === current ? title + ' — imagen ' + (frame.index + 1) : ''}
-          className={frame === request ? 'viewer-pending' : frame === current ? 'viewer-current' : ''}
+          className={frame.preview ? 'viewer-preview' : frame === request ? 'viewer-pending' : frame === current ? 'viewer-current' : ''}
           style={frame === current ? { '--slide': direction + '%' } as React.CSSProperties : undefined}
           onAnimationEnd={() => {
             if (frame === current && frames.length > 1) setFrames(state => state === frames ? [frame] : state);

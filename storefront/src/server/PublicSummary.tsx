@@ -2,7 +2,8 @@ import type { CommercialVariant } from '../data/commercial/contract';
 import { commercialMoney } from '../data/commercial/contract';
 import { brandedPurchaseName, productFacts } from '../data/product-facts';
 import { productPublication } from '../data/product-publication';
-import { catalogImage } from '../integration/catalog-image';
+import { isHisenseUltra } from '../data/hisense-ultra';
+import { coverFraming, detailImage } from '../integration/catalog-image';
 import { catalogOptions } from '../integration/catalog-facets';
 import { productPath, variantPath } from '../integration/product-links';
 import { selectProducts } from '../integration/shop-actions';
@@ -38,12 +39,13 @@ export function PublicCatalog({ products, query }: Props & { query: string }) {
 export function PublicProduct({ p, products }: Props & { p: CommercialVariant }) {
   const item = productPublication(p, products);
   const facts = productFacts(p);
+  const scale = coverFraming(p.id, p.img)?.detail ?? (isHisenseUltra(p) ? 1.12 : undefined);
   const siblings = products.filter(other => other.productId === p.productId && other.id !== p.id);
   return <article className="public-product">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: item.json }} />
     <a className="public-back" href="/catalogo">Volver al catálogo</a>
     <div className="public-summary">
-      <img loading="lazy" src={catalogImage(p.img, 640)} alt={item.name} width={480} height={400} />
+      <img {...detailImage(p.img, scale)} fetchPriority="high" alt={item.name} width={480} height={400} />
       <div>
         <h1>{item.name}</h1>
         <p className="public-price">{commercialMoney(p.priceMinor)}</p>

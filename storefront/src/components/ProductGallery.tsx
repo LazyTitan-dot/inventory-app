@@ -1,11 +1,18 @@
 import * as React from 'react';
 import { Expand, Heart } from 'lucide-react';
 import { ActionButton } from './NativeEvents';
-import { catalogImage } from '../integration/catalog-image';
+import { catalogImage, detailImage } from '../integration/catalog-image';
 import { ScreenTV, crystalFront } from './ScreenTV';
 
 function Photo({ src, alt, scale, thumbnail }: { src: string; alt: string; scale?: number; thumbnail?: boolean }) {
-  const art = <img src={thumbnail ? catalogImage(src, 192) : src} alt={alt} draggable={false} style={scale ? { scale } : undefined} />;
+  const [retry, setRetry] = React.useState(false);
+  const candidates = thumbnail ? { src: catalogImage(src, 192) } :
+    retry ? { src: catalogImage(src, 384) } : detailImage(src, scale);
+  // A failed rendition gets one smaller, publication-checked alternative.
+  // Replacing the node avoids intermediate WebKit requests while the
+  // responsive attributes are removed on a failed image.
+  const art = <img key={retry ? 'retry' : 'primary'} {...candidates} alt={alt} draggable={false} style={scale ? { scale } : undefined}
+    onError={!thumbnail && !retry && candidates.src !== src ? () => setRetry(true) : undefined} />;
   return src === crystalFront
     ? <span className="pd-tv"><ScreenTV>{art}</ScreenTV></span>
     : art;
@@ -68,7 +75,7 @@ export function ProductGallery({
             }
           }}>
           <span className="pd-art" data-front={photo === crystalFront}>
-            <Photo src={photo} alt={title + ' — fotografía'} scale={view === 0 ? scale : undefined} />
+            <Photo key={photo} src={photo} alt={title + ' — fotografía'} scale={view === 0 ? scale : undefined} />
           </span>
           <span className="pd-icon pd-expand"><Expand size={18} /></span>
         </ActionButton>

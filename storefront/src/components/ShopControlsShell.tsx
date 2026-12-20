@@ -20,7 +20,7 @@ import { listingStyles } from './listingStyles';
 
 export function ShopControlsShell(options: ShopActionOptions) {
   const { store, products, session, root } = options;
-  const { dispatch, shell, viewer } = useShopActions(options);
+  const { dispatch, shell, viewer, preview } = useShopActions(options);
   const { state, flow } = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
   const sessionState = React.useSyncExternalStore(session.subscribe, session.read);
   const list = React.useMemo(() => selectProducts(products, state), [products, state]);
@@ -133,7 +133,7 @@ export function ShopControlsShell(options: ShopActionOptions) {
             disabled={!flow.galleryView} onClick={() => browser.navigate(-1)}><ChevronLeft/></button>
           <div id="viewerCanvas" {...mobile ? {} : browser.viewerEvents}
             className={'viewer-canvas' + (mobile ? ' touch-zoom-canvas' : (zoomed ? ' zoomed' : '') + (browser.dragging ? ' is-mouse-dragging' : ''))}>
-            <ViewerPhoto src={images[flow.galleryView]} index={flow.galleryView} title={current.name}/>
+            <ViewerPhoto preview={preview} src={images[flow.galleryView]} index={flow.galleryView} title={current.name}/>
           </div>
           <button id="viewerNext" className="viewer-btn viewer-arrow" aria-label="Imagen siguiente"
             disabled={flow.galleryView >= images.length - 1} onClick={() => browser.navigate(1)}><ChevronRight/></button>

@@ -2,13 +2,12 @@ import {
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Heart, Minus, Plus, ShoppingCart, Trash2, Truck,
 } from 'lucide-react';
 import { brandedPurchaseName, purchaseName } from '../data/product-facts';
-import { cardImage } from '../integration/catalog-image';
+import { cardImage, coverFraming } from '../integration/catalog-image';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { checkoutStyles } from './checkoutStyles';
 import { WebOrderForm, type CheckoutStage, validOrderLines } from './WebOrderForm';
 import { ActionButton } from './NativeEvents';
-import { coverFraming } from './NativeCatalog';
 import { commercialMoney } from '../data/commercial/contract';
 import { CheckoutDraftContext, checkoutFulfillment, checkoutLocation } from './CheckoutDraft';
 import { fulfillmentOptions, orderWhatsApp, paymentLabel, responseByWhatsApp, storeWhatsApp } from './orderFulfillment';

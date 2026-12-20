@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { enhancedContent, type Enhanced } from '../data/enhanced';
+import { detailImage } from '../integration/catalog-image';
 import { editorialMediaFor } from '../data/story-media';
 
 const css = `
@@ -341,7 +342,7 @@ export function EnhancedDescription({ product: p }: { product: Product }) {
     if (editorial?.theme === 'samsung' && !dedicated) return null;
     return (
     <div className={hero ? 'sl-frame sl-hero' : 'sl-frame sl-picture' + (dedicated ? ' sl-original-art' : '')}>
-      <img src={dedicated ?? images[index]} loading="lazy" decoding="async"
+      <img {...detailImage(dedicated ?? images[index], zoom, true)} loading="lazy" decoding="async"
         style={dedicated ? undefined : { transform: 'scale(' + zoom + ')' }}
         alt={hero ? p.brand + ' ' + p.name : editorial?.theme === 'samsung' ? (asset?.endsWith('crystal-4k.webp') ? 'Ilustración del procesador Crystal 4K' : 'Pantalla de inicio de One UI Tizen') : ''} onError={() => dedicated ? lose(dedicated) : setContent(null)} />
     </div>

@@ -46,9 +46,21 @@ async function exercise(browser, mobile, reduced) {
   const canvas = dialog.locator('#viewerCanvas');
   const active = canvas.locator('#viewerImage');
   const zoom = dialog.locator('#viewerZoom');
+  // Hold the original to simulate a slow connection. The enlarged gallery
+  // should show the decoded product rendition immediately, without a blank frame.
+  await open.locator('img').evaluate(img => img.decode());
+  let resume;
+  const held = new Promise(resolve => { resume = resolve; });
+  await page.route(origin + images[0], async route => { await held; await route.fallback(); }, { times: 1 });
   await open.click();
+  const preview = canvas.locator('.viewer-preview');
+  await expect(preview).toBeVisible();
+  assert.equal(await preview.evaluate(img => img.currentSrc), await open.locator('img').evaluate(img => img.currentSrc));
+  await expect(canvas.locator('.viewer-photo')).toHaveAttribute('aria-busy', 'true');
+  resume();
   await expect(active).toHaveAttribute('src', images[0]);
   await expect(active).toHaveCSS('opacity', '1');
+  await expect(preview).toHaveCount(0);
   await expect(dialog.locator('#viewerClose')).toBeFocused();
 
   // Pause the second decode even when the product detail has cached the same source.

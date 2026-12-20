@@ -27,6 +27,7 @@ export type ShopActionOptions = {
 export function useShopActions(o: ShopActionOptions) {
   const { root, viewport, store, products, session, route, onApi } = o;
   const [viewer, setViewer] = React.useState(false);
+  const [preview, setPreview] = React.useState<string>();
   // The shareable URL trims whitespace. Preserve the in-progress search
   // only for the first route after remount, never on browser history changes.
   const searchDraft = React.useRef(session.read().searchDraft);
@@ -175,8 +176,10 @@ export function useShopActions(o: ShopActionOptions) {
   const openViewer = (source: HTMLElement | null) => {
     if (!flow().currentProduct) return;
     viewerOrigin.current = source;
+    const image = source?.querySelector('img');
     commit(() => {
       patch({ viewerZoomed: false });
+      setPreview(image?.naturalWidth ? image.currentSrc : undefined);
       setViewer(true);
     });
   };
@@ -462,5 +465,5 @@ export function useShopActions(o: ShopActionOptions) {
     stepViewer,
     zoom: () => patch({ viewerZoomed: !flow().viewerZoomed }),
   };
-  return { dispatch, viewer, shell };
+  return { dispatch, viewer, preview, shell };
 }

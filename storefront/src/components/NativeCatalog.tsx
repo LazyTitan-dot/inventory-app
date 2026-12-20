@@ -8,7 +8,7 @@ import { productDetailStyles } from './productDetailStyles';
 import { ScreenTV, crystalFront } from './ScreenTV';
 import { astraCardStyles } from './astraCardStyles';
 import { productPaymentTerms } from './orderFulfillment';
-import { cardImage, catalogImage } from '../integration/catalog-image';
+import { cardImage, catalogImage, coverFraming } from '../integration/catalog-image';
 import { DeferredImage } from './DeferredImage';
 import { HisenseMeasurements, HisenseRoomGuide, HisenseUltraDetails } from './HisenseUltraDetails';
 import { isHisenseUltra } from '../data/hisense-ultra';
@@ -62,23 +62,6 @@ export function Icon({
       <use href={'#' + name} />
     </svg>
   );
-}
-// Keep each original cover and apply only presentation-specific framing.
-// The full-screen gallery deliberately bypasses these rules.
-type CoverFraming = { image: string; crop: 'blue' | 'burgundy'; catalog: number; featured: number; mobileFeatured: number; detail: number };
-const cardCoverFraming: ReadonlyMap<string, CoverFraming> = new Map([
-  ['481663ec-27d7-4bcf-b374-180b463ca8f5', {
-    crop: 'blue', catalog: 2.4, featured: 2.45, mobileFeatured: 2.35, detail: 2.45,
-    image: '/api/catalog/v1/media/02da9c8a-0cef-5193-4660-e7ad7eb305c7',
-  }],
-  ['ea906094-1f0a-43f8-9ca0-f1c9eedc68b9', {
-    crop: 'burgundy', catalog: 1.5, featured: 1.55, mobileFeatured: 1.55, detail: 1.55,
-    image: '/api/catalog/v1/media/f372e4de-ea91-9f69-df3d-e3ea10ed70f8',
-  }],
-]);
-export function coverFraming(id: string, src: string) {
-  const framing = cardCoverFraming.get(id);
-  return framing?.image === src ? framing : undefined;
 }
 // Keep informative published conditions like “Nuevo y sellado” and “Usado A+”.
 export function cardName(name: string) {
