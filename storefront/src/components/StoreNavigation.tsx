@@ -3,6 +3,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, Heart, House, LayoutGrid, Menu,
 import type { Mode, Route } from '../integration/controller';
 import type { Product } from '../data/contracts';
 import { categoryCards } from '../data/editorial';
+import { productMatchesSearch } from '../data/product-search';
+import { recordStoreEvent } from '../integration/metrics';
 import { CategoryIcon } from './HomeCategoryIcon';
 import { useProductSearchSuggestions } from './ProductSearchSuggestions';
 
@@ -57,7 +59,14 @@ export function StoreHeader({ mode, products, candidates, query, onQuery, catego
   const close = () => setPanel(null);
   const leave = () => { input.current?.blur(); setExpanded(false); close(); };
   const go = (kind: Route, value?: string) => { leave(); route(kind, value); };
-  const submit = () => go(category && !compact ? 'catalog-search' : 'search', query.trim());
+  const submit = () => {
+    const term = query.trim();
+    // Count submitted searches only. Catalog candidates already reflect the filters.
+    if (term && !(candidates ?? products).some(product => productMatchesSearch(product, term))) {
+      recordStoreEvent('zero_results');
+    }
+    go(category && !compact ? 'catalog-search' : 'search', term);
+  };
   const suggestions = useProductSearchSuggestions(products, query, id => go('detail', id), submit, leave, candidates);
   React.useEffect(() => { if (expanded) input.current?.focus(); }, [expanded]);
   const search = !compact || expanded;

@@ -49,6 +49,7 @@ try {
     const orderData = [];
     let revised = false;
     page.on('pageerror', err => errors.push(err.message));
+    await page.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
     await page.route('**/*', async (r) => {
       if (r.request().method() === 'GET') {
         if (!r.request().url().startsWith(origin+'/')) return r.continue();

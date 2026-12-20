@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { initialSession, reduceSession, makeSessionPort } from './session-model';
 import type { Session, SessionPort } from './session-model';
+import { recordStoreEvent } from './metrics';
 export type SessionBridge = SessionPort & { subscribe: (fn: () => void) => () => void };
 export function useStoreSession(seed?: Session, saveCart?: (cart: Session['cart']) => void) {
   const [state, setState] = useState(() => seed ?? initialSession());
@@ -16,8 +17,11 @@ export function useStoreSession(seed?: Session, saveCart?: (cart: Session['cart'
           const next = reduceSession(current.current, a);
           if (next !== current.current) {
             const cartChanged = next.cart !== current.current.cart;
+            // One transition per newly added variant, regardless of units.
+            const added = a.type === 'cart-set' && !current.current.cart.has(a.id);
             current.current = next;
             if (cartChanged) persist.current?.(next.cart);
+            if (added) recordStoreEvent('add_to_cart');
             setState(next);
             listeners.current.forEach((fn) => fn());
           }

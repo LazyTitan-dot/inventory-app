@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { Product } from '../data/contracts';
 import { createOrderAttempt, readOrderReference, type OrderItem, type OrderInput } from '../integration/order-attempt';
 import type { Fulfillment, Payment } from './orderFulfillment';
+import { recordStoreEvent } from '../integration/metrics';
 
 type Receipt = {
   id: string;
@@ -94,6 +95,7 @@ export function useOrders(
         outstanding.current = [];
         setReceipt({ id: result.id, ...submitted.current });
         submitted.current = null;
+        recordStoreEvent('order_received');
         break;
       case 'limited':
         setError('Hay demasiadas solicitudes. Inténtalo más tarde.');

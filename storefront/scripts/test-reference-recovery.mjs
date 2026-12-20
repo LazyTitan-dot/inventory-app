@@ -38,6 +38,7 @@ async function test(browser, width, acknowledged) {
   const errors = [];
   let withdrawn = false;
   await context.routeWebSocket('**/*', socket => socket.close());
+  await context.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
   await context.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());

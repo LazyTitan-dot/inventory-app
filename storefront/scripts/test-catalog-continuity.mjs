@@ -41,6 +41,7 @@ async function setup(ctx, initialContent) {
   const feed = { products: inventory(), productStatus: 200, contentStatus: initialContent, campaigns: [] };
   const errors = [];
   await ctx.routeWebSocket('**/*', ws => ws.close());
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
   await ctx.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     if (url.origin === origin && req.method() === 'GET') {

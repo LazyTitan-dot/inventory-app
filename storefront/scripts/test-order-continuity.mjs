@@ -52,6 +52,7 @@ async function test(browser, width, scenario) {
   // Install routes before creating the tab. Only the local document and static assets
   // can reach a server. Orders, reads, images and response timing belong to this test.
   await context.routeWebSocket('**/*', socket => socket.close());
+  await context.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }));
   await context.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
