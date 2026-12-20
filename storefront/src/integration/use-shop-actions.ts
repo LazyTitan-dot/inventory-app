@@ -121,21 +121,29 @@ export function useShopActions(o: ShopActionOptions) {
     syncLocation();
     scrollTop();
   };
+  // The search bar blurs before routing and the home portal is hidden once
+  // we navigate. Keep direct links and catalog revalidation free of autofocus.
+  const initialRevision = React.useRef(session.read().revision);
+  const shouldFocusPage = () => !!root.activeElement || session.read().revision !== initialRevision.current;
   const openDetail = (id: string, origin: string) => {
     const product = products.find((p) => p.id === id);
     if (!product) return;
+    const transferFocus = shouldFocusPage();
     if (flow().commerceActive) exitCommerce();
     commit(() =>
       send({ type: 'detail-open', product, origin, scroll: readScroll() }),
     );
     syncLocation();
     scrollTop();
+    if (transferFocus) focus('.pdp-title');
   };
   const openCommerce = (step = 'cart') => {
+    const transferFocus = shouldFocusPage();
     back(false);
     commit(() => send({ type: 'commerce-open', step }));
     syncLocation();
     scrollTop();
+    if (transferFocus) focus('.checkout-shell h1');
   };
   const toggle = (id: string) =>
     session.dispatch({ type: 'favorite', id, selected: !session.read().favorites.has(id) });
@@ -159,8 +167,10 @@ export function useShopActions(o: ShopActionOptions) {
     focus('#openMobileFilters');
   };
   const checkout = (a: CheckoutAction) => {
-    if (a === 'catalog') exitCommerce();
-    else if (a === 'cart') openCommerce();
+    if (a === 'catalog') {
+      exitCommerce();
+      focus('.listing-top h1');
+    } else if (a === 'cart') openCommerce();
   };
   const openViewer = (source: HTMLElement | null) => {
     if (!flow().currentProduct) return;
@@ -234,6 +244,7 @@ export function useShopActions(o: ShopActionOptions) {
     if (kind === 'search' || kind === 'catalog-search') send({ type: 'filter-patch', patch: { search: value || '' } });
     if (kind === 'ofertas') send({ type: 'filter-patch', patch: { offers: true } });
     scrollTop();
+    if (shouldFocusPage()) focus('.listing-top h1');
     syncLocation();
   };
   React.useEffect(() => {
@@ -355,12 +366,17 @@ export function useShopActions(o: ShopActionOptions) {
         });
         return;
       case 'filter-remove':
-        send({ type: 'filter-remove', key: action.key });
-        return;
       case 'filter-reset':
-        send({ type: 'filter-reset' });
+        commit(() => send(action));
+        focus('.listing-top h1');
+        scrollTop();
         return;
-      case 'favorite':
+      case 'favorite': {
+        const row = source.closest('.saved-item');
+        if (row && root.activeElement === source) {
+          const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+          (neighbor?.querySelector('button') ?? q('#closeConcept'))?.focus();
+        }
         toggle(action.id);
         toast(
           session.read().favorites.has(action.id)
@@ -368,6 +384,7 @@ export function useShopActions(o: ShopActionOptions) {
             : 'Eliminado de favoritos',
         );
         return;
+      }
       case 'product':
         openDetail(action.id, source.closest('.phone') ? 'mobile' : 'desktop');
         return;
@@ -423,9 +440,21 @@ export function useShopActions(o: ShopActionOptions) {
       case 'cart-quantity':
         cartSet(action.id, changeQuantity(session.read().cart.get(action.id) || 1, action.delta));
         return;
-      case 'cart-remove':
-        session.dispatch({ type: 'cart-delete', id: action.id });
+      case 'cart-remove': {
+        const row = source.closest('li');
+        const neighbor = row?.nextElementSibling ?? row?.previousElementSibling;
+        const wasFocused = root.activeElement === source;
+        commit(() => session.dispatch({ type: 'cart-delete', id: action.id }));
+        if (wasFocused) {
+          const next = neighbor?.querySelector<HTMLButtonElement>('button:enabled');
+          if (next?.isConnected) next.focus();
+          else {
+            scrollTop();
+            focus('.checkout-shell h1');
+          }
+        }
         return;
+      }
     }
   };
   const shell = {

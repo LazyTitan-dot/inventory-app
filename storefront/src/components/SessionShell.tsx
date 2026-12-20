@@ -145,12 +145,14 @@ export function SessionShell(options: ShellOptions) {
           id="home"
           ref={homeEl}
           hidden={state.route !== 'home'}
-          aria-label="Homepage S-mart Living"
+          role="group"
+          aria-label="Inicio de S-Mart Living"
         />
         <div
           id="shop"
           ref={shopEl}
-          aria-label="Tienda S-mart Living"
+          role="group"
+          aria-label="Tienda S-Mart Living"
           hidden={state.route === 'home'}
         />
       </main>

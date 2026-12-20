@@ -91,6 +91,7 @@ export function CatalogListing({ products, list, favorites, state, draft }: {
   const dispatch = React.useContext(NativeEvents)!;
   const mobile = state.mode === 'iphone';
   const mode = mobile ? 'mobile' : 'desktop';
+  const grid = React.useRef<HTMLDivElement>(null);
   const active = chips(state);
   const draftState = draft ? { ...state, ...draft } : state;
   const panel = <Filters key={draftState.minimum + '-' + draftState.budget} state={draftState} products={products} mobile={mobile}
@@ -99,9 +100,14 @@ export function CatalogListing({ products, list, favorites, state, draft }: {
   React.useEffect(() => { if (!mobile && state.sheet) close(); }, [mobile, state.sheet]);
   return <div id={mode + 'CatalogPage'} className="astra-wrap catalog-listing">
     <div className="listing-top">
-      <h1>{state.search.trim() ? 'Resultados' : state.cat === 'Todos' ? 'Catálogo' : state.cat}
+      <h1 tabIndex={-1}>{state.search.trim() ? 'Resultados' : state.cat === 'Todos' ? 'Catálogo' : state.cat}
         <span data-result-count="" aria-live="polite">{list.length} {list.length === 1 ? 'artículo' : 'artículos'}</span>
       </h1>
+      {list.length > 0 && <button type="button" className="skip-products" onClick={() => {
+        const link = grid.current?.querySelector<HTMLAnchorElement>('[data-card-product] .ac-title a');
+        link?.focus({ preventScroll: true });
+        link?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }}>Saltar a productos</button>}
       <div className="list-tools">
         <ActionButton type="button" id="openMobileFilters" className="filter-launch" action={{type:'shop-sheet',action:'open'}}>
           <SlidersHorizontal size={17}/>Filtros
@@ -132,7 +138,7 @@ export function CatalogListing({ products, list, favorites, state, draft }: {
             data-remove={key} action={{type:'filter-remove',key}}>{name} <X size={14}/></ActionButton>)}
           <ActionButton type="button" className="clear-all" data-reset="" action={{type:'filter-reset'}}>Limpiar todo</ActionButton>
         </div>}
-        <div id={mode + 'CatalogGrid'}>
+        <div ref={grid} id={mode + 'CatalogGrid'}>
           <CatalogCards products={products} items={list} favorites={favorites} frameCatalogCovers view={state.view === 'grid' ? 'grid' : 'list'}/>
         </div>
         {!list.length && <div className="no-items" id={mode + 'Empty'}>

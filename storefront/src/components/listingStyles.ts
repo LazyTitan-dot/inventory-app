@@ -16,6 +16,19 @@ export const listingStyles = `
   display: flex;
   align-items: center;
 }
+.listing-top .skip-products {
+  position: absolute;
+  z-index: 5;
+  padding: 12px 16px;
+  min-height: 44px;
+  color: white;
+  background: #034fc4;
+  border-radius: 8px;
+}
+.skip-products:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 .listing-top {
   justify-content: space-between;
   min-height: 90px;

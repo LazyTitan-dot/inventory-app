@@ -218,7 +218,7 @@ export function Commerce({ lines, subtotal, favorites }: {
     const scroller = window.matchMedia('(max-width: 830px)').matches
       ? window : title.current?.closest('.shop-viewport');
     scroller?.scrollTo({ top: 0, behavior: 'instant' });
-  }, [stage, receipt]);
+  }, [stage, receipt, recoveredReference]);
   const summary = <OrderSummary lines={lines} count={count} total={total} stage={checkout ? current : null}
     busy={busy} start={() => go(0)} />;
   return (
@@ -298,7 +298,7 @@ export function Commerce({ lines, subtotal, favorites }: {
             <WhatsAppButton receipt message={orderWhatsApp([], '', {
               step: pendingReference ? 'unresolved' : 'recovered', id: reference,
             })} />
-            {!pendingReference && <button type="button" className="co-link" onClick={order.dismiss}>Cerrar confirmación</button>}
+            {!pendingReference && <button type="button" className="co-link" onClick={() => { go(null); order.dismiss(); }}>Cerrar confirmación</button>}
             <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="co-next">
               Ver catálogo <ChevronRight size={19} />
             </ActionButton>
@@ -306,7 +306,7 @@ export function Commerce({ lines, subtotal, favorites }: {
         ) : !lines.length ? (
           <div className="basket-empty">
             <span><ShoppingCart size={42} strokeWidth={1.7} /></span>
-            <h1>Tu carrito está vacío</h1>
+            <h1 ref={title} tabIndex={-1}>Tu carrito está vacío</h1>
             <p>Explora el catálogo y añade los productos que te interesan.</p>
             <ActionButton action={{ type: 'checkout', action: 'catalog' }} className="co-next">
               Ver catálogo <ChevronRight size={19} />
