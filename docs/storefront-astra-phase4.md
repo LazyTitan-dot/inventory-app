@@ -38,3 +38,9 @@ Se alternaron las compilaciones locales en Chromium a 390 px y densidad 3×, con
 | Catálogo | 2,31 s | 1,97 s |
 
 El documento inicial comprimido creció entre 10,7 y 11,3 kB porque contiene los productos públicos. Se evitó una segunda petición desde el navegador. Los tiempos del catálogo se solapan entre versiones y varían con la red. Las mediciones son de laboratorio y la reducción de bytes corresponde solo a las imágenes de catálogo de la muestra antes de ampliar.
+
+## Cierre de la fase 4
+
+La versión de producción `5ba1037` superó 84 comprobaciones generales y 76 de navegación, GPS simulado y recuperación de referencias. Se verificaron las 60 variantes y los doce originales ampliados coincidieron con la fase 3. Las pruebas de producción fueron de solo lectura, sin pedidos reales ni mensajes enviados.
+
+El propietario confirmó que las pruebas físicas en iPhone y Windows pasaron. **Fase 4 cerrada.** Esta versión queda como referencia para verificar la conexión del dominio propio sin cambiar la presentación ni el proceso de compra.
