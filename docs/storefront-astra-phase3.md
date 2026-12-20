@@ -63,3 +63,9 @@ Se revisaron 270 estados a 320, 390, 430 y 1440 px, mitad en modo claro y mitad 
 Las cuatro capturas de referencia de producto coincidieron byte por byte con la fase 2.6 en WebKit móvil a 320, 390 y 430 px y en Chromium de escritorio a 1440 px. No se sustituyeron las referencias originales. En la comparación general cambiaron el contenido inicial del catálogo, algunos estados de foco y controles dinámicos, incluidas las referencias sintéticas de los recibos.
 
 También pasaron 22 estados de diseño equivalentes al 200 % de zoom y 44 controles de movimiento y foco. Se acepta técnicamente la versión para publicación. La comprobación física de la fase 2.6 no sustituye la aceptación visual de la fase 3. Se recomienda comprobar «TV 55», el cambio de tamaño y el regreso a la tarjeta en Windows, y la continuidad de precio y variante en Safari del iPhone. No hace falta enviar un pedido ni un mensaje.
+
+## Cierre de la fase 3
+
+El despliegue de `668746b` en la tienda de producción superó 84 controles generales y 76 de navegación, ubicación simulada y recuperación de referencia. Se verificaron los enlaces, precios, existencias y datos estructurados de las 60 variantes. Se inspeccionaron 14 borradores de WhatsApp sin enviar mensajes ni crear pedidos reales. Los dos eventos de prueba del 20 de diciembre de 2026 a las 00:13 UTC correspondieron a una búsqueda sin resultados y una incorporación al carrito.
+
+El propietario confirmó que la revisión física en iPhone y Windows pasó. **Fase 3 cerrada.** Se conserva esta versión como referencia visual y funcional para la fase 4. La breve ventana observada desde el despliegue todavía no permite establecer tendencias de compra.
