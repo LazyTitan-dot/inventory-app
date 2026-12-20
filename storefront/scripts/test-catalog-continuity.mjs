@@ -2,6 +2,7 @@
 // Uses the repository's @playwright/test dependency. No real product, media or order API calls.
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
+import { useSyntheticCatalog } from './synthetic-catalog.mjs';
 
 const server = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 assert.match(server, /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/?$/, 'Loopback origin required');
@@ -73,6 +74,7 @@ async function setup(ctx, initialContent) {
     errors.push('Blocked ' + req.method() + ' ' + path);
     return route.abort();
   });
+  await useSyntheticCatalog(ctx, origin);
   const page = await ctx.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror', e => errors.push(e.message));

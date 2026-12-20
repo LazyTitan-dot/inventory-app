@@ -1,5 +1,5 @@
 import { Storefront } from '../../src/components/Storefront';
-import { publicCatalog } from '../../src/server/public-catalog';
+import { initialCatalog, publicCatalog } from '../../src/server/public-catalog';
 import { PublicCatalog } from '../../src/server/PublicSummary';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ export default async function CatalogPage({ searchParams }: Props) {
   }
   // A failed first read must leave the interactive retry path available.
   const products = await publicCatalog().catch(() => null);
-  return <Storefront catalog>
+  return <Storefront catalog initial={initialCatalog(products)}>
     {products ? <PublicCatalog products={products} query={query.toString()} /> :
       <section className="opening-error">
         <h1>Catálogo</h1>

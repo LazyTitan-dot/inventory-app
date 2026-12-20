@@ -1,6 +1,7 @@
 // Run against the isolated local build. All orders are intercepted, even on failure.
 import assert from 'node:assert/strict';
 import { chromium, webkit, expect as baseExpect } from '@playwright/test';
+import { useSyntheticCatalog } from './synthetic-catalog.mjs';
 
 const target = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 assert.ok(/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/?$/.test(target), 'Loopback origin required');
@@ -66,6 +67,7 @@ async function test(browser, width) {
       || url.pathname.startsWith('/_next/static/')) return route.continue();
     return route.abort();
   });
+  await useSyntheticCatalog(context, origin);
 
   try {
     const page = await context.newPage();

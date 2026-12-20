@@ -22,6 +22,7 @@ import { CampaignContext, readCampaigns, type Campaigns } from '../data/commerci
 import { inStockCampaigns } from '../data/commercial/content';
 interface Props {
   children?: React.ReactNode;
+  initial?: CommercialSnapshot;
   catalog?: boolean;
   productSlug?: string;
   read: () => Promise<CommercialSnapshot>;
@@ -31,7 +32,7 @@ interface Current {
   revision: number;
   seed?: Session;
 }
-export function CommercialSession({ read, catalog = false, productSlug, children }: Props) {
+export function CommercialSession({ read, catalog = false, productSlug, initial: pageCatalog, children }: Props) {
   const [current, setCurrent] = React.useState<Current | null>(null),
     [failed, setFailed] = React.useState(false),
     [notice, setNotice] = React.useState('');
@@ -72,6 +73,9 @@ export function CommercialSession({ read, catalog = false, productSlug, children
       failedLast = false;
     let inFlight: Promise<void> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Only the first mount can use the server's fresh snapshot. Every focus,
+    // reconnect, conflict and retry reads publication again, even after failure.
+    let firstRead = true;
     const update = async (review = false): Promise<void> => {
       // A 409 requires a fresh read started after the rejection, even if a
       // background request is already in flight.
@@ -80,9 +84,11 @@ export function CommercialSession({ read, catalog = false, productSlug, children
       return inFlight ??= runUpdate(review);
     };
     const runUpdate = async (review: boolean) => {
+      const fromPage = firstRead && !review && pageCatalog && performance.now() < REVALIDATE_MS;
+      firstRead = false;
       try {
         void promotions.refresh();
-        const data = validateSnapshot(await read());
+        const data = validateSnapshot(await (fromPage ? pageCatalog : read()));
         if (!active) return;
         if (review || !latest.current || failedLast || !sameCatalog(latest.current.data, data)) {
           const previous = session.current?.read() ?? saved.current;
@@ -153,7 +159,8 @@ export function CommercialSession({ read, catalog = false, productSlug, children
         inFlight = undefined;
         if (active) {
           clearTimeout(timer);
-          timer = setTimeout(update, REVALIDATE_MS);
+          const elapsed = fromPage ? performance.now() : 0;
+          timer = setTimeout(update, Math.max(0, REVALIDATE_MS - elapsed));
         }
       }
     };
@@ -162,6 +169,7 @@ export function CommercialSession({ read, catalog = false, productSlug, children
       if (document.visibilityState === 'visible') void update();
     };
     window.addEventListener('focus', focus);
+    window.addEventListener('online', focus);
     document.addEventListener('visibilitychange', focus);
     void update();
     return () => {
@@ -169,10 +177,11 @@ export function CommercialSession({ read, catalog = false, productSlug, children
       promotions.cancel();
       clearTimeout(timer);
       window.removeEventListener('focus', focus);
+      window.removeEventListener('online', focus);
       document.removeEventListener('visibilitychange', focus);
       refresh.current = async () => {};
     };
-  }, [read, catalog, productSlug]);
+  }, [read, catalog, productSlug, pageCatalog]);
   const liveCampaigns = campaigns && current ? inStockCampaigns(campaigns, current.data.products) : null;
   const showShell = !failed && !shellError && current;
   return (

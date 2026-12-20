@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit, expect as baseExpect } from '@playwright/test';
+import { useSyntheticCatalog } from './synthetic-catalog.mjs';
 
 const target = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 assert.ok(/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/?$/.test(target), 'Loopback origin required');
@@ -79,6 +80,7 @@ async function test(browser, width, scenario) {
     }
     return route.abort();
   });
+  await useSyntheticCatalog(context, origin);
 
   const page = await context.newPage();
   // Capture the editable WhatsApp draft without opening or sending it.

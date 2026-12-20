@@ -1,6 +1,7 @@
 // Run after "npm run build" with a local storefront server and the root Playwright dependency.
 import assert from 'node:assert/strict';
 import { chromium, expect, webkit } from '@playwright/test';
+import { useSyntheticCatalog } from './synthetic-catalog.mjs';
 
 const origin = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/, 'Loopback origin required');
@@ -37,6 +38,7 @@ async function exercise(browser, mobile, reduced) {
     errors.push('Blocked ' + req.method() + ' ' + path);
     return route.abort();
   });
+  await useSyntheticCatalog(page, origin);
   await page.goto(origin + '/catalogo', { waitUntil: 'domcontentloaded' });
   await page.locator('[data-card-product]:visible').first().click();
   const open = page.locator('[data-pdp-zoom]:visible');

@@ -1,6 +1,7 @@
 // Run against a local production build. Catalog reads and order submissions are intercepted.
 import assert from 'node:assert/strict';
 import { chromium, webkit, expect } from '@playwright/test';
+import { useSyntheticCatalog } from './synthetic-catalog.mjs';
 
 const host = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
 assert.match(host, /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/, 'Loopback origin required');
@@ -43,6 +44,7 @@ async function check(browser, width) {
     errors.push('Blocked ' + req.method() + ' ' + path);
     return route.abort();
   });
+  await useSyntheticCatalog(ctx, origin);
   try {
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
