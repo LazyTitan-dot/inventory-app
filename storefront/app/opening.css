@@ -72,3 +72,25 @@
 }
 /* Keep the opening visible and interactive until both live portals commit. */
 #frames[data-first-paint="pending"] {position:fixed;inset:0;visibility:hidden;pointer-events:none}
+
+/* Links and product information while the interactive shop starts, and
+   for readers without JavaScript. Keep the opening shell's own scroll. */
+.public-catalog,.public-product {padding:24px 0 40px;overflow-wrap:anywhere}
+.store-opening :is(.public-catalog,.public-product) h1 {
+  margin:0 0 20px;font:800 clamp(23px,3vw,32px)/1.25 Jakarta,Inter,sans-serif;letter-spacing:-.045em
+}
+.public-catalog ul {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  list-style:none;gap:14px;padding:0;margin:0 0 16px
+}
+.public-catalog li a,.public-summary {background:white;border-radius:16px;border:1px solid var(--line);padding:20px}
+.public-catalog li a {display:flex;flex-direction:column;gap:7px;height:100%;font-weight:650}
+.public-catalog strong {margin-top:auto;padding-top:10px;color:var(--deep);font-size:19px}
+.public-catalog small {font-weight:500;font-size:14px}
+.public-catalog li a:hover {border-color:var(--blue)}
+.store-opening a:focus-visible {outline:3px solid #0079d0;outline-offset:2px}
+.public-back,.public-summary nav a {display:flex;align-items:center;min-height:44px;color:#034fc4;font-weight:600}
+.public-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.public-summary img {object-fit:contain;max-height:45vh;height:auto;margin:auto}
+.public-summary p {margin:12px 0}
+.public-price {font-size:26px;font-weight:750;color:var(--deep)}

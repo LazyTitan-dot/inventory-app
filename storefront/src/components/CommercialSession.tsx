@@ -14,12 +14,14 @@ import type { CommercialSnapshot } from '../data/commercial/contract';
 import { validateSnapshot } from '../data/commercial/repository';
 import { commercialPayloads } from '../data/commercial/payload';
 import { sameCatalog, reconcileSession, REVALIDATE_MS } from '../data/commercial/revalidation';
+import { ActivePublication } from './ActivePublication';
 import { SessionShell } from './SessionShell';
 import { StorefrontOpening } from './StorefrontOpening';
 import { productAtPath } from '../integration/product-links';
 import { CampaignContext, readCampaigns, type Campaigns } from '../data/commercial/campaigns';
 import { inStockCampaigns } from '../data/commercial/content';
 interface Props {
+  children?: React.ReactNode;
   catalog?: boolean;
   productSlug?: string;
   read: () => Promise<CommercialSnapshot>;
@@ -29,7 +31,7 @@ interface Current {
   revision: number;
   seed?: Session;
 }
-export function CommercialSession({ read, catalog = false, productSlug }: Props) {
+export function CommercialSession({ read, catalog = false, productSlug, children }: Props) {
   const [current, setCurrent] = React.useState<Current | null>(null),
     [failed, setFailed] = React.useState(false),
     [notice, setNotice] = React.useState('');
@@ -183,10 +185,11 @@ export function CommercialSession({ read, catalog = false, productSlug }: Props)
           campaigns={liveCampaigns}
           error={failed || shellError}
           retry={() => shellError ? window.location.reload() : refresh.current()}
-        />
+        >{children}</StorefrontOpening>
       )}
       {showShell && (
         <>
+          {painted && <ActivePublication products={current.data.products} />}
           {notice && painted && !order.receipt && (
             <aside role="status" className="store-notice">
               <span>{notice}</span> <button type="button" onClick={() => setNotice('')}>Cerrar</button>

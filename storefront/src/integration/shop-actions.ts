@@ -49,7 +49,7 @@ export const normalize = (v: unknown) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
-export function selectProducts(products: readonly Product[], f: Filters) {
+export function selectProducts<T extends Product>(products: readonly T[], f: Filters) {
   const activeFacets = facetKeys.filter((key) => f.facets?.[key]);
   const result = products.filter((p) => {
     const specs = activeFacets.length ? productFacets(p) : {};

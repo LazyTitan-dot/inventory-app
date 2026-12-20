@@ -4,7 +4,7 @@ import { CommercialSession } from './CommercialSession';
 const readCommercial = () => new HttpCommercialRepository().snapshot();
 export function Storefront({
   catalog = false,
-  productSlug,
-}: { catalog?: boolean; productSlug?: string } = {}) {
-  return <CommercialSession read={readCommercial} catalog={catalog} productSlug={productSlug} />;
+  productSlug, children,
+}: { catalog?: boolean; productSlug?: string; children?: React.ReactNode } = {}) {
+  return <CommercialSession read={readCommercial} catalog={catalog} productSlug={productSlug}>{children}</CommercialSession>;
 }

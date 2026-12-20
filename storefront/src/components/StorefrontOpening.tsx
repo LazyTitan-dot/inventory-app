@@ -7,6 +7,7 @@ import { HomeCategories } from './HomeEditorial';
 import { campaignStyles } from './homeStyles';
 
 type Props = {
+  children?: React.ReactNode;
   catalog?: boolean;
   product?: boolean;
   products?: Product[];
@@ -21,7 +22,7 @@ function Bones({ variant, count }: { variant: string; count: number }) {
   </div>;
 }
 
-export function StorefrontOpening({ catalog, product, products, campaigns, error, retry }: Props) {
+export function StorefrontOpening({ catalog, product, products, campaigns, error, retry, children }: Props) {
   const home = !catalog && !product;
   const [mobile, setMobile] = useState<boolean>();
   useEffect(() => {
@@ -70,7 +71,7 @@ export function StorefrontOpening({ catalog, product, products, campaigns, error
         <h1>No pudimos conectar con el catálogo</h1>
         <p>Intenta de nuevo para ver los productos actualizados.</p>
         <button type="button" onClick={retry}>Reintentar</button>
-      </section> : <section className="opening-products" aria-busy="true">
+      </section> : children ?? <section className="opening-products" aria-busy="true">
         {home && <div className="section-head"><h2>Destacados</h2>
           <a className="home-link" href="/catalogo">Ver catálogo <ChevronRight size={17} /></a>
         </div>}
