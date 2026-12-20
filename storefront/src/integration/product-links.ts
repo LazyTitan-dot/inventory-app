@@ -1,5 +1,18 @@
 import type { Product } from '../data/contracts';
-export const storeOrigin = 'https://s-mart-living-storefront.vercel.app';
+
+// Public links must agree in server HTML and the browser, even when a
+// customer returns to a saved cart using the original Vercel address.
+export function publicStoreOrigin(configured?: string) {
+  if (!configured) return 'https://s-mart-living-storefront.vercel.app';
+  const url = new URL(configured);
+  if (url.protocol !== 'https:' || url.port || !url.hostname.includes('.') ||
+      (configured !== url.origin && configured !== url.origin + '/')) {
+    throw new Error('NEXT_PUBLIC_STOREFRONT_ORIGIN must be a lowercase HTTPS origin without a path');
+  }
+  return url.origin;
+}
+
+export const storeOrigin = publicStoreOrigin(process.env.NEXT_PUBLIC_STOREFRONT_ORIGIN);
 export const validSlug = (slug: string) => slug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 export function productPath(p: Product, products: readonly Product[] = []): string | null {
   return variantPath(p, products.some(other => other.id !== p.id && other.slug === p.slug));

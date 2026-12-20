@@ -1,9 +1,10 @@
 // Run against a running built Storefront. Only intercept GETs; never submit an order.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { storeOrigin } from '../src/integration/product-links.ts';
 
 const origin = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4195';
-const source = process.env.TEST_CATALOG_ORIGIN || 'https://s-mart-living-storefront.vercel.app';
+const source = process.env.TEST_CATALOG_ORIGIN || storeOrigin;
 const data = async (kind) => {
   const response = await fetch(source + '/api/catalog/v1/' + kind, { signal: AbortSignal.timeout(25000) });
   assert.equal(response.status, 200);

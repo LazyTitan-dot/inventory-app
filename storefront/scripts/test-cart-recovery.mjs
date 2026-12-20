@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { catalogWidths } from '../src/integration/catalog-image.ts';
+import { storeOrigin as publicOrigin } from '../src/integration/product-links.ts';
 
 const origin = process.env.TEST_STORE_ORIGIN || 'http://127.0.0.1:4188';
-const publicOrigin = 'https://s-mart-living-storefront.vercel.app';
 const displayed = process.env.TEST_CHECKOUT_PRODUCT === '18';
 const slug = displayed ? 'p-98b211d2-5489-4a5d-a229-9d8013ca3dc6' : 'p-ba83cab3-7764-4107-a82d-126c29d58e53';
 const id = displayed ? 'ea906094-1f0a-43f8-9ca0-f1c9eedc68b9' : '481663ec-27d7-4bcf-b374-180b463ca8f5';
