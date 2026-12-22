@@ -4,7 +4,7 @@
  * page is encoded as a 2x-resolution JPEG; no customer data leaves the device.
  * A small PDF 1.4 image writer avoids adding a network-loaded dependency.
  */
-const PAGE_W = 595, PAGE_H = 842, SCALE = 2, MARGIN = 25;
+const PAGE_W = 595, PAGE_H = 842, SCALE = 2, MARGIN = 32;
 const utf8 = new TextEncoder();
 const bytes = (s: string) => utf8.encode(s);
 
@@ -69,7 +69,8 @@ function jpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   }, 'image/jpeg', .94));
 }
 
-export async function createReceiptPdf(receipt: HTMLElement, number: string): Promise<Blob> {
+export async function createReceiptPdf(receipt: HTMLElement, number: string, kind: 'sale' | 'purchase'): Promise<Blob> {
+  const purchase = kind === 'purchase';
   const logo = receipt.querySelector<HTMLImageElement>('.sales-receipt-logo');
   if (!logo) throw new Error('Receipt logo missing');
   await logo.decode();
@@ -86,11 +87,18 @@ export async function createReceiptPdf(receipt: HTMLElement, number: string): Pr
   // change the actual sale, tax record, or the dark-mode document on screen.
   const printText = (element: Element | null | undefined) =>
     element?.querySelector('.receipt-print-only')?.textContent?.trim() || displayed(element);
-  const title = displayed(heading.querySelector('h2')) || 'Recibo de venta';
+  const title = displayed(heading.querySelector('h2')) || (purchase ? 'Orden de compra' : 'Recibo de venta');
   const date = displayed(heading.querySelector('p')) || number;
-  const status = displayed(heading.querySelector('.badge')) || 'Completada';
+  const status = displayed(heading.querySelector('.badge')) || (purchase ? '' : 'Completada');
   const contacts = Array.from(contact.children).slice(0, 2).map(group =>
     Array.from(group.children).map(displayed).filter(Boolean));
+  const issuer = purchase ? Array.from(heading.querySelectorAll('small')).map(displayed).join(' · ') : '';
+  const context = purchase ? Array.from(receipt.querySelectorAll('.commerce-inline-note p')).map(displayed) : [];
+  const progress = purchase ? receipt.querySelector('.purchase-order-progress') : null;
+  const metrics = Array.from(progress?.querySelectorAll('.purchase-progress-metrics > div') ?? []).map(metric => ({
+    label: displayed(metric.querySelector('span')),
+    count: displayed(metric.querySelector('strong')),
+  }));
   const itemRows = Array.from(table.querySelectorAll('tbody tr')).map(row => {
     const cells = Array.from(row.children);
     const meta = displayed(cells[0]?.querySelector('.commerce-table-meta'));
@@ -100,20 +108,25 @@ export async function createReceiptPdf(receipt: HTMLElement, number: string): Pr
       title: displayed(cells[0]?.querySelector('strong')) || 'Artículo',
       detail: parts.join(' · ') || meta,
       reference,
-      warranty: Array.from(cells[0]?.querySelectorAll('small') || [])
-        .map(displayed).filter(value => value && !value.includes('Sin vínculo') &&
+      serials: Array.from(cells[0]?.querySelectorAll('.receipt-serial-number') || []).map(displayed),
+      warranty: Array.from(cells[0]?.querySelectorAll('small:not(.receipt-serial-number)') || [])
+        .map(displayed).filter(value => value && (purchase || !value.includes('Sin vínculo')) &&
           value !== displayed(cells[0]?.querySelector('.commerce-table-meta'))).join(' · '),
       quantity: printText(cells[1]),
-      unit: printText(cells[2]),
-      amount: printText(cells[3]),
+      received: purchase ? Array.from(cells[2]?.children ?? []).map(displayed).join(' · ') : '',
+      unit: printText(cells.at(-2)),
+      amount: printText(cells.at(-1)),
     };
   });
   const totalRows = Array.from(totals.children)
     .filter(element => !element.classList.contains('receipt-tax-row'))
     .map(element => Array.from(element.children).map(printText));
-  const notes = Array.from(receipt.querySelectorAll('.commerce-document-notes p:not(.sales-screen-footer)'))
-    .map(displayed).filter(Boolean).join('\n');
-  const footer = displayed(receipt.querySelector('.sales-print-footer')) ||
+  const noteGroup = receipt.querySelector('.commerce-document-notes');
+  const noteLabel = displayed(noteGroup?.querySelector('strong'));
+  const notes = Array.from(noteGroup?.querySelectorAll('p:not(.sales-screen-footer, .order-footer)') || [])
+    .map(displayed).filter(Boolean);
+  const disclaimer = notes.pop() || '';
+  const footer = displayed(receipt.querySelector('.sales-print-footer, .order-footer')) ||
     'Gracias por su compra. Conserve este recibo.';
 
   const canvas = document.createElement('canvas');
@@ -125,313 +138,302 @@ export async function createReceiptPdf(receipt: HTMLElement, number: string): Pr
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = 'top';
 
-  const navy = '#0b2753';
-  const cyan = '#0b9dd8';
-  const ink = '#162b48';
-  const muted = '#526982';
-  const rule = '#c2ddef';
-  const contentWidth = PAGE_W - 2 * MARGIN;
-  const contentEnd = MARGIN + contentWidth;
-  const bottom = PAGE_H - 50;
-  const tableEdges = [MARGIN, MARGIN + contentWidth * .46, MARGIN + contentWidth * .56,
-    MARGIN + contentWidth * .79, contentEnd];
+  const navy = '#102b48';
+  const ink = '#193651';
+  const muted = '#48647b';
+  const teal = '#006889';
+  const rule = '#cddfe9';
+  const right = PAGE_W - MARGIN;
+  const width = right - MARGIN;
+  const contentTop = 132;
+  const bottom = PAGE_H - 65;
+  const pageSpace = bottom - contentTop;
   const images: Uint8Array[] = [];
-  let y = MARGIN, page = 0;
-  let tableStarted = false;
-  let tableTop = 0;
+  let y = 0;
 
-  function linesFor(value: string, font: string, width: number) {
-    ctx.font = font;
-    return wrapped(ctx, value, width).filter(Boolean);
-  }
-  function drawLines(lines: string[], x: number, top: number, font: string,
-    color: string, lineHeight = 14, align: CanvasTextAlign = 'left') {
-    ctx.font = font;
+  // Load the same face as the app before measuring. Offline devices can
+  // still print with the system fallback if the local font is unavailable.
+  const font = (size: number, weight = 550) =>
+    `${weight} ${size}px "Pulso Manrope", Arial, sans-serif`;
+  await document.fonts.load(font(12)).catch(() => undefined);
+  const body = font(11);
+  const small = font(10);
+  const label = font(9.5, 800);
+  const subhead = font(13, 800);
+  type TextLine = { value: string; face: string; color: string; height: number };
+  const rows = (value: string, max: number, face = body, color = ink, height = 16): TextLine[] => {
+    ctx.font = face;
+    return wrapped(ctx, value, max).filter(Boolean).map(text => ({ value: text, face, color, height }));
+  };
+  const depth = (lines: TextLine[]) => lines.reduce((sum, item) => sum + item.height, 0);
+
+  function text(value: string, x: number, top: number, face: string, color: string,
+    align: CanvasTextAlign = 'left', max = width) {
     ctx.fillStyle = color;
+    ctx.font = face;
     ctx.textAlign = align;
-    lines.forEach((line, i) => ctx.fillText(line, x, top + i * lineHeight));
-    ctx.textAlign = 'left';
+    ctx.fillText(value, x, top, max);
   }
-  function rounded(x: number, top: number, width: number, height: number,
-    radius: number, color: string, stroke?: string) {
-    ctx.beginPath();
-    ctx.roundRect(x, top, width, height, radius);
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.4; ctx.stroke(); }
-  }
-  function line(x1: number, y1: number, x2: number, y2: number, color = rule, width = 1) {
-    ctx.strokeStyle = color; ctx.lineWidth = width;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-  }
-
-  // Glossy vector details are drawn anew for every receipt, without reusing
-  // the sample image's text or customer data.
-  function topRibbon() {
-    ctx.save();
-    const cyanGrad = ctx.createLinearGradient(PAGE_W - 210, 0, PAGE_W, 85);
-    cyanGrad.addColorStop(0, '#1cceff'); cyanGrad.addColorStop(.6, '#00aeeb');
-    cyanGrad.addColorStop(1, '#0272c4');
-    ctx.fillStyle = cyanGrad; ctx.beginPath();
-    ctx.moveTo(PAGE_W - 211, 0);
-    ctx.bezierCurveTo(PAGE_W - 126, 7, PAGE_W - 43, 32, PAGE_W, 86);
-    ctx.lineTo(PAGE_W, 0); ctx.closePath(); ctx.fill();
-
-    const darkGrad = ctx.createLinearGradient(PAGE_W - 180, 0, PAGE_W - 10, 60);
-    darkGrad.addColorStop(0, '#235d9f'); darkGrad.addColorStop(.20, '#102f64');
-    darkGrad.addColorStop(.56, '#061b44'); darkGrad.addColorStop(.80, '#173e7b');
-    darkGrad.addColorStop(1, '#04102e');
-    ctx.fillStyle = darkGrad; ctx.beginPath();
-    ctx.moveTo(PAGE_W - 181, 0);
-    ctx.bezierCurveTo(PAGE_W - 116, 5, PAGE_W - 32, 23, PAGE_W, 64);
-    ctx.lineTo(PAGE_W, 0); ctx.closePath(); ctx.fill();
-
-    const highlight = ctx.createLinearGradient(PAGE_W - 168, 0, PAGE_W, 69);
-    highlight.addColorStop(0, '#aeefff'); highlight.addColorStop(.5, '#f8ffff');
-    highlight.addColorStop(1, '#08cdff');
-    ctx.strokeStyle = highlight; ctx.lineWidth = 2.4; ctx.beginPath();
-    ctx.moveTo(PAGE_W - 181, 0);
-    ctx.bezierCurveTo(PAGE_W - 116, 5, PAGE_W - 32, 23, PAGE_W + 1, 64);
-    ctx.stroke(); ctx.restore();
-  }
-  function bottomRibbon() {
-    ctx.save();
-    const cyanGrad = ctx.createLinearGradient(0, PAGE_H - 55, PAGE_W, PAGE_H);
-    cyanGrad.addColorStop(0, '#00befe'); cyanGrad.addColorStop(.50, '#0098de');
-    cyanGrad.addColorStop(1, '#11c4fb');
-    ctx.fillStyle = cyanGrad; ctx.beginPath();
-    ctx.moveTo(0, PAGE_H - 46);
-    ctx.bezierCurveTo(125, PAGE_H + 2, 380, PAGE_H - 3, PAGE_W, PAGE_H - 7);
-    ctx.lineTo(PAGE_W, PAGE_H); ctx.lineTo(0, PAGE_H);
-    ctx.closePath(); ctx.fill();
-
-    const darkGrad = ctx.createLinearGradient(0, PAGE_H - 20, PAGE_W, PAGE_H);
-    darkGrad.addColorStop(0, '#061838'); darkGrad.addColorStop(.36, '#16427c');
-    darkGrad.addColorStop(.7, '#061738'); darkGrad.addColorStop(1, '#0a2d5e');
-    ctx.fillStyle = darkGrad; ctx.beginPath();
-    ctx.moveTo(0, PAGE_H - 17);
-    ctx.bezierCurveTo(134, PAGE_H + 7, 388, PAGE_H + 1, PAGE_W, PAGE_H - 1);
-    ctx.lineTo(PAGE_W, PAGE_H); ctx.lineTo(0, PAGE_H);
-    ctx.closePath(); ctx.fill();
-
-    ctx.strokeStyle = '#e4faff'; ctx.lineWidth = 2.4; ctx.beginPath();
-    ctx.moveTo(0, PAGE_H - 37);
-    ctx.bezierCurveTo(128, PAGE_H - 2, 379, PAGE_H - 5, PAGE_W, PAGE_H - 6);
-    ctx.stroke(); ctx.restore();
-  }
-  function glossBand(x: number, top: number, width: number, height: number, radius: number) {
-    ctx.save(); ctx.beginPath(); ctx.roundRect(x, top, width, height, radius); ctx.clip();
-    const base = ctx.createLinearGradient(0, top, 0, top + height);
-    base.addColorStop(0, '#071d47'); base.addColorStop(.2, '#20538d');
-    base.addColorStop(.52, '#0c326b'); base.addColorStop(1, '#061641');
-    ctx.fillStyle = base; ctx.fillRect(x, top, width, height);
-    const sheen = ctx.createLinearGradient(x, top, x + width, top + height);
-    sheen.addColorStop(0, 'rgba(255,255,255,.05)');
-    sheen.addColorStop(.40, 'rgba(208,244,255,.26)');
-    sheen.addColorStop(.7, 'rgba(240,250,255,.045)');
-    sheen.addColorStop(1, 'rgba(215,249,255,.10)');
-    ctx.fillStyle = sheen; ctx.beginPath();
-    ctx.moveTo(x - 4, top + height * .55);
-    ctx.bezierCurveTo(x + width * .25, top - height * .45,
-      x + width * .53, top + height * .91, x + width + 4, top + height * .17);
-    ctx.lineTo(x + width + 4, top); ctx.lineTo(x - 4, top);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(170,239,255,.36)'; ctx.lineWidth = .9; ctx.beginPath();
-    ctx.moveTo(x, top + 1); ctx.lineTo(x + width, top + 1); ctx.stroke();
-    ctx.restore();
-  }
-  function closeTable() {
-    if (!tableStarted) return;
-    ctx.strokeStyle = navy; ctx.lineWidth = 1.4; ctx.beginPath();
-    ctx.roundRect(MARGIN + .7, tableTop + .7, contentWidth - 1.4,
-      Math.max(1, y - tableTop - 1.4), 8);
-    ctx.stroke(); tableStarted = false;
-  }
-  function beginPage() {
-    page++;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
-    topRibbon();
-
-    const logoScale = Math.min(208 / receiptLogo.naturalWidth, 115 / receiptLogo.naturalHeight);
-    const logoWidth = receiptLogo.naturalWidth * logoScale;
-    const logoHeight = receiptLogo.naturalHeight * logoScale;
-    const logoTop = MARGIN + 6;
-    ctx.drawImage(receiptLogo, MARGIN - 5, logoTop, logoWidth, logoHeight);
-
-    const headX = MARGIN + 207;
-    line(headX - 16, MARGIN + 28, headX - 16, MARGIN + 108, cyan, 1.6);
-    const displayTitle = title.toLocaleUpperCase('es');
-    let titleSize = 28;
-    while (titleSize > 20) {
-      ctx.font = '700 ' + titleSize + 'px Georgia, serif';
-      if (ctx.measureText(displayTitle).width <= contentEnd - headX) break;
-      titleSize--;
+  function paragraph(lines: TextLine[], x: number, top: number) {
+    for (const item of lines) {
+      text(item.value, x, top, item.face, item.color);
+      top += item.height;
     }
-    drawLines([displayTitle], headX, MARGIN + 29,
-      '700 ' + titleSize + 'px Georgia, serif', navy, 32);
-    const dateParts = date.split(' · ');
-    drawLines([dateParts[0] || number], headX, MARGIN + 64,
-      '700 15px Arial, sans-serif', navy);
-    drawLines(linesFor(dateParts.slice(1).join(' · ') || date,
-      '12px Arial, sans-serif', contentEnd - headX), headX, MARGIN + 86,
-      '12px Arial, sans-serif', ink, 14);
-    rounded(contentEnd - 88, MARGIN + 70, 88, 24, 7, '#e2f3e9', '#cce6d5');
-    drawLines([status], contentEnd - 44, MARGIN + 77,
-      '700 11px Arial, sans-serif', '#205638', 13, 'center');
-
-    y = Math.max(MARGIN + 128, logoTop + logoHeight + 9);
-    tableStarted = false;
-    tableTop = 0;
   }
+  function box(x: number, top: number, w: number, h: number, radius: number,
+    fill: string | CanvasGradient) {
+    ctx.beginPath();
+    ctx.roundRect(x, top, w, h, radius);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  function wash(x: number, w: number, from: string, to: string) {
+    const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
+    gradient.addColorStop(0, from);
+    gradient.addColorStop(1, to);
+    return gradient;
+  }
+  const band = wash(MARGIN, width, '#102b48', '#094d70');
+  const edge = wash(0, PAGE_W, '#0b3857', '#14bcdb');
+  const badge = status === 'Cancelada' ? ['#fce8e8', '#98273c'] as const
+    : status === 'Completada' || status === 'Recibida' ? ['#e0f6ee', '#096648'] as const
+    : ['#e8f0fa', navy] as const;
+  const [, ...dateParts] = date.split(' · ');
+  const stamp = dateParts.join(' · ') || (date === number ? '' : date);
+
+  function beginPage() {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+    box(0, 0, PAGE_W, 8, 0, edge);
+    // Use the unmodified transparent logo at its own aspect ratio.
+    const w = 145;
+    ctx.save();
+    // Keep the white lettering legible against paper. The shadow follows
+    // the PNG's alpha channel, including its transparent outer corners.
+    ctx.shadowColor = '#082f57';
+    ctx.shadowBlur = 2 * SCALE;
+    ctx.shadowOffsetY = .55 * SCALE;
+    ctx.drawImage(receiptLogo, MARGIN, 34, w, w * receiptLogo.naturalHeight / receiptLogo.naturalWidth);
+    ctx.restore();
+
+    text(title, right, 27, font(24, 800), navy, 'right', width - 175);
+    text(number, right, 62, font(13, 800), teal, 'right', width - 175);
+    text(stamp, right, 83, body, muted, 'right', width - 175);
+    box(MARGIN, 115, width, 1, 0, rule);
+    y = contentTop;
+  }
+
   async function finishPage() {
-    closeTable();
-    bottomRibbon();
-    drawLines([number + '  ·  Página ' + page], contentEnd, PAGE_H - 52,
-      '8px Arial, sans-serif', muted, 10, 'right');
+    box(MARGIN, bottom + 12, width, 1, 0, rule);
+    text(number, MARGIN, bottom + 24, font(9.5, 700), muted, 'left', width - 98);
+    text(`Página ${images.length + 1}`, right, bottom + 24, small, muted, 'right', 90);
+    box(0, PAGE_H - 8, PAGE_W, 8, 0, edge);
     images.push(await jpeg(canvas));
   }
-  async function ensureRoom(height: number, table = false) {
-    if (y + height <= bottom) return;
+  async function nextPage() {
     await finishPage();
     beginPage();
-    if (table) drawTableHeading();
   }
-  function drawTableHeading() {
-    const height = 38;
-    tableTop = y;
-    glossBand(MARGIN, y, contentWidth, height, 7);
-    const headings = ['Producto', 'Cant.', 'Precio unitario', 'Importe'];
-    headings.forEach((label, i) => {
-      const right = i > 0;
-      const x = right ? tableEdges[i + 1]! - 9 : tableEdges[i]! + 10;
-      const available = tableEdges[i + 1]! - tableEdges[i]! - 18;
-      const lines = linesFor(label, '700 11px Arial, sans-serif', available);
-      drawLines(lines, x, y + 12, '700 11px Arial, sans-serif', '#ffffff', 13,
-        right ? 'right' : 'left');
-    });
-    y += height;
-    tableStarted = true;
+
+  // Fit complete lines, even when a sale has hundreds of serials or a long
+  // free-form note. Never split a glyph or draw over the page footer.
+  function takeLines(lines: TextLine[], available: number) {
+    let count = 0;
+    for (const item of lines) {
+      if (item.height > available) break;
+      available -= item.height;
+      count++;
+    }
+    return lines.splice(0, count);
   }
 
   beginPage();
-
-  // Customer card is a single bordered panel, divided into two information areas.
-  const panelGap = 16;
-  const leftWidth = Math.round(contentWidth * .68);
-  const contactGroups = contacts.map((values, index) => {
-    const width = index === 0 ? leftWidth - 31 : contentWidth - leftWidth - 38;
-    return values.map((value, i) => ({
-      label: i === 0,
-      lines: linesFor(value, i === 0 ? '700 12px Arial, sans-serif' :
-        i === 1 ? '700 14px Arial, sans-serif' : '11px Arial, sans-serif', width),
-    }));
+  if (issuer) {
+    const lines = rows(issuer, width, font(10, 700), muted, 15);
+    while (lines.length) {
+      const part = takeLines(lines, bottom - y);
+      paragraph(part, MARGIN, y);
+      y += depth(part);
+      if (lines.length || y + 104 > bottom) await nextPage();
+    }
+    y += 6;
+  }
+  const split = MARGIN + Math.round(width * .60);
+  const contactLines = (values: string[], max: number) => values.flatMap((value, index) => {
+    if (index === 0) return rows(value.toLocaleUpperCase('es'), max, label, teal, 18);
+    if (index === 1) return rows(value, max, subhead, navy, 20);
+    return rows(value, max, small, muted, 15);
   });
-  const groupHeights = contactGroups.map(group =>
-    26 + group.reduce((height, value) => height + value.lines.length *
-      (value.label ? 15 : 17) + 4, 0));
-  const contactHeight = Math.max(84, ...groupHeights);
-  await ensureRoom(contactHeight + panelGap);
-  rounded(MARGIN, y, contentWidth, contactHeight, 10, '#ffffff', navy);
-  line(MARGIN + leftWidth, y + 13, MARGIN + leftWidth,
-    y + contactHeight - 13, cyan, 1.5);
-  contactGroups.forEach((group, index) => {
-    const x = MARGIN + (index === 0 ? 17 : leftWidth + 16);
-    let lineTop = y + 14;
-    group.forEach((value, i) => {
-      const font = i === 0 ? '700 12px Arial, sans-serif' :
-        i === 1 ? '700 14px Arial, sans-serif' : '11px Arial, sans-serif';
-      const lineHeight = i === 0 ? 15 : 17;
-      drawLines(value.lines, x, lineTop, font, i === 0 ? '#007db9' : navy, lineHeight);
-      lineTop += value.lines.length * lineHeight + 4;
+  const customer = contactLines(contacts[0] ?? [], split - MARGIN - 34);
+  const payment = contactLines(contacts[1] ?? [], right - split - 34);
+  const badgeFace = font(10, 750);
+  ctx.font = badgeFace;
+  const badgeWidth = Math.min(right - split - 34, ctx.measureText(status).width + 27);
+  let badgeDrawn = false;
+  do {
+    const left = takeLines(customer, bottom - y - 32);
+    const other = takeLines(payment, bottom - y - 59);
+    const showBadge = !badgeDrawn && !payment.length;
+    const height = Math.max(82, 29 + depth(left), 29 + depth(other) + (showBadge ? 27 : 0));
+    box(MARGIN, y, width, height, 10, wash(MARGIN, width, '#f1f6fa', '#e9f7fb'));
+    box(split, y + 15, 1, height - 30, 0, '#c6dfe9');
+    paragraph(left, MARGIN + 16, y + 14);
+    paragraph(other, split + 16, y + 14);
+    if (showBadge) {
+      badgeDrawn = true;
+      const badgeTop = y + 18 + depth(other);
+      box(split + 16, badgeTop, badgeWidth, 21, 11, badge[0]);
+      box(split + 24, badgeTop + 8, 5, 5, 3, badge[1]);
+      text(status, split + 34, badgeTop + 4, badgeFace, badge[1], 'left', badgeWidth - 24);
+    }
+    y += height + (purchase ? 14 : 22);
+    if (customer.length || payment.length) await nextPage();
+  } while (customer.length || payment.length);
+
+  // Keep the actual receipt counts and condition labels from this order.
+  if (progress) {
+    const height = metrics.length ? 79 : 33;
+    if (y + height > bottom) await nextPage();
+    text(displayed(progress.querySelector('h3')), MARGIN, y, subhead, navy);
+    const progressText = Array.from(progress.querySelectorAll('.purchase-progress strong, .purchase-progress small, .purchase-progress-missing'))
+      .map(displayed).join(' · ');
+    text(progressText, right, y + 1, font(11, 700), teal, 'right', width - 180);
+    const col = width / Math.max(1, metrics.length);
+    metrics.forEach((metric, i) => {
+      const x = MARGIN + col * i;
+      box(x, y + 26, col - 10, 1, 0, rule);
+      text(metric.label, x, y + 33, small, muted, 'left', col - 12);
+      text(metric.count, x, y + 48, font(15, 800), navy, 'left', col - 12);
     });
-  });
-  y += contactHeight + 24;
-
-  await ensureRoom(58, true);
-  if (!tableStarted) drawTableHeading();
-  for (const row of itemRows) {
-    const nameLines = linesFor(row.title, '700 14px Georgia, serif', tableEdges[1]! - MARGIN - 18);
-    const detailLines = linesFor(row.detail.replace(/\s*\n\s*/g, ' · '),
-      '10px Arial, sans-serif', tableEdges[1]! - MARGIN - 18);
-    const referenceLines = linesFor(row.reference ? 'Ref.: ' + row.reference : '',
-      '9.25px Arial, sans-serif', tableEdges[1]! - MARGIN - 18);
-    const warrantyLines = linesFor(row.warranty, 'italic 10px Arial, sans-serif',
-      tableEdges[1]! - MARGIN - 18);
-    const itemHeight = 12 + nameLines.length * 18 +
-      detailLines.length * 13 + referenceLines.length * 12 + warrantyLines.length * 13 + 13;
-    const cells = [row.quantity, row.unit, row.amount];
-    const numericLines = cells.map((value, i) => linesFor(value,
-      '11px Arial, sans-serif', tableEdges[i + 2]! - tableEdges[i + 1]! - 14));
-    const height = Math.max(51, itemHeight, 24 + Math.max(...numericLines.map(a => a.length)) * 14);
-    await ensureRoom(height + 1, true);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(MARGIN, y, contentWidth, height);
-    let top = y + 10;
-    drawLines(nameLines, MARGIN + 10, top, '700 14px Georgia, serif', navy, 18);
-    top += nameLines.length * 18 + 2;
-    drawLines(detailLines, MARGIN + 10, top, '10px Arial, sans-serif', ink, 13);
-    top += detailLines.length * 13 + 2;
-    drawLines(referenceLines, MARGIN + 10, top, '9.25px Arial, sans-serif', ink, 12);
-    top += referenceLines.length * 12 + 2;
-    drawLines(warrantyLines, MARGIN + 10, top, 'italic 10px Arial, sans-serif', muted, 13);
-    numericLines.forEach((lines, i) =>
-      drawLines(lines, tableEdges[i + 2]! - 8, y + Math.max(14, (height - 14) / 2),
-        '11px Arial, sans-serif', ink, 14, 'right'));
     y += height;
-    line(MARGIN, y, contentEnd, y, rule, 1);
   }
-  closeTable();
-
-  // White summary card with a navy TOTAL ribbon (print only).
-  const summaryX = MARGIN + 224;
-  const summaryW = contentEnd - summaryX;
-  const normalHeight = 27;
-  const totalHeight = 41;
-  const summaryHeight = 20 + totalRows.reduce((sum, row) =>
-    sum + (row[0]?.trim().toLocaleLowerCase('es') === 'total' ? totalHeight : normalHeight), 0) + 9;
-  const noteLines = linesFor(notes, 'italic 10px Arial, sans-serif', summaryX - MARGIN - 22);
-  // Reserve room for the final footer before committing the summary.
-  // This prevents a nearly empty extra sheet with only the thank-you message.
-  const summarySpace = Math.max(summaryHeight, 16 + noteLines.length * 14);
-  const footerLines = linesFor(footer, 'italic 700 14px Georgia, serif', contentWidth - 110);
-  const footerTop = PAGE_H - 88 - (footerLines.length - 1) * 17;
-  // Fit summary and footer together; leave a measured 20pt clearance.
-  // Never push a valid two-product receipt onto an unnecessary second sheet.
-  if (y + 23 + summarySpace > footerTop - 20) {
-    await finishPage();
-    beginPage();
-  }
-  y += 23;
-  drawLines(noteLines, MARGIN + 3, y + 11, 'italic 10px Arial, sans-serif', ink, 14);
-  rounded(summaryX, y, summaryW, summaryHeight, 9, '#ffffff', cyan);
-  let rowY = y + 11;
-  for (const row of totalRows) {
-    const isTotal = row[0]?.trim().toLocaleLowerCase('es') === 'total';
-    if (isTotal) {
-      glossBand(summaryX + 1, rowY - 2, summaryW - 2, totalHeight, 0);
-      drawLines([row[0] || 'Total'], summaryX + 13, rowY + 7,
-        '700 18px Arial, sans-serif', '#ffffff');
-      drawLines([row[1] || ''], contentEnd - 13, rowY + 7,
-        '700 18px Arial, sans-serif', '#ffffff', 17, 'right');
-      rowY += totalHeight;
-    } else {
-      drawLines([row[0] || ''], summaryX + 13, rowY + 4,
-        '10px Arial, sans-serif', ink);
-      drawLines([row[1] || ''], contentEnd - 13, rowY + 4,
-        '10px Arial, sans-serif', ink, 14, 'right');
-      rowY += normalHeight;
+  for (const note of context) {
+    const lines = rows(note, width - 26, body, ink, 16);
+    while (lines.length) {
+      if (y + 56 > bottom) await nextPage();
+      const part = takeLines(lines, bottom - y - 20);
+      box(MARGIN, y, width, depth(part) + 18, 6, '#f1f6fa');
+      box(MARGIN, y, 3, depth(part) + 18, 1, teal);
+      paragraph(part, MARGIN + 13, y + 9);
+      y += depth(part) + 29;
     }
   }
-  y += summaryHeight;
-  if (y + 12 > footerTop) {
-    await finishPage();
-    beginPage();
+
+  // Right-align figures and keep product identifiers on a full-width line.
+  const itemX = MARGIN + 12;
+  const qtyX = MARGIN + 263;
+  const priceX = MARGIN + 389;
+  const amountX = right - 12;
+  const headerHeight = 34;
+  function tableHeader() {
+    box(MARGIN, y, width, headerHeight, 7, band);
+    const face = font(10.5, 750);
+    text('Producto', itemX, y + 9, face, '#fff');
+    text('Cant.', qtyX, y + 9, face, '#fff', 'right');
+    text(purchase ? 'Costo unitario' : 'Precio unitario', priceX, y + 9, face, '#fff', 'right');
+    text('Importe', amountX, y + 9, face, '#fff', 'right');
+    y += headerHeight;
   }
-  line(MARGIN + 6, footerTop + 9, MARGIN + 93, footerTop + 9, cyan, 2);
-  line(contentEnd - 93, footerTop + 9, contentEnd - 6, footerTop + 9, cyan, 2);
-  drawLines(footerLines, PAGE_W / 2, footerTop,
-    'italic 700 14px Georgia, serif', navy, 18, 'center');
+  let needsHeader = true;
+  const columnWidth = qtyX - itemX - 47;
+  for (const item of itemRows) {
+    const product = [
+      ...rows(item.title, columnWidth, subhead, navy, 20),
+      ...rows(item.detail, columnWidth, body, ink, 18),
+      ...rows(item.reference ? 'Ref. ' + item.reference : '', width - 24, small, muted, 16),
+      ...rows(item.received ? 'Recibido: ' + item.received : '', width - 24, font(10.5, 700), teal),
+      ...item.serials.flatMap(value => rows(value, width - 24, font(10.5, 700), teal)),
+      ...rows(item.warranty, width - 24, small, muted),
+    ];
+    // Move a regular item as a unit. An exceptionally tall item continues
+    // under repeated column headers, with its amounts printed exactly once.
+    const itemHeight = depth(product) + 24;
+    const fitsPage = itemHeight + headerHeight <= pageSpace;
+    const startHeight = fitsPage ? itemHeight : 110;
+    if (y + (needsHeader ? headerHeight : 0) + startHeight > bottom) {
+      await nextPage();
+      needsHeader = true;
+    }
+    if (needsHeader) tableHeader();
+    needsHeader = false;
+    text(item.quantity, qtyX, y + 13, body, ink, 'right', 36);
+    text(item.unit, priceX, y + 13, body, ink, 'right', priceX - qtyX - 8);
+    text(item.amount, amountX, y + 12, font(12, 800), navy, 'right', amountX - priceX - 8);
+    do {
+      const part = takeLines(product, bottom - y - 24);
+      paragraph(part, itemX, y + 12);
+      y += depth(part) + 24;
+      box(MARGIN, y - 1, width, 1, 0, rule);
+      if (product.length) {
+        await nextPage();
+        tableHeader();
+        text(item.title + ' · continuación', itemX, y + 10, font(11, 750), navy, 'left', width - 24);
+        y += 19;
+      }
+    } while (product.length);
+  }
+
+  // Preserve the displayed breakdown, including the separate purchase tax line.
+  const summaryW = 266;
+  const summaryX = right - summaryW;
+  const summary = totalRows.map(([key = '', value = '']) => {
+    const total = key.toLocaleLowerCase('es') === 'total';
+    return { key, value, total, height: total ? 49 : purchase ? 26 : 30 };
+  });
+  const summaryHeight = 16 + summary.reduce((h, row) => h + row.height, 0);
+  const noteWidth = summaryX - MARGIN - 25;
+  const getNotes = (maxWidth: number) => [
+    ...rows(noteLabel.toLocaleUpperCase('es'), maxWidth, label, teal, 20),
+    ...notes.flatMap(note => rows(note, maxWidth, body, ink, 17)),
+  ];
+  const shortNotes = getNotes(noteWidth);
+  const separateNotes = depth(shortNotes) > summaryHeight + 44;
+  const noteLines = separateNotes ? getNotes(width) : shortNotes;
+  const legalLines = rows(disclaimer, width - 10, small, muted, 15);
+  const thanks = rows(footer, width - 20, font(13, 750), navy, 19);
+  const closingHeight = depth(legalLines) + depth(thanks) + 34;
+  const summarySpace = separateNotes ? summaryHeight : Math.max(summaryHeight, depth(noteLines) + 10);
+  const summaryGap = purchase ? 14 : 22;
+  const desired = summarySpace + summaryGap + 12 + closingHeight + (separateNotes ? 22 + depth(noteLines) : 0);
+  if (y + (desired <= pageSpace ? desired : summarySpace + summaryGap) > bottom) await nextPage();
+  y += summaryGap;
+  let top = y + 8;
+  box(summaryX, y, summaryW, summaryHeight, 10, '#f1f6fa');
+  for (const row of summary) {
+    if (row.total) {
+      box(summaryX, top + 1, summaryW, 44, 7, wash(summaryX, summaryW, navy, '#065a7b'));
+      text(row.key, summaryX + 13, top + 13, font(14, 750), '#fff');
+      text(row.value, right - 13, top + 10, font(18, 800), '#fff', 'right', summaryW - 79);
+    } else {
+      text(row.key, summaryX + 13, top + 6, font(10.5), ink, 'left', 108);
+      text(row.value, right - 13, top + 6, font(11, 700), ink, 'right', summaryW - 138);
+    }
+    top += row.height;
+  }
+  if (separateNotes) {
+    // Use the full paper width for long notes instead of wasting half of
+    // each additional page beside a summary that has already been printed.
+    y += summaryHeight + 22;
+    while (noteLines.length) {
+      if (bottom - y < 55) await nextPage();
+      const part = takeLines(noteLines, bottom - y);
+      paragraph(part, MARGIN, y);
+      y += depth(part);
+    }
+  } else {
+    paragraph(noteLines, MARGIN, y + 8);
+    y += summarySpace;
+  }
+
+  if (y + Math.min(closingHeight + 12, pageSpace) > bottom) await nextPage();
+  y = Math.max(y + 12, bottom - closingHeight - 40);
+  box(PAGE_W / 2 - 16, y, 32, 2, 1, '#0aa9ce');
+  y += 14;
+  for (const item of [...thanks, ...legalLines]) {
+    if (y + item.height > bottom) await nextPage();
+    text(item.value, PAGE_W / 2, y, item.face, item.color, 'center');
+    y += item.height;
+  }
   await finishPage();
   return assemblePdf(images, canvas.width, canvas.height);
 }

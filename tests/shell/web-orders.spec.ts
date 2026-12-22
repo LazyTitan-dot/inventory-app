@@ -44,10 +44,13 @@ for (const width of [320, 390, 430, 1440]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         await page.screenshot({ path: testInfo.outputPath('web-orders-' + width + '-' + theme + '-' + step + '.png'), fullPage: true });
       };
+      const status = page.getByRole('combobox', { name: 'Estado', exact: true });
+      await expect(status).toHaveValue('pending');
+      await expect(row(cash.customer_name)).toHaveCount(0);
+      await status.selectOption('all');
       await expect(row(cash.customer_name)).toBeVisible();
       await shot('list');
       const search = page.getByRole('searchbox', { name: 'Buscar por referencia' });
-      const status = page.getByRole('combobox', { name: 'Estado', exact: true });
       const clear = page.getByRole('button', { name: 'Limpiar búsqueda', exact: true });
       await expect(row(cash.customer_name)).toContainText(reference);
       await expect(row(cash.customer_name)).toContainText('Efectivo contra entrega');
@@ -117,7 +120,7 @@ for (const width of [320, 390, 430, 1440]) {
       await expect(row(cash.customer_name)).toBeVisible();
 
       orders = [];
-      await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+      await page.locator('.web-order-results').getByRole('button', { name: 'Actualizar', exact: true }).click();
       await expect(page.getByText('No hay pedidos', { exact: true })).toBeVisible();
       await shot('empty');
     });

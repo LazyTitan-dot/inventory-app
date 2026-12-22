@@ -232,7 +232,9 @@ test('Official Brand Kit V1.0 uses exact full-frame V4 assets at every public co
   ]);
   const html = await readFile(asset('index.html'),'utf8');
   assert.match(html,/rel="icon" href="\/icons\/official-v1-symbol-32\.png"/);
-  assert.match(html,/rel="apple-touch-icon" href="\/icons\/official-v1-full-180\.png"/);
+  assert.match(html,/rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
+  assert.deepEqual(await readFile(asset('public/apple-touch-icon.png')),
+    await readFile(asset('public/icons/official-v1-full-180.png')));
   assert.match(html,/class="sl-startup-logo" src="\/icons\/official-v1-full-512\.png"/);
   assert.doesNotMatch(html,/square_icon|icon-192\.png|favicon\.svg/);
   await assert.rejects(readFile(asset('public/favicon.svg')),{code:'ENOENT'});

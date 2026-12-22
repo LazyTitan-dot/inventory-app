@@ -7,6 +7,11 @@ import './design-system/tokens.css';
 import './design-system/components.css';
 import './design-system/app-theme.css';
 import './design-system/glass-header.css';
+import './design-system/pulso.css';
+import './design-system/pulso-navigation.css';
+import './design-system/pulso-workspaces.css';
+import './design-system/pulso-commerce.css';
+import './pages/commerce-composer.css';
 
 const removeValidation = installSpanishValidation();
 import.meta.hot?.dispose(removeValidation);

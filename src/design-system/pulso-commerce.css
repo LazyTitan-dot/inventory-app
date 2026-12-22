@@ -1,0 +1,153 @@
+/* Pulso · Inventario, caja y recepción. Keep the module-specific layout
+   and the print styles independent from the screen materials. */
+@media screen {
+  .app-layout[data-theme] .page-content :is(
+    .inventory-visual-v1, .inventory-detail-v1, .inventory-editor-v1,
+    .sales-visual-v1, .sales-checkout-v1, .sales-create-v1, .sales-detail-v1
+  ) {
+    --gl-canvas: var(--sl-canvas);
+    --gl-card: var(--sl-surface);
+    --gl-ink: var(--sl-ink);
+    --gl-muted: var(--sl-muted);
+    --gl-accent: var(--sl-accent);
+    --gl-edge: var(--pulso-edge);
+    --gl-soft: var(--sl-surface-subtle);
+    --gl-glass: var(--pulso-pane);
+    --gl-lens: var(--pulso-inset);
+    --gl-hero: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--sl-accent) 14%, transparent), transparent 70%), var(--pulso-pane);
+    --gl-shadow: var(--pulso-lift);
+    --gl-inner: inset 0 1px 0 #fff1;
+    --gl-ring: color-mix(in srgb, var(--sl-accent) 65%, transparent);
+    --gl-rise: 0 4px 12px rgb(5 23 43 / 12%);
+  }
+
+  /* Raised panels for the document, inset rows for its contents. */
+  .app-layout[data-theme] .sales-visual-v1 .commerce-cashier section.commerce-cart,
+  .app-layout[data-theme] .purchase-visual-v1 :is(.purchase-orders-panel, .commerce-replenishment),
+  .app-layout[data-theme] .purchase-detail-v1 .purchase-order-progress {
+    background: var(--pulso-pane);
+    border-color: var(--pulso-edge);
+    box-shadow: var(--pulso-lift);
+  }
+
+  #contenido .commerce-editor .commerce-product-grid .commerce-product,
+  .app-layout[data-theme] .purchase-visual-v1 .purchase-mobile-list .purchase-order-card,
+  .app-layout[data-theme] .inventory-visual-v1 .catalog-mobile-product,
+  .app-layout[data-theme] .sales-visual-v1 :is(.commerce-cart-line, .sales-history-card),
+  .app-layout[data-theme] .purchase-detail-v1 :is(.purchase-receiving-line, .purchase-receiving-history-item) {
+    background: var(--pulso-inset);
+    border-color: var(--pulso-edge);
+    box-shadow: inset 0 1px #fff1;
+  }
+
+  #contenido .commerce-editor .commerce-product-grid .commerce-product-visual,
+  .app-layout[data-theme] .inventory-visual-v1 .product-thumbnail,
+  .app-layout[data-theme] .inventory-detail-v1 .catalog-detail-image {
+    background: radial-gradient(ellipse at 50% 15%, color-mix(in srgb, var(--sl-accent) 15%, transparent), transparent 85%), var(--sl-surface-subtle);
+    color: var(--sl-accent);
+  }
+
+  .app-layout[data-theme] .commerce-editor .commerce-product-bottom b,
+  .app-layout[data-theme] .commerce-editor .commerce-grand-total strong:last-child {
+    color: var(--sl-accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .app-layout[data-theme] .commerce-editor .commerce-product:disabled {
+    opacity: .8;
+    cursor: not-allowed;
+  }
+  #contenido .commerce-editor .commerce-product-grid .commerce-product:has(.commerce-cart-count) {
+    border-color: var(--sl-accent);
+    background: var(--sl-accent-soft);
+  }
+
+  .app-layout[data-theme] .commerce-editor .commerce-catalog-search:has(input:focus-visible) {
+    outline: 2px solid var(--sl-focus);
+    outline-offset: 2px;
+  }
+  .app-layout[data-theme] .commerce-editor .commerce-catalog-search:has(input:focus-visible) input {
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* The purchase editor and receiving sheet have their own action bars. */
+  #contenido .purchase-visual-v1 > .page-header .button.primary,
+  #contenido :is(.purchase-create-v1, .purchase-detail-v1) > .modal-body :is(.modal-footer, .commerce-document-actions) .button.primary {
+    background: var(--pulso-action);
+    color: var(--pulso-on-action);
+    box-shadow: var(--pulso-rim);
+  }
+  .app-layout .purchase-create-v1 .commerce-category {
+    min-height: 44px;
+  }
+
+  /* Category pills, filter counts and the selected payment share one state. */
+  .app-layout[data-theme] .commerce-editor .commerce-category {
+    border-radius: 999px;
+    border-color: var(--pulso-edge);
+    font-weight: 600;
+  }
+  .app-layout[data-theme] .page-content .commerce-editor .commerce-category-row .commerce-category.selected,
+  .app-layout[data-theme] .commerce-editor .commerce-cart-count,
+  .app-layout[data-theme] .page-content :is(.catalog-filter-tabs, .catalog-segments, .commerce-discount-mode) button[aria-pressed="true"],
+  .app-layout[data-theme] .commerce-editor .sales-payment-option > input:checked + .sales-payment-tile {
+    background: var(--pulso-action);
+    color: var(--pulso-on-action);
+    border-color: transparent;
+    box-shadow: inset 0 1px #fff4, 0 3px 10px #00152c18;
+  }
+  .app-layout[data-theme] .commerce-editor .sales-payment-option > input:checked + .sales-payment-tile svg {
+    color: inherit;
+  }
+  .app-layout[data-theme] .page-content .inventory-visual-v1 .catalog-filter-tabs button[aria-pressed="true"] > span {
+    background: rgb(3 27 51 / 12%);
+    color: inherit;
+  }
+  .app-layout[data-theme] .commerce-editor .sales-payment-option > input:focus-visible + .sales-payment-tile {
+    outline: 3px solid var(--sl-focus);
+    outline-offset: 2px;
+  }
+
+  /* Keep each real stock/receiving ratio and its status color. */
+  .app-layout .catalog-stock-meter > span {
+    background-image: linear-gradient(100deg, transparent, #ffffff38);
+  }
+  .app-layout :is(.purchase-progress, .purchase-receiving-summary-top) progress::-webkit-progress-value {
+    background: var(--pulso-action);
+  }
+  .app-layout :is(.purchase-progress, .purchase-receiving-summary-top) progress::-moz-progress-bar {
+    background: var(--pulso-action);
+  }
+}
+
+/* The full receipt columns scroll locally. The edge cues disappear as
+   the first and last columns reach the sides of the iPhone sheet. */
+@media screen and (max-width: 640px) {
+  .app-layout :is(.sales-detail-v1, .purchase-detail-v1) .commerce-document > .table-wrap {
+    --scroll-edge: color-mix(in srgb, var(--sl-accent) 26%, transparent);
+    background:
+      linear-gradient(to right, var(--sl-surface) 35%, transparent) left / 36px 100% local no-repeat,
+      linear-gradient(to left, var(--sl-surface) 35%, transparent) right / 36px 100% local no-repeat,
+      linear-gradient(to right, var(--scroll-edge), transparent) left / 12px 100% no-repeat,
+      linear-gradient(to left, var(--scroll-edge), transparent) right / 12px 100% no-repeat,
+      var(--sl-surface);
+    scrollbar-color: var(--sl-accent) var(--sl-surface-subtle);
+  }
+}
+
+@media screen and (hover: hover) {
+  #contenido .commerce-editor .commerce-product-grid .commerce-product:enabled:hover,
+  .app-layout[data-theme] .purchase-visual-v1 .purchase-mobile-list .purchase-order-card:hover {
+    border-color: var(--sl-accent);
+    background: var(--sl-accent-soft);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .app-layout .commerce-editor :is(.commerce-cart-count, .sales-payment-check) {
+    animation: pulso-selection 200ms var(--sl-ease);
+  }
+  @keyframes pulso-selection {
+    from { transform: scale(.78); opacity: .4; }
+  }
+}

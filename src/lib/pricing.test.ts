@@ -130,3 +130,19 @@ describe('importes comerciales por precio final de catálogo', () => {
       returned_quantity: 1 }, 1)).toBe(2860.67);
   });
 });
+
+it('separa el costo pendiente de un costo cero confirmado sin alterar la cantidad comercial', () => {
+  const summary = inventoryFinancialSummary([
+    { available: 5, variant: { price: 100, cost: 60, pending_units: 2 } },
+    { available: 1, variant: { price: 100, cost: 0, pending_units: 1 } },
+    { available: 1, variant: { price: 100, cost: 0 } },
+  ], 0);
+  expect(summary).toEqual({ value: 180, revenue: 700, potentialProfit: 220 });
+});
+
+it('conserva el centavo residual del promedio sin valorar unidades sin costo', () => {
+  const summary = inventoryFinancialSummary([
+    { available: 4, variant: { price: 100, cost: 37.51, cost_remainder: -0.01, pending_units: 2 } },
+  ], 0);
+  expect(summary).toEqual({ value: 75.01, revenue: 400, potentialProfit: 124.99 });
+});

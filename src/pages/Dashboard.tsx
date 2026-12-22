@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, ClipboardList, PackageCheck, Plus, Search, ShoppingBag, Truck } from 'lucide-react';
+import { ChevronRight, CircleCheck, ClipboardList, PackageCheck, Plus, Search, ShoppingBag, Truck, Wallet, Boxes, PackageOpen, PackagePlus, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useId, useState } from 'react';
 import { useRetail } from '../state/useRetail';
@@ -16,6 +16,7 @@ import { reportForPeriod, stockOverview } from '../lib/reports';
 import { dashboardActivity, dashboardTasks, salesTrend, type DashboardTask } from '../lib/dashboard';
 import type { RetailData } from '../lib/contracts';
 import './dashboard.css';
+import './pulso-dashboard.css';
 import { NavigationChevron } from '../components/NavigationChevron';
 import {
   EmptyState,
@@ -63,10 +64,55 @@ function PriorityBanner({ tasks }: { tasks: DashboardTask[] }) {
   );
 }
 
-function SalesTrendChart({ data, today }: { data: RetailData; today: string }) {
+type SalesSeries = ReturnType<typeof salesTrend>;
+
+function DashboardMetric({ label, value, hint, icon: Icon, tone = '', trend }: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: LucideIcon;
+  tone?: string;
+  trend?: SalesSeries;
+}) {
+  return (
+    <div className={`stat-card ${tone}`}>
+      <span>{label}<Icon size={16} aria-hidden="true" /></span>
+      <strong>{value}</strong>
+      <small>{hint}</small>
+      {trend && <SalesSparkline week={trend.slice(-7)} />}
+    </div>
+  );
+}
+
+function SalesSparkline({ week }: { week: SalesSeries }) {
+  const fill = useId();
+  const amounts = week.map(point => point.amount);
+  const low = Math.min(...amounts, 0);
+  const high = Math.max(...amounts, 0);
+  if (low === high) return null;
+  const y = (amount: number) => 28 - ((amount - low) / (high - low)) * 24;
+  const line = amounts.map((amount, index) => `${index ? 'L' : 'M'} ${index * 20} ${y(amount)}`).join(' ');
+  return (
+    <svg className="sl-week-trend" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true">
+      <title>Ventas netas de los últimos 7 días</title>
+      <defs>
+        <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".35" />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".03" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L120 ${y(0)} L0 ${y(0)}Z`} fill={`url(#${fill})`} />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function SalesTrendChart({ data, trend }: { data: RetailData; trend: SalesSeries }) {
   const [days, setDays] = useState<7 | 30>(7);
   const gradientId = useId();
-  const points = salesTrend(data.documents, today, days);
+  const points = trend.slice(-days);
+  const step = 660 / days;
+  const barWidth = Math.min(24, step * .58);
   const min = Math.min(0, ...points.map((point) => point.amount));
   const max = Math.max(1, ...points.map((point) => point.amount));
   const range = max - min;
@@ -90,9 +136,39 @@ function SalesTrendChart({ data, today }: { data: RetailData; today: string }) {
         <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity="0.18" /><stop offset="100%" stopColor="currentColor" stopOpacity="0.01" /></linearGradient></defs>
         {[22, 85, 148].map((gridY) => <path key={gridY} d={`M 12 ${gridY} H 648`} className="sl-chart-grid" />)}
         {min < 0 && <path d={`M 12 ${y(0)} H 648`} className="sl-chart-zero" />}
-        <path d={area} fill={`url(#${gradientId})`} />
-        <path d={line} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={coordinates.at(-1)!.x} cy={coordinates.at(-1)!.y} r="4" fill="currentColor" />
+        <g className="sl-sales-line">
+          <path d={area} fill={`url(#${gradientId})`} />
+          <path d={line} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx={coordinates.at(-1)!.x} cy={coordinates.at(-1)!.y} r="4" fill="currentColor" />
+        </g>
+        <g className="sl-sales-columns" display="none" key={days}>
+          <defs>
+            <linearGradient id={`${gradientId}-column`} x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="var(--sl-ink)" />
+              <stop offset="1" stopColor="var(--sl-ink)" stopOpacity=".45" />
+            </linearGradient>
+            <linearGradient id={`${gradientId}-today`} x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="var(--sl-accent)" />
+              <stop offset="1" stopColor="#32addd" />
+            </linearGradient>
+          </defs>
+          {points.map(({ day, amount }, index) => {
+            const x = step * (index + .5) - barWidth / 2;
+            const height = Math.abs(y(amount) - y(0));
+            const fill = index === days - 1 ? 'today' : 'column';
+            return (
+              <g key={day}>
+                <title>{shortDate(`${day}T12:00:00-04:00`)} · {money(amount)}</title>
+                <rect x={x} y={22} width={barWidth} height={126} rx={barWidth / 2} fill="currentColor" opacity=".08" />
+                {amount !== 0 && (
+                  <rect className="sl-sales-bar" x={x} y={Math.min(y(amount), y(0))} width={barWidth}
+                    height={height} rx={barWidth / 2}
+                    fill={amount < 0 ? 'var(--sl-danger)' : `url(#${gradientId}-${fill})`} />
+                )}
+              </g>
+            );
+          })}
+        </g>
       </svg>
         <div className="sl-plot-dates"><span>{shortDate(`${points[0]!.day}T12:00:00-04:00`)}</span><span className="sr-only">Fechas de República Dominicana</span><span>Hoy</span></div>
       </div>
@@ -112,23 +188,32 @@ function StockHealth({ data }: { data: RetailData }) {
   const out = inventory.filter((row) => row.available === 0).length;
   const low = inventory.filter((row) => row.available > 0 && row.available <= row.variant.min_stock).length;
   const groups = [
-    { name: 'Disponibles', count: inventory.length - low - out, color: 'var(--sl-success)', filter: 'available' },
+    { name: 'Disponibles', count: inventory.length - low - out, color: 'var(--sl-accent)', filter: 'available' },
     { name: 'Bajo stock', count: low, color: 'var(--sl-warning)', filter: 'low' },
     { name: 'Agotadas', count: out, color: 'var(--sl-danger)', filter: 'out' },
   ];
-  const circumference = 2 * Math.PI * 58;
-  let offset = 0;
-  const arcs = groups.map((group) => {
-    const length = inventory.length ? (group.count / inventory.length) * circumference : 0;
-    const arc = { ...group, length, offset };
-    offset += length;
-    return arc;
-  });
   return (
     <article className="panel sl-insight-card">
       <div className="sl-insight-heading"><h2>Estado de las existencias</h2><p>Variantes activas y necesidad de reposición</p></div>
       <div className="sl-stock-visual">
-        <div className="sl-stock-donut"><svg viewBox="0 0 160 160" role="img" aria-label={`${inventory.length} variantes activas: ${groups[0]!.count} disponibles, ${low} con bajo stock y ${out} agotadas.`}><circle cx="80" cy="80" r="58" fill="none" stroke="var(--sl-line)" strokeWidth="14" />{arcs.filter((arc) => arc.length > 0).map((arc) => <circle key={arc.name} cx="80" cy="80" r="58" fill="none" stroke={arc.color} strokeWidth="14" strokeDasharray={`${Math.max(0, arc.length - 2)} ${circumference}`} strokeDashoffset={-arc.offset} transform="rotate(-90 80 80)" />)}</svg><div><strong>{integer(inventory.length)}</strong><span>variantes</span></div></div>
+        <div className="sl-stock-donut">
+          <svg viewBox="0 0 160 160" role="img" aria-label={`${inventory.length} variantes activas: ${groups[0]!.count} disponibles, ${low} con bajo stock y ${out} agotadas.`}>
+            {groups.map(({ name, count, color }, index) => {
+              // Each open ring measures a share of the same active inventory.
+              const radius = 74 - 13 * index;
+              const share = inventory.length ? count / inventory.length : 0;
+              return (
+                <g key={name} transform="rotate(135 80 80)" fill="none" strokeWidth="9" strokeLinecap="round">
+                  <circle cx="80" cy="80" r={radius} pathLength="100" stroke="var(--sl-line)" strokeDasharray="75 100" />
+                  {count > 0 && (
+                    <circle cx="80" cy="80" r={radius} pathLength="100" stroke={color} strokeDasharray={`${share * 75} 100`} />
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+          <div><strong>{integer(inventory.length)}</strong><span>variantes</span></div>
+        </div>
         <ul className="sl-stock-legend">{groups.map((group) => <li key={group.name}><Link to={`/inventario?estado=${group.filter}`}><span className="sl-legend-dot" style={{ background: group.color }} /><span>{group.name}</span><strong>{integer(group.count)}</strong></Link></li>)}</ul>
       </div>
       <div className="sl-stock-summary"><strong>{integer(low + out)} requieren atención</strong><span>{out} agotadas · {low} por reponer</span></div>
@@ -143,7 +228,9 @@ export function DashboardPage() {
   const tasks = dashboardTasks(data, now);
   const activity = dashboardActivity(data);
   const commerce = data.permissions.sell || data.permissions.manage_business;
+  const trend = commerce ? salesTrend(data.documents, today, 30) : undefined;
   const purchasing = data.permissions.purchase;
+  const canManageWebOrders = data.profile.role === 'owner' || data.profile.role === 'admin';
   const deliveryAccess = commerce || purchasing;
   const report = reportForPeriod(data, today, today);
   const inventory = stockOverview(data);
@@ -171,47 +258,68 @@ export function DashboardPage() {
         eyebrow={`${shortDate(now.toISOString())} · REPÚBLICA DOMINICANA`}
         title="Resumen"
         actions={<>
-          <button type="button" className="button secondary sl-dashboard-search" onClick={() => window.dispatchEvent(new Event('smartliving:search'))}><Search size={18} /> Buscar cualquier cosa <kbd>⌘ / Ctrl K</kbd></button>
           {data.permissions.sell ? <Link className="button primary" to="/ventas?nuevo=1"><Plus size={18} /> Nueva venta</Link> : purchasing ? <Link className="button primary" to="/compras?nuevo=1"><Plus size={18} /> Nueva compra</Link> : null}
         </>}
       />
+      {canManageWebOrders && (
+        <Link
+          aria-labelledby="sl-dashboard-web-orders-label"
+          aria-describedby="sl-dashboard-web-orders-detail"
+          className="sl-dashboard-web-orders"
+          to="/tienda-online?vista=pedidos"
+        >
+          <span className="sl-dashboard-web-orders-icon"><ShoppingBag size={20} aria-hidden="true" /></span>
+          <span className="sl-dashboard-web-orders-copy">
+            <strong id="sl-dashboard-web-orders-label">Pedidos web pendientes</strong>
+            <small id="sl-dashboard-web-orders-detail">Órdenes de clientes por confirmar</small>
+          </span>
+          <NavigationChevron size={18} />
+        </Link>
+      )}
       <PriorityBanner tasks={tasks} />
       <div className="stats-grid sl-dashboard-kpis">
         {commerce && (
-          <StatCard
+          <DashboardMetric
+            icon={Wallet}
             label="Ventas de hoy"
             tone="sl-kpi-featured"
+            trend={trend}
             value={money(report.total)}
-            hint={`${report.sales.length} ventas · neto de devoluciones`}
+            hint={`${report.sales.length} ${report.sales.length === 1 ? 'venta' : 'ventas'} · neto de devoluciones`}
           />
         )}
-        <StatCard
+        <DashboardMetric
+          icon={Boxes}
           label="Unidades disponibles"
           value={integer(inventory.reduce((total, row) => total + row.available, 0))}
           hint={`${inventory.length} variantes activas`}
         />
-        <StatCard
+        <DashboardMetric
+          icon={PackageOpen}
           label="Necesitan reposición"
           value={integer(low.length)}
-          hint={`${low.filter((row) => row.available === 0).length} variantes agotadas`}
+          hint={`Agotadas · ${low.filter((row) => row.available === 0).length}`}
           tone="warning"
         />
         {purchasing ? (
-          <StatCard
+          <DashboardMetric
+            icon={ClipboardList}
             label="Compras pendientes"
             tone={commerce ? 'sl-kpi-summary' : ''}
             value={integer(pending.length)}
             hint="Órdenes con mercancía por recibir"
           />
         ) : deliveryAccess ? (
-          <StatCard
+          <DashboardMetric
+            icon={Truck}
             label="Entregas por atender"
             tone="sl-kpi-summary"
             value={integer(deliveries.length)}
             hint="Programadas para hoy o antes"
           />
         ) : (
-          <StatCard
+          <DashboardMetric
+            icon={PackageCheck}
             label="Productos activos"
             tone="sl-kpi-summary"
             value={integer(data.products.filter((product) => product.active).length)}
@@ -219,7 +327,8 @@ export function DashboardPage() {
           />
         )}
         {purchasing && !commerce && (
-          <StatCard
+          <DashboardMetric
+            icon={PackagePlus}
             label="Unidades en camino"
             value={integer(inventory.reduce((total, row) => total + row.incoming, 0))}
             hint="Cantidades pendientes de recibir"
@@ -227,17 +336,17 @@ export function DashboardPage() {
         )}
       </div>
       <section className="sl-dashboard-insights" aria-label="Rendimiento y existencias">
-        {commerce && <SalesTrendChart data={data} today={today} />}
+        {trend && <SalesTrendChart data={data} trend={trend} />}
         <StockHealth data={data} />
       </section>
       {financials && <section className="panel sl-inventory-financials" aria-label="Resumen financiero del inventario">
         <div className="section-heading"><div><h2>Valor del inventario</h2><p>Existencias disponibles · estimaciones, no ventas realizadas.</p></div><Link className="text-link" to="/inventario">Ver inventario <NavigationChevron size={16} /></Link></div>
         <div className="sl-financial-grid">
-          <StatCard label="Valor del inventario" value={money(financials.value)} hint="Existencias disponibles a costo"/>
+          <StatCard label="Valor del inventario" value={money(financials.value)} hint={inventory.some(r => r.variant.pending_units) ? "Valor parcial · hay costos pendientes" : "Existencias disponibles a costo"}/>
           <StatCard label="Ingreso potencial" value={money(financials.revenue)} hint="Precio final con ITBIS × unidades disponibles"/>
-          <StatCard label="Ganancia potencial" value={money(financials.potentialProfit)} hint="(Precio final con ITBIS − costo) × unidades con precio"/>
+          <StatCard label="Ganancia potencial" value={money(financials.potentialProfit)} hint={inventory.some(r => r.variant.pending_units) ? "Solo unidades con costo confirmado" : "(Precio final con ITBIS − costo) × unidades con precio"}/>
         </div>
-        <p className="sl-financial-caveat">La ganancia potencial conserva el cálculo de Inventario e incluye ITBIS en el precio final. No equivale a beneficio bruto sin ITBIS ni a utilidad realizada. Los costos sin registrar se consideran cero en esta estimación.</p>
+        <p className="sl-financial-caveat">La ganancia potencial conserva el cálculo de Inventario e incluye ITBIS en el precio final. No equivale a beneficio bruto sin ITBIS ni a utilidad realizada. El valor y la ganancia excluyen las unidades con costo pendiente.</p>
       </section>}
       <div className="dashboard-grid">
         <section className="panel">

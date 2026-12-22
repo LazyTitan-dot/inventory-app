@@ -65,7 +65,7 @@ import { calculateUnitPrice, percentageAmount, priceDocument } from '../lib/pric
 import { getVariantBarcodes } from '../lib/barcode';
 import { PurchaseOrdersList, PurchaseOrderProgress } from './PurchaseVisual';
 import { SalesHistory } from './SalesVisual';
-import { SalePrintAction, ReceiptBrand } from './SalePrintAction';
+import { ReceiptPrintAction, ReceiptBrand } from './SalePrintAction';
 import { SaleSerialPicker, useSaleSerials } from '../components/SerialSalePicker';
 import './commerce.css';
 import './quotes.css';
@@ -472,9 +472,6 @@ export function CommercePage({ kind }: { kind: Kind }) {
             <span className="muted commerce-result-count">{filtered.length} {filtered.length === 1 ? 'documento' : 'documentos'}</span>
           </div>
         )}
-        {kind === 'purchase' && <div className="purchase-quick-filters" role="group" aria-label="Estados rápidos de compra">
-          {[{ value: 'all', label: 'Todas' }, ...[{ value: 'pending', label: 'Pendientes' }, { value: 'partial', label: 'Parciales' }, { value: 'received', label: 'Recibidas' }].filter(option => statuses.includes(option.value)), ...(purchaseEnhanced ? [{ value: 'overdue', label: 'Atrasadas' }] : [])].map(option => <button type="button" key={option.value} aria-pressed={status === option.value} onClick={() => setStatus(option.value)}>{option.label}</button>)}
-        </div>}
         {kind === 'purchase' && documents.length > 0 && pending.length === 0 && (
           <div className="purchase-zero-pending" role="status">
             <Check size={17} aria-hidden="true"/>
@@ -906,10 +903,10 @@ function CreateDocument({
     setNotes('');
     setValidation('');
     clearError();
-    setScanMessage('Pedido vaciado.');
+    setScanMessage(cart.length ? 'Pedido vaciado.' : '');
     setClearRequested(false);
     setCheckoutOpen(false);
-    searchInput.current?.focus();
+    if (!compact) searchInput.current?.focus();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -1483,6 +1480,15 @@ function CreateDocument({
       <Plus size={16} aria-hidden="true" /> Nueva venta
     </button>
   );
+  const viewOrder = (
+    <button type="button" className={cart.length ? 'button primary' : 'button secondary'}
+      onClick={() => setCheckoutOpen(true)} aria-haspopup="dialog">
+      <ShoppingBag size={17} aria-hidden="true" />
+      Ver pedido
+      {cart.length > 0 && <ChevronDown size={16} aria-hidden="true" />}
+    </button>
+  );
+  const showCategoryList = kind === 'sale' || kind === 'purchase';
   const editor = (
     <form
       id={formId}
@@ -1491,10 +1497,12 @@ function CreateDocument({
     >
       {inline && (
         <div className="commerce-cashier-status">
-          <span>
-            <Barcode size={16} />
-            Lector USB/Bluetooth · Enter para agregar
-          </span>
+          {compact && !cart.length ? viewOrder : (
+            <span>
+              <Barcode size={16} aria-hidden="true" />
+              Lector USB/Bluetooth · Enter para agregar
+            </span>
+          )}
           {compact && newSaleAction}
         </div>
       )}
@@ -1531,23 +1539,29 @@ function CreateDocument({
       )}
       <fieldset disabled={busy || refreshing} className="commerce-fieldset">
         <div className="commerce-workbench">
-          <section className="commerce-catalog" aria-label="Catálogo de variantes">
-            {kind === 'sale' && <h3 className="sales-catalog-heading">Catálogo</h3>}
+          <section className={showCategoryList ? 'commerce-catalog astra-catalog' : 'commerce-catalog'} aria-label="Catálogo de variantes">
+            {showCategoryList && (
+              <h3 className="commerce-catalog-title">
+                Catálogo <span>{filtered.length}</span>
+              </h3>
+            )}
             <button
               type="button"
+              aria-label={showCategoryList ? (refreshing ? 'Actualizando…' : 'Actualizar catálogo y existencias') : undefined}
               className="button ghost commerce-refresh"
               onClick={() => void refreshCatalog()}
             >
-              {refreshing ? 'Actualizando…' : 'Actualizar catálogo y existencias'}
+              {showCategoryList && <RotateCcw size={16} aria-hidden="true" />}
+              {refreshing ? 'Actualizando…' : showCategoryList ? 'Actualizar' : 'Actualizar catálogo y existencias'}
             </button>
-            <div className={kind === 'sale' ? 'sales-search-actions' : 'commerce-search-actions'}>
+            <div className="commerce-search-actions">
             <div className="commerce-catalog-search">
               <Search size={18} />
               <input
-                autoFocus
+                autoFocus={kind === 'quote' || !compact}
                 ref={searchInput}
                 value={query}
-                placeholder="Nombre, SKU o código de barras…"
+                placeholder={showCategoryList ? 'Nombre, SKU o código…' : 'Nombre, SKU o código de barras…'}
                 aria-label="Buscar productos para agregar"
                 onChange={(event) => editSearch(event.target.value)}
                 onKeyDown={(event) => {
@@ -1565,22 +1579,44 @@ function CreateDocument({
                   } else reportCatalogError('Selecciona una variante de los resultados.');
                 }}
               />
-              {kind === 'sale' && query && <button type="button" className="sale-clear-search" aria-label="Limpiar búsqueda" onClick={() => { editSearch(''); searchInput.current?.focus(); }}><X size={17} /></button>}
+              {showCategoryList && query && (
+                <button type="button" className="icon-button" aria-label="Limpiar búsqueda"
+                  onClick={() => { editSearch(''); setScanMessage(''); searchInput.current?.focus(); }}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              )}
             </div>
+            {showCategoryList && (
+              <select
+                aria-label="Categoría"
+                className="commerce-category-select"
+                value={category}
+                onChange={(event) => {
+                  setCategory(event.target.value);
+                  if (kind === 'sale') setCatalogError('');
+                  setScanMessage('');
+                }}
+              >
+                <option value="all">Todas las categorías</option>
+                {categories.map(value => <option key={value} value={value}>{categoryName(value)}</option>)}
+              </select>
+            )}
             <button
               type="button"
               className="button secondary commerce-scan-button"
+              aria-label={showCategoryList ? 'Escanear código de barras' : undefined}
+              title={showCategoryList ? 'Escanear código de barras' : undefined}
               onClick={() => setScannerOpen(true)}
             >
-              <ScanLine size={17} />
-              Escanear código de barras
+              <ScanLine size={17} aria-hidden="true" />
+              {showCategoryList ? <span>Escanear</span> : 'Escanear código de barras'}
             </button>
             </div>
             {kind === 'sale' && <div className="sale-catalog-status">
               <span role="status" aria-live="polite">{catalogError || scanMessage}</span>
-              <small>{filtered.length} {filtered.length === 1 ? 'variante' : 'variantes'} · Precios finales con ITBIS</small>
+              <small>Precios finales con ITBIS</small>
             </div>}
-            <div className="commerce-category-row" role="group" aria-label="Filtrar categoría">
+            {!showCategoryList && <div className="commerce-category-row" role="group" aria-label="Filtrar categoría">
               <button
                 type="button"
                 className={category === 'all' ? 'commerce-category selected' : 'commerce-category'}
@@ -1602,7 +1638,7 @@ function CreateDocument({
                   {categoryName(value)}
                 </button>
               ))}
-            </div>
+            </div>}
             <div className="commerce-product-grid">
               {filtered.map((variant) => {
                 const product = products.get(variant.product_id);
@@ -1634,7 +1670,7 @@ function CreateDocument({
                       {product?.brand} {product?.model}
                     </strong>
                     <span className="muted">{variant.name}</span>
-                    <small>{variant.sku}</small>
+                    <small>{kind !== 'quote' && 'SKU · '}{variant.sku}</small>
                     <span className="commerce-product-bottom">
                       <b>
                         {kind !== 'purchase' && variant.price <= 0
@@ -1656,8 +1692,9 @@ function CreateDocument({
               })}
             </div>
             {kind !== 'sale' && (<p className="commerce-scan-feedback" role="status" aria-live="polite">
-              {scanMessage ||
-                `${filtered.length} variantes · ${kind === 'purchase' ? 'Costos unitarios' : 'Precios finales con ITBIS'}`}
+              {scanMessage || (kind === 'purchase'
+                ? `${filtered.length} ${filtered.length === 1 ? 'variante' : 'variantes'} · Costos unitarios`
+                : `${filtered.length} variantes · Precios finales con ITBIS`)}
             </p>)}
             {!filtered.length && (
               <div className="commerce-catalog-empty">
@@ -1709,7 +1746,7 @@ function CreateDocument({
         </div>
       </fieldset>
       {(kind !== 'sale' || (inline && compact && !checkoutOpen)) && <ErrorNotice message={validation || error} />}
-      {inline && compact && (
+      {inline && compact && cart.length > 0 && (
         <div className="commerce-mobile-checkout">
           <div>
             <strong>{money(total)}</strong>
@@ -1717,11 +1754,7 @@ function CreateDocument({
               {units} {units === 1 ? 'unidad' : 'unidades'} en el pedido
             </small>
           </div>
-          <button type="button" className="button primary" onClick={() => setCheckoutOpen(true)}>
-            <ShoppingBag size={17} />
-            Ver pedido
-            <ChevronDown size={16} />
-          </button>
+          {viewOrder}
         </div>
       )}
       {kind === 'quote' ? (
@@ -1894,6 +1927,8 @@ function DocumentDetail({
   // The printed prices are the persisted tax-inclusive line amounts. Sum those
   // same figures so the receipt remains internally consistent without showing ITBIS.
   const printedSaleSubtotal = round(items.reduce((sum, item) => sum + item.line_total, 0));
+  const printedSaleDiscount = Math.max(0, (items.length ? printedSaleSubtotal : doc.total) - doc.total);
+  const discountText = (amount: number) => (amount > 0 ? '−' : '') + money(amount);
   const linkItem = items.find((item) => item.id === linkItemId);
   const linkedSale =
     doc.type === 'quote'
@@ -1946,7 +1981,7 @@ function DocumentDetail({
     );
   }
   return (
-    <Modal title={documentNumber(doc)} onClose={operation.busy ? () => undefined : onClose} wide variant={doc.type === 'purchase' || doc.type === 'sale' ? 'drawer' : 'dialog'} backLabel={doc.type === 'purchase' ? 'Volver a Compras' : undefined} className={doc.type === 'purchase' ? 'purchase-detail-v1 sl-refined-theme' : doc.type === 'sale' ? 'sales-detail-v1 sl-refined-theme' : 'quote-detail sl-refined-theme'}>
+    <Modal title={documentNumber(doc)} onClose={operation.busy ? () => undefined : onClose} wide variant={doc.type === 'purchase' || doc.type === 'sale' ? 'drawer' : 'dialog'} backLabel={doc.type === 'purchase' ? 'Volver a Compras' : undefined} className={doc.type === 'purchase' ? 'purchase-detail-v1 receipt-detail sl-refined-theme' : doc.type === 'sale' ? 'sales-detail-v1 receipt-detail sl-refined-theme' : 'quote-detail sl-refined-theme'}>
       {mode !== 'detail' && (
         <button
           className="button ghost commerce-back"
@@ -1964,10 +1999,10 @@ function DocumentDetail({
         <>
           {justCreated && doc.type === 'sale' && doc.status === 'completed' && <section className="sales-confirmation" aria-label="Venta registrada"><Check size={26} aria-hidden="true"/><div><strong>Venta registrada</strong><span>{documentNumber(doc)} · Recibo comercial</span></div><strong>{money(doc.total)}</strong></section>}
           <article ref={receiptRef} className="retail-print commerce-document">
-            {doc.type !== 'sale' && <DocumentContext document={doc} items={items} />}
+            {doc.type !== 'sale' && doc.type !== 'purchase' && <DocumentContext document={doc} items={items} />}
             <div className="commerce-document-heading">
               <div>
-                {doc.type === 'sale' ? <ReceiptBrand /> : <span className="commerce-document-eyebrow">{data.settings.business_name}</span>}
+                {doc.type === 'sale' || doc.type === 'purchase' ? <ReceiptBrand /> : <span className="commerce-document-eyebrow">{data.settings.business_name}</span>}
                 <h2>
                   {doc.type === 'purchase'
                     ? 'Orden de compra'
@@ -1987,10 +2022,13 @@ function DocumentDetail({
                 ) : (
                   <StatusBadge status={doc.status} />
                 )}
+                {doc.type === 'purchase' && data.settings.business_name.trim().toLowerCase() !== 's-mart living' && (
+                  <small className="order-business">{data.settings.business_name}</small>
+                )}
                 {data.settings.tax_id && <small>Identificación: {data.settings.tax_id}</small>}
               </div>
             </div>
-            {doc.type === 'sale' && <DocumentContext document={doc} items={items} />}
+            {(doc.type === 'sale' || doc.type === 'purchase') && <DocumentContext document={doc} items={items} />}
             <div className="commerce-document-contact">
               <div>
                 <span className="muted">{doc.type === 'purchase' ? 'Proveedor' : 'Cliente'}</span>
@@ -2080,7 +2118,7 @@ function DocumentDetail({
                       <td className="number">{item.quantity}</td>
                       {doc.type === 'purchase' && (
                         <td className="number">
-                          {item.received_quantity} / {item.quantity}
+                          <span>{item.received_quantity} / {item.quantity}</span>
                           {(item.damaged_quantity ?? 0) > 0 && (
                             <small className="commerce-table-meta commerce-error-text">
                               {item.damaged_quantity} en cuarentena
@@ -2118,7 +2156,7 @@ function DocumentDetail({
                 )}
                 <p>Documento comercial. No es un comprobante fiscal.</p>
                 {doc.type === 'purchase' && (
-                  <p>Conserve esta orden para verificar la mercancía recibida.</p>
+                  <p className="order-footer">Conserve esta orden para verificar la mercancía recibida.</p>
                 )}
                 {doc.type === 'sale' && data.settings.receipt_footer && (
                   <p className="sales-screen-footer">{data.settings.receipt_footer}</p>
@@ -2138,10 +2176,10 @@ function DocumentDetail({
                   <span>Descuento</span>
                   <span>{doc.type === 'sale' ? (
                     <>
-                      <span className="receipt-screen-only">−{money(doc.discount)}</span>
-                      <span className="receipt-print-only">−{money(Math.max(0, (items.length ? printedSaleSubtotal : doc.total) - doc.total))}</span>
+                      <span className="receipt-screen-only">{discountText(doc.discount)}</span>
+                      <span className="receipt-print-only">{discountText(printedSaleDiscount)}</span>
                     </>
-                  ) : '−' + money(doc.discount)}</span>
+                  ) : doc.type === 'purchase' ? discountText(doc.discount) : '−' + money(doc.discount)}</span>
                 </div>
                 <div className={doc.type === 'sale' ? 'receipt-tax-row' : undefined}>
                   <span>Impuestos ({doc.tax_rate}%)</span>
@@ -2284,14 +2322,14 @@ function DocumentDetail({
                 WhatsApp
               </button>
             )}
-            {doc.type === 'sale' ? (
-              saleSerialEnabled && (serialLoading || serialError)
+            {doc.type === 'sale' || doc.type === 'purchase' ? (
+              doc.type === 'sale' && saleSerialEnabled && (serialLoading || serialError)
                 ? <>
                   {serialLoading && <span className="receipt-serial-loading">Verificando series del recibo…</span>}
                   {serialError && <ErrorNotice message="No se pudo consultar las series de esta factura. Actualiza el documento antes de imprimir." />}
                   <button type="button" className="button secondary" disabled><Printer size={17}/> Imprimir</button>
                 </>
-                : <SalePrintAction key={doc.id} receiptRef={receiptRef} number={documentNumber(doc)} />
+                : <ReceiptPrintAction key={doc.id + doc.updated_at} kind={doc.type} receiptRef={receiptRef} number={documentNumber(doc)} />
             ) : (
               <button className="button secondary" onClick={() => window.print()}>
                 <Printer size={17} />

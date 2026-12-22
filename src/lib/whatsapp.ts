@@ -199,6 +199,30 @@ export function buildContactWhatsAppMessage({
   return `Hola, ${text(contact.name) || 'buen día'}. Te escribimos de ${business(businessName)}. ${purpose}`;
 }
 
+export function buildWebOrderWhatsAppUrl({ phone, customerName, items, deliveryAddress, pickup }: {
+  phone: string;
+  customerName: string;
+  items: readonly { label: string; quantity: number }[];
+  deliveryAddress: string;
+  pickup: boolean;
+}): string | null {
+  const customer = text(customerName, 80);
+  const address = text(deliveryAddress, 1000).replace(/^(?:Entrega en Santo Domingo|Fuera de Santo Domingo \(envío por cotizar\)|Dirección de entrega|Entrega)\s*:\s*/i, '').trim();
+  const lines = items.map(item => `• ${item.quantity} × ${text(item.label, 180) || 'Artículo'}`);
+  const delivery = pickup
+    ? ['¿Nos confirmas los productos y que pasarás a retirar tu pedido?']
+    : address
+      ? [`Dirección de entrega: ${address}`, '¿Nos confirmas que los productos y la dirección están correctos?']
+      : ['¿Nos confirmas los productos y nos compartes tu dirección de entrega?'];
+  if (!phone?.trim()) return null;
+  const greeting = `Hola${customer ? `, ${customer}` : ''}. Te escribimos de S-Mart Living para confirmar tu pedido web.`;
+  try {
+    return buildWhatsAppUrl(phone, withItems([greeting], lines, [...delivery, '¡Gracias!']));
+  } catch {
+    return null;
+  }
+}
+
 export function buildDocumentWhatsAppMessage({
   document,
   items,

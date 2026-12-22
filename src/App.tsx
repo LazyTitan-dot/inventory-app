@@ -23,6 +23,8 @@ import {
   Moon,
   Sun,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Search,
   Settings2,
@@ -67,6 +69,15 @@ const Audit = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Au
 export function Shell() {
   const { data, refresh, refreshing, lastUpdated, notify } = useRetail();
   const [menu, setMenu] = useState(false);
+  const [compact, setCompact] = useState(() => {
+    try { return window.localStorage.getItem('smartliving-compact-nav') === 'true'; }
+    catch { return false; }
+  });
+  function toggleNavigation() {
+    setCompact(!compact);
+    try { window.localStorage.setItem('smartliving-compact-nav', String(!compact)); }
+    catch { /* Keep the choice for this session when storage is unavailable. */ }
+  }
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     const openSearch = () => { setMenu(false); setSearchOpen(true); };
@@ -128,6 +139,7 @@ export function Shell() {
     { to: '/configuracion', label: 'Configuración', icon: Settings2, show: p.manage_business },
   ].filter((item) => item.show);
   const active = nav.find((item) => item.to === location.pathname);
+  const moreActive = active && !['/', '/inventario', viewCommerce ? '/ventas' : '/compras'].includes(active.to);
   async function logout() {
     if (!supabase || loggingOut) return;
     setLoggingOut(true);
@@ -141,7 +153,7 @@ export function Shell() {
     }
   }
   return (
-    <div className="app-layout" data-theme={theme}>
+    <div className="app-layout" data-theme={theme} data-compact={compact}>
       <a className="skip-link" href="#contenido" inert={menu}>
         Saltar al contenido
       </a>
@@ -180,13 +192,13 @@ export function Shell() {
             <strong>{displayBusinessName(data.settings.business_name)}</strong>
             <small>Tienda principal · RD$</small>
           </span>
-          <ChevronRight size={15} />
         </div>
         <nav aria-label="Navegación principal">
           <span className="nav-caption">ESPACIO DE TRABAJO</span>
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
+              title={label}
               to={to}
               end={to === '/'}
               onClick={() => setMenu(false)}
@@ -233,8 +245,22 @@ export function Shell() {
             >
               <Menu size={23} />
             </button>
+            <button
+              type="button"
+              className="icon-button rail-toggle"
+              aria-label={compact ? 'Expandir navegación' : 'Contraer navegación'}
+              title={compact ? 'Expandir navegación' : 'Contraer navegación'}
+              aria-expanded={!compact}
+              aria-controls="menu-principal"
+              onClick={toggleNavigation}
+            >
+              {compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+            <Link to="/" className="mobile-brand" aria-label="Inicio · S-Mart Living">
+              <img src="/brand/official-v1-sidebar-transparent.png" alt="" />
+            </Link>
             <span className="breadcrumb">
-              Mi negocio <ChevronRight size={14} />
+              Mi negocio <ChevronRight size={14} aria-hidden="true" />
               <strong>{active?.label ?? 'Página'}</strong>
             </span>
           </div>
@@ -253,6 +279,8 @@ export function Shell() {
               onClick={() => setSearchOpen(true)}
             >
               <Search size={18} />
+              <span aria-hidden="true">Buscar en el negocio</span>
+              <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
             </button>
             <button
               type="button"
@@ -395,9 +423,9 @@ export function Shell() {
           ) : null}
           <button
             type="button"
-            className={`sl-bottom-tab ${menu || location.pathname === '/entregas' || (location.pathname === '/compras' && viewCommerce && p.purchase) ? 'is-current' : ''}`}
+            className={`sl-bottom-tab ${menu || moreActive ? 'is-current' : ''}`}
             aria-label="Más secciones"
-            aria-description={location.pathname === '/entregas' ? 'Sección actual: Entregas' : location.pathname === '/compras' && viewCommerce && p.purchase ? 'Sección actual: Compras' : undefined}
+            aria-description={moreActive ? `Sección actual: ${active.label}` : undefined}
             aria-controls="menu-principal"
             aria-expanded={menu}
             onClick={(event) => openSidebar(event.currentTarget)}

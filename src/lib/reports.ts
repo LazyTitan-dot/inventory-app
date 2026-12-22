@@ -1,6 +1,14 @@
 import type { RetailData } from './contracts';
 import { businessDate } from './format';
 
+// Never substitute a catalog price or an implied zero for an unpriced historical line.
+// A mixed receipt can have an exact cent total that a rounded unit average cannot reproduce.
+function historicalCost(item: RetailData['document_items'][number]): number | null {
+  if (item.pending_cost_units) return null;
+  if (item.line_cost != null) return item.line_cost;
+  return item.unit_cost == null ? null : roundMoney(item.quantity * item.unit_cost);
+}
+
 export function reportForPeriod(
   data: Pick<RetailData, 'documents' | 'document_items'>,
   from: string,
@@ -24,17 +32,14 @@ export function reportForPeriod(
   const netRevenue = total - tax;
   const byId = new Map(included.map((d) => [d.id, d]));
   const items = data.document_items.filter((item) => byId.has(item.document_id));
-  const cost = items.reduce(
-    (total, item) =>
-      total +
-      item.quantity *
-        (item.unit_cost ?? 0) *
-        (byId.get(item.document_id)?.type === 'return' ? -1 : 1),
-    0,
-  );
+  let cost = 0;
+  let incompleteCost = 0;
   const categoryMap = new Map<string, number>();
   for (const item of items) {
     const sign = byId.get(item.document_id)?.type === 'return' ? -1 : 1;
+    const amount = historicalCost(item);
+    if (amount == null) incompleteCost++;
+    else cost += amount * sign;
     categoryMap.set(
       item.product_snapshot.category,
       (categoryMap.get(item.product_snapshot.category) ?? 0) + (item.line_total - item.tax) * sign,
@@ -54,8 +59,9 @@ export function reportForPeriod(
     total,
     tax,
     netRevenue,
-    cost,
-    profit: netRevenue - cost,
+    incompleteCost,
+    cost: incompleteCost ? null : roundMoney(cost),
+    profit: incompleteCost ? null : roundMoney(netRevenue - cost),
     categories: [...categoryMap.entries()].sort((a, b) => b[1] - a[1]),
     payments: [...payments.entries()],
   };
@@ -96,8 +102,8 @@ export function stockOverview(
 
 /** Additional analytics use the same eligible documents and historical lines as the existing report. */
 const roundMoney = (value: number) => Math.round(value * 100) / 100;
-export function grossMargin(revenue: number, profit: number): number | null {
-  return revenue > 0 ? profit / revenue * 100 : null;
+export function grossMargin(revenue: number, profit: number | null): number | null {
+  return revenue > 0 && profit != null ? profit / revenue * 100 : null;
 }
 export function reportPeriod(today: string, preset: 'today' | '7' | '30' | 'month' | 'previous') {
   const date = new Date(today + 'T12:00:00Z');
@@ -116,21 +122,26 @@ export function reportAnalytics(data: Pick<RetailData,'documents'|'document_item
   const docs = new Map(report.included.map(d=>[d.id,d]));
   const lines = data.document_items.filter(i=>docs.has(i.document_id));
   const allLines = new Map(data.document_items.map(i=>[i.id,i]));
-  const products = new Map<string,{key:string; snapshot:RetailData['document_items'][number]['product_snapshot']; sold:number; returned:number; revenue:number; cost:number; profit:number; incomplete:boolean}>();
-  let incompleteCost = 0;
+  const products = new Map<string,{key:string; snapshot:RetailData['document_items'][number]['product_snapshot']; sold:number; returned:number; revenue:number; cost:number; incomplete:boolean}>();
   for (const i of lines) {
     const original = i.parent_item_id ? allLines.get(i.parent_item_id) ?? i : i;
     const key = original.variant_id ? 'variant:'+original.variant_id : 'historical:'+original.id;
-    const row = products.get(key) ?? {key,snapshot:original.product_snapshot,sold:0,returned:0,revenue:0,cost:0,profit:0,incomplete:false};
+    const row = products.get(key) ?? {key,snapshot:original.product_snapshot,sold:0,returned:0,revenue:0,cost:0,incomplete:false};
     const refund = docs.get(i.document_id)?.type === 'return';
     const sign = refund ? -1 : 1;
     if(refund) row.returned += i.quantity; else row.sold += i.quantity;
     row.revenue += (i.line_total-i.tax)*sign;
-    row.cost += i.quantity*(i.unit_cost??0)*sign;
-    if (i.unit_cost == null || i.unit_cost === 0) {row.incomplete=true;incompleteCost++;}
+    const amount = historicalCost(i);
+    if (amount == null) row.incomplete = true;
+    else row.cost += amount * sign;
     products.set(key,row);
   }
-  const rows = [...products.values()].map(row=>({...row,revenue:roundMoney(row.revenue),cost:roundMoney(row.cost),profit:roundMoney(row.revenue-row.cost)}));
+  const rows = [...products.values()].map(row => ({
+    ...row,
+    revenue: roundMoney(row.revenue),
+    cost: row.incomplete ? null : roundMoney(row.cost),
+    profit: row.incomplete ? null : roundMoney(row.revenue - row.cost),
+  }));
   const lineRevenue = roundMoney(lines.reduce((sum,i)=>sum+(i.line_total-i.tax)*(docs.get(i.document_id)?.type==='return'?-1:1),0));
   const missingLines = report.included.filter(d=>!lines.some(i=>i.document_id===d.id)).length;
   const residual = roundMoney(report.netRevenue-lineRevenue);
@@ -155,5 +166,5 @@ export function reportAnalytics(data: Pick<RetailData,'documents'|'document_item
       if(bucket) bucket.amount+=(d.total-d.tax)*(d.type==='return'?-1:1);
     }
   }
-  return {report,rows,trend:[...buckets.values()].map(b=>({...b,amount:roundMoney(b.amount)})),granularity,incompleteCost,missingLines,residual};
+  return {report,rows,trend:[...buckets.values()].map(b=>({...b,amount:roundMoney(b.amount)})),granularity,incompleteCost:report.incompleteCost,missingLines,residual};
 }

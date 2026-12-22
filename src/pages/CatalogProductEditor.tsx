@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Barcode, Camera, Plus, RefreshCw, ScanLine, Trash2, X } from 'lucide-react';
 import { useRetail } from '../state/useRetail';
 import { useOperation } from '../state/useOperation';
+import { unresolvedCostUnits } from '../lib/catalog';
 import type { Product } from '../lib/contracts';
 import { categoryLabels, money, taxRateLabel } from '../lib/format';
 import { ErrorNotice, Field, Modal } from '../components/ui';
@@ -16,6 +17,8 @@ import { PriceDetails } from './CatalogPricing';
 import './catalog-editor.css';
 
 interface VariantDraft {
+  pending_units?: number;
+  unresolved_units?: number;
   id?: string;
   draftId: string;
   autoSku: boolean;
@@ -376,7 +379,7 @@ export function ProductEditor({
           <legend>Variante {index + 1}</legend>
           <div className="form-grid">
             <Field label="Nombre" hint="Ejemplo: Blanco · 12,000 BTU."><input required maxLength={100} value={variant.name} onChange={(event) => setVariant(index, { name: event.target.value })} /></Field>
-            {data.permissions.view_costs && <Field label="Costo (RD$)"><input required type="number" min={0} max={MAX_CATALOG_PRICE} step="0.01" value={Number.isFinite(variant.cost) ? variant.cost : ''} onChange={(event) => setVariant(index, { cost: event.target.valueAsNumber })} /></Field>}
+            {data.permissions.view_costs && (unresolvedCostUnits(variant) ? <p>Costo pendiente ({unresolvedCostUnits(variant)}). Completa el costo de la entrada en el MCP para conciliar las ventas.</p> : <Field label="Costo (RD$)"><input required type="number" min={0} max={MAX_CATALOG_PRICE} step="0.01" value={Number.isFinite(variant.cost) ? variant.cost : ''} onChange={(event) => setVariant(index, { cost: event.target.valueAsNumber })} /></Field>)}
             <Field label="Precio final con ITBIS (RD$)" hint="Sugerencia: costo + 25%, con ITBIS incluido. Puedes cambiarla.">
               <input required type="number" min={0} max={calculateUnitPrice(MAX_CATALOG_PRICE, editorTaxRate)?.total ?? MAX_CATALOG_PRICE} step="0.01" value={Number.isFinite(variant.finalPrice) ? variant.finalPrice : ''}
                 onChange={(event) => { const total = event.target.valueAsNumber; const converted = calculatePriceFromTotal(total, editorTaxRate); setVariant(index, { finalPrice: total, price: converted?.base ?? Number.NaN, autoPrice: false, roundingAdjustment: converted?.roundingAdjustment ?? 0 }); }}
@@ -384,7 +387,7 @@ export function ProductEditor({
             </Field>
           </div>
           {data.permissions.view_costs && <div className="catalog-editor-price-help">
-            <button type="button" className="button ghost" disabled={blocked || !suggestFinalPrice(variant.cost, editorTaxRate)} aria-label={`Usar sugerencia del 25% para la variante ${index + 1}`} onClick={() => setVariant(index, { autoPrice: true })}><RefreshCw size={14} /> Usar sugerencia del 25%</button>
+            <button type="button" className="button ghost" disabled={blocked || !!unresolvedCostUnits(variant) || !suggestFinalPrice(variant.cost, editorTaxRate)} aria-label={`Usar sugerencia del 25% para la variante ${index + 1}`} onClick={() => setVariant(index, { autoPrice: true })}><RefreshCw size={14} /> Usar sugerencia del 25%</button>
             <small>{variant.autoPrice ? 'Se actualiza con el costo hasta que edites el precio.' : 'Precio manual; cambiar el costo no lo sobrescribe.'}</small>
           </div>}
           {variant.autoPrice && isValidCatalogAmount(variant.cost) && !suggestFinalPrice(variant.cost, editorTaxRate) && <ErrorNotice message="La sugerencia supera el límite permitido. Escribe un precio final manual dentro del rango." />}

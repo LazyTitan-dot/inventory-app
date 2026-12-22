@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowDownToLine, Plus, ScanLine } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownToLine, ChevronLeft, ChevronRight, Plus, ScanLine, ZoomIn } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useRetail } from '../state/useRetail';
 import { useOperation } from '../state/useOperation';
@@ -7,11 +7,12 @@ import type { Product, Variant } from '../lib/contracts';
 import { categoryName, downloadCsv, integer, matches, money } from '../lib/format';
 import { EmptyState, ErrorNotice, Modal, PageHeader, SearchInput, StatCard } from '../components/ui';
 import { ProductImage } from '../components/ProductImage';
+import { parseProductImageSource } from '../lib/media';
 import { NavigationChevron } from '../components/NavigationChevron';
 import { calculateUnitPrice, inventoryFinancialSummary } from '../lib/pricing';
 import { BarcodeScanner } from '../components/BarcodeScanner';
 import { barcodeMatches, getVariantBarcodes } from '../lib/barcode';
-import { stockHealth, stockHealthLabels } from '../lib/catalog';
+import { stockHealth, stockHealthLabels, unresolvedCostUnits } from '../lib/catalog';
 import { ProductEditor } from './CatalogProductEditor';
 import { InventoryRowActions } from './InventoryRowActions';
 import { InventoryDetails, StockEditor, StockMeter } from './CatalogDetails';
@@ -21,6 +22,90 @@ import './catalog.css';
 import './inventory-visual-v1.css';
 import './inventory-sales-glass-v2.css';
 import './apple-spacing-v2-1.css';
+
+function CatalogThumbnail({ product, onOpen }: { product: Product; onOpen: () => void }) {
+  const source = product.images[0];
+  if (!parseProductImageSource(source)) {
+    return <ProductImage productId={product.id} source={source} alt="" className="product-thumbnail" />;
+  }
+  return (
+    <button type="button" className="product-thumbnail inventory-photo-trigger"
+      aria-label={`Ampliar foto de ${product.brand} ${product.model}`} aria-haspopup="dialog"
+      onClick={(event) => {
+        // Safari does not consistently focus buttons on tap; return to this thumbnail on close.
+        event.currentTarget.focus({ preventScroll: true });
+        onOpen();
+      }}>
+      <ProductImage productId={product.id} source={source} alt="" className="inventory-photo-thumb" />
+      <ZoomIn size={13} className="inventory-photo-hint" aria-hidden="true" />
+    </button>
+  );
+}
+
+function CatalogPhotoPreview({ product, onClose }: { product: Product; onClose: () => void }) {
+  const photos = [...new Set(product.images.filter((source) => parseProductImageSource(source)))];
+  const [index, setIndex] = useState(0);
+  const stage = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const count = photos.length;
+  const multiple = count > 1;
+  const productName = `${product.brand} ${product.model}`;
+  const step = useCallback((direction: number) => {
+    setIndex((current) => (current + direction + count) % count);
+  }, [count]);
+
+  useEffect(() => {
+    if (!multiple) return;
+    const dialog = stage.current?.closest('dialog');
+    function onKey(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      step(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+    dialog?.addEventListener('keydown', onKey);
+    return () => dialog?.removeEventListener('keydown', onKey);
+  }, [multiple, step]);
+
+  return (
+    <Modal title={`Foto: ${productName}`} onClose={onClose}
+      className={`inventory-photo-dialog${multiple ? ' inventory-photo-dialog-multiple' : ''}`}>
+      <div ref={stage} className="inventory-photo-stage"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          touchStart.current = multiple && event.touches.length === 1 && touch
+            ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => { touchStart.current = null; }}
+        onTouchEnd={(event) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          const touch = event.changedTouches[0];
+          if (!start || !touch || event.touches.length) return;
+          const deltaX = touch.clientX - start.x;
+          const deltaY = touch.clientY - start.y;
+          if (Math.abs(deltaX) >= 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+            step(deltaX < 0 ? 1 : -1);
+          }
+        }}>
+        <ProductImage productId={product.id} source={photos[index]}
+          alt={productName} className="inventory-photo-preview" />
+      </div>
+      {multiple && (
+        <div className="inventory-photo-controls" role="group" aria-label="Navegación de fotos">
+          <button type="button" className="icon-button" aria-label="Foto anterior" onClick={() => step(-1)}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          <span role="status" aria-atomic="true">Foto {index + 1} de {count}</span>
+          <button type="button" className="icon-button" aria-label="Foto siguiente" onClick={() => step(1)}>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export function CatalogPage() {
   const { data, notify } = useRetail();
   const { run, busy, error } = useOperation();
@@ -32,6 +117,7 @@ export function CatalogPage() {
   const [initialBarcode, setInitialBarcode] = useState('');
   const [unknownBarcode, setUnknownBarcode] = useState('');
   const status = params.get('estado') ?? 'active';
+  const [photo, setPhoto] = useState<Product | null>(null);
   const [editor, setEditor] = useState<Product | 'new' | null>(null);
   const [adjustment, setAdjustment] = useState<Variant | null>(null);
   const [identifiers, setIdentifiers] = useState<Variant | null>(null);
@@ -56,6 +142,7 @@ export function CatalogPage() {
     [data.variants, productMap, stockMap],
   );
   const activeRows = rows.filter((row) => row.product.active && row.variant.active);
+  const unpriced = activeRows.reduce((n, r) => n + (r.variant.pending_units ?? 0), 0);
   const lowRows = activeRows.filter((row) => (row.stock?.available ?? 0) <= row.variant.min_stock);
   const outRows = activeRows.filter((row) => (row.stock?.available ?? 0) === 0);
   const positiveLowRows = activeRows.filter(
@@ -106,7 +193,7 @@ export function CatalogPage() {
         (status !== 'available' || stockHealth(available, variant.min_stock) === 'available') &&
         (status !== 'unpriced' || variant.price === 0) &&
         (!category || product.category === category) &&
-        matches(query, product.brand, product.model, variant.sku, variant.name, ...getVariantBarcodes(variant))
+        matches(query, product.brand, product.model, variant.sku, variant.name, data.permissions.view_costs && unresolvedCostUnits(variant) ? "Costo pendiente" : "", ...getVariantBarcodes(variant))
       );
     })
     .sort((a, b) =>
@@ -141,7 +228,7 @@ export function CatalogPage() {
         'ITBIS por unidad RD$',
         'Precio con ITBIS RD$',
         'Estado de precio',
-        ...(data.permissions.view_costs ? ['Costo RD$'] : []),
+        ...(data.permissions.view_costs ? ['Costo conocido RD$', 'En stock con costo pendiente', 'Total con costo pendiente'] : []),
       ],
       ...visible.map(({ product, variant, stock }) => {
         const amounts = calculateUnitPrice(variant.price, data.settings.tax_rate);
@@ -160,7 +247,7 @@ export function CatalogPage() {
           amounts?.tax ?? '',
           amounts?.total ?? '',
           amounts ? 'Definido' : 'Precio pendiente',
-          ...(data.permissions.view_costs ? [variant.cost ?? 0] : []),
+          ...(data.permissions.view_costs ? [unresolvedCostUnits(variant) && variant.pending_units === stock?.available ? '' : (variant.cost ?? 0), variant.pending_units ?? 0, unresolvedCostUnits(variant)] : []),
         ];
       }),
     ]);
@@ -235,7 +322,7 @@ export function CatalogPage() {
           <StatCard
             label="Valor del inventario"
             value={money(value)}
-            hint="Existencias disponibles a costo"
+            hint={unpriced ? `Valor parcial · ${unpriced} sin costo confirmado` : "Existencias disponibles a costo"}
           />
           <StatCard
             label="Ingreso potencial"
@@ -245,7 +332,7 @@ export function CatalogPage() {
           <StatCard
             label="Ganancia potencial"
             value={money(potentialProfit)}
-            hint="(Precio final con ITBIS − costo) × unidades con precio"
+            hint={unpriced ? "Solo unidades con costo confirmado" : "(Precio final con ITBIS − costo) × unidades con precio"}
           />
           <div className="catalog-financial-note">
             <strong>{integer(units)} unidades</strong>
@@ -366,23 +453,18 @@ export function CatalogPage() {
                     return (
                       <tr key={variant.id}>
                         <td>
-                          <button className="product-cell" onClick={() => openDetail(variant)}>
-                            <ProductImage
-                              productId={product.id}
-                              source={product.images[0]}
-                              alt=""
-                              className="product-thumbnail"
-                            />
-                            <span>
+                          <div className="product-cell">
+                            <CatalogThumbnail product={product} onOpen={() => setPhoto(product)} />
+                            <button type="button" className="inventory-product-link" onClick={() => openDetail(variant)}>
                               <strong>
                                 {product.brand} {product.model}
                               </strong>
                               <small>
-                                {variant.name} · {categoryName(product.category)}
+                                {variant.name} · {categoryName(product.category)}{data.permissions.view_costs && !!unresolvedCostUnits(variant) && <strong> · Costo pendiente ({unresolvedCostUnits(variant)})</strong>}
                               </small>
                               <small className="catalog-row-sku">{variant.sku}</small>
-                            </span>
-                          </button>
+                            </button>
+                          </div>
                         </td>
                         <td className="numeric inventory-quantity"><strong>{integer(available)}</strong><StockMeter available={available} minimum={variant.min_stock} target={variant.reorder_target} /></td>
                         <td className="numeric inventory-quantity">{integer(stock?.quarantine ?? 0)}</td>
@@ -423,29 +505,21 @@ export function CatalogPage() {
                 const health = stockHealth(available, variant.min_stock);
                 const price = calculateUnitPrice(variant.price, data.settings.tax_rate);
                 return (
-                  <button
-                    type="button"
-                    className="catalog-mobile-product"
-                    key={variant.id}
-                    onClick={() => openDetail(variant)}
-                  >
-                    <span className="catalog-mobile-top">
-                      <ProductImage
-                        productId={product.id}
-                        source={product.images[0]}
-                        alt=""
-                        className="product-thumbnail"
-                      />
-                      <span>
+                  <article className="catalog-mobile-product" key={variant.id}>
+                    <div className="catalog-mobile-top">
+                      <CatalogThumbnail product={product} onOpen={() => setPhoto(product)} />
+                      <button type="button" className="inventory-product-link" onClick={() => openDetail(variant)}>
+                        <span>
                         <strong>
                           {product.brand} {product.model}
                         </strong>
                         <small>
-                          {variant.name} · {variant.sku}
+                          {variant.name} · {variant.sku}{data.permissions.view_costs && !!unresolvedCostUnits(variant) && <strong> · Costo pendiente ({unresolvedCostUnits(variant)})</strong>}
                         </small>
-                      </span>
-                      <NavigationChevron size={18} />
-                    </span>
+                        </span>
+                        <NavigationChevron size={18} />
+                      </button>
+                    </div>
                     <span className="catalog-mobile-bottom">
                       <span>
                         <strong>{integer(available)} disponibles</strong>
@@ -466,7 +540,7 @@ export function CatalogPage() {
                         <small>Con ITBIS</small>
                       </span>
                     </span>
-                  </button>
+                  </article>
                 );
               })}
             </div>
@@ -486,6 +560,7 @@ export function CatalogPage() {
           />
         )}
       </section>
+      {photo && <CatalogPhotoPreview key={photo.id} product={photo} onClose={() => setPhoto(null)} />}
       {scanner && (
         <BarcodeScanner
           title="Buscar una referencia"

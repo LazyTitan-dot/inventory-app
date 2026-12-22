@@ -19,7 +19,10 @@ test('only approved non-navigation arrows remain in TSX', () => {
 });
 test('dashboard has one disclosure per recent activity item and no breakpoint-swapped arrows', () => {
   const page=read('src/pages/Dashboard.tsx');
-  assert.equal((page.match(/<NavigationChevron\b/g)||[]).length,14);
+  const webOrders = page.match(/<Link[^>]*sl-dashboard-web-orders[^>]*>[\s\S]*?<\/Link>/)?.[0];
+  assert.ok(webOrders, 'expected the web orders shortcut');
+  assert.equal((webOrders.match(/<NavigationChevron\b/g)||[]).length,1);
+  assert.equal((page.replace(webOrders, '').match(/<NavigationChevron\b/g)||[]).length,14);
   assert.equal((page.match(/<NavigationChevron className="sl-activity-chevron"/g)||[]).length,2);
   assert.doesNotMatch(page+read('src/pages/dashboard.css'),/sl-activity-arrow/);
 });

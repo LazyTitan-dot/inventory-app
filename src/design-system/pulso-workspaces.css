@@ -1,0 +1,103 @@
+/* Map local palettes onto the shell without changing the contents of
+   orders, permissions, receipts or the separate public store. */
+@media screen {
+  .app-layout[data-theme] .page-content :is(.customer-workspace, .customer-profile-view, .customer-editor-view) {
+    --cv-canvas: var(--sl-canvas);
+    --cv-card: var(--sl-surface);
+    --cv-card-edge: var(--pulso-edge);
+    --cv-ink: var(--sl-ink);
+    --cv-muted: var(--sl-muted);
+    --cv-accent: var(--sl-accent);
+    --cv-hero: var(--pulso-hero);
+    --cv-action: var(--pulso-action);
+    --cv-action-ink: var(--pulso-on-action);
+    --cv-glass: var(--sl-surface);
+    --cv-shadow: var(--pulso-lift);
+  }
+  .app-layout[data-theme] .page-content :is(.supplier-workspace, .supplier-profile-view, .supplier-editor-view) {
+    --pv-ink: var(--sl-ink);
+    --pv-muted: var(--sl-muted);
+    --pv-edge: var(--pulso-edge);
+    --pv-surface: var(--sl-surface);
+    --pv-card: var(--sl-surface);
+    --pv-soft: var(--sl-surface-subtle);
+    --pv-accent: var(--sl-accent);
+    --pv-hero: var(--pulso-hero);
+    --pv-shadow: var(--pulso-lift);
+  }
+  .app-layout[data-theme] .page-content :is(
+    .supplier-table-wrap, .supplier-mobile-card, .customer-directory-card, .delivery-agenda,
+    .reports-visual-v1 .panel, .delivery-kpis .stat-card, .purchase-kpis .stat-card, .web-orders > button
+  ) {
+    background: var(--pulso-pane);
+    border-color: var(--pulso-edge);
+    box-shadow: var(--pulso-lift);
+  }
+  .app-layout[data-theme] :is(.customer-directory-card .contact-avatar, .supplier-workspace .supplier-avatar) {
+    background: linear-gradient(145deg, #d7f1ff, #98c8e2);
+    color: #122d45;
+    border-radius: 50%;
+    font-weight: 750;
+  }
+  .app-layout[data-theme] .page-content :is(.supplier-mobile-card, .customer-directory-card, .web-orders > button):is(:hover, :focus-within) {
+    border-color: var(--sl-accent);
+  }
+  .app-layout .online-switch {
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px;
+    border-radius: 26px;
+    border: 1px solid var(--pulso-edge);
+    background: var(--pulso-pane);
+  }
+  .app-layout[data-theme] .online-switch .button { border-radius: 999px; min-height: 44px; }
+  .app-layout[data-theme] .online-switch .button.secondary { background: transparent; border-color: transparent; }
+  .app-layout .web-orders > .page-header { margin-bottom: 0; }
+  .app-layout[data-theme] .web-orders > button { border-radius: 20px; color: var(--sl-muted); font-size: 13px; }
+  .app-layout .web-orders > button strong { font-size: 15px; color: var(--sl-ink); }
+  .app-layout .web-orders > button svg { color: var(--sl-accent); }
+  .app-layout .web-orders > .field { max-width: 22rem; }
+  .app-layout .web-order-glass-dialog .modal-body p { color: var(--sl-muted); line-height: 1.75; }
+  .app-layout .web-order-glass-dialog .modal-body h3 { font-variant-numeric: tabular-nums; }
+
+  .app-layout[data-theme] :is(.report-presets, .delivery-quick-filters) .button[aria-pressed=true],
+  .app-layout[data-theme] .tabs button[aria-selected=true] {
+    background: var(--pulso-action);
+    color: var(--pulso-on-action);
+    border-color: transparent;
+    box-shadow: var(--pulso-rim);
+    border-radius: 999px;
+  }
+  .app-layout .tabs { gap: 4px; border-color: transparent; }
+  .app-layout .tabs button { min-height: 44px; border: 0; padding: 8px 14px; }
+  .app-layout .settings-form .note-box,
+  .app-layout .role-guide,
+  .app-layout .delivery-agenda .delivery-list-card,
+  .app-layout .reports-visual-v1 .report-kpi:not(.report-kpi-main) {
+    background: var(--pulso-inset);
+    border-color: var(--pulso-edge);
+  }
+  .app-layout .reports-visual-v1 .report-kpi-main {
+    background: radial-gradient(ellipse at 100% 0, #6aceff50, transparent 70%), #122941;
+    box-shadow: var(--pulso-lift);
+  }
+  .app-layout .page-content .reports-visual-v1 .report-kpi-main :is(small, span) { color: #d3efff; }
+  .reports-visual-v1 .report-bar-positive { rx: 4px; }
+  .reports-visual-v1 .report-signed-track span { border-radius: 999px; }
+  .app-layout .page-content .panel > .section-heading h2 { font-weight: 650; }
+  .app-layout .settings-form .field > span:first-child { color: var(--sl-ink); font-size: 13px; }
+  .app-layout .settings-form :is(input:not([type="checkbox"]), select, textarea) { min-height: 46px; font-size: 16px; }
+}
+@media screen and (max-width: 640px) {
+  .app-layout .settings-form > .modal-footer { flex-direction: column; align-items: stretch; }
+  .app-layout .settings-form > .modal-footer .button {
+    white-space: normal;
+    flex: auto;
+    min-height: 44px;
+    height: auto;
+    text-align: center;
+  }
+  .app-layout .tabs > button { flex: 1 1 0; padding-inline: 8px; white-space: normal; font-size: 12px; }
+  .app-layout .online-switch { width: 100%; }
+  .app-layout .online-switch .button { flex: 1; padding-inline: 6px; }
+}

@@ -1,46 +1,34 @@
 import {test,expect,saleId} from './adaptation-fixtures';
 
-/** Exact two-surface acceptance scope:
- * 1) The dark Windows sale-detail logo must use approved navy art on-screen.
- * 2) Cart removal must appear red on Windows only.
- * Every existing PDF/print remains untouched. V2.4 extends visual parity to iPhone.
- */
+// The same official transparent artwork is used in both themes and print.
+const receiptLogo = '/brand/official-v1-sidebar-transparent.png';
+
 for(const theme of ['dark','light'] as const){
- test('Windows sale receipt logo respects theme without changing print '+theme,async({page},testInfo)=>{
+ test('Windows sale receipt uses transparent official art on screen and white paper '+theme,async({page},testInfo)=>{
   await page.emulateMedia({colorScheme:theme,media:'screen'});
   await page.setViewportSize({width:1280,height:900});
   await page.goto('/ventas?documento='+saleId);
   const detail=page.getByRole('dialog',{name:'VEN-PRUEBA-001'});
   const logo=detail.getByRole('img',{name:'S-mart Living',exact:true});
   await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
-  const brand=await page.request.get('/brand/official-v1-header.png');
+  await expect(logo).toHaveAttribute('src',receiptLogo);
+  await expect(logo).toHaveCSS('content','normal');
+  await expect(logo).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(logo).toHaveCSS('background-image','none');
+  await expect(logo).toHaveCSS('padding','0px');
+  const brand=await page.request.get(receiptLogo);
   expect(brand.ok()).toBe(true);
   expect(brand.headers()['content-type']).toMatch(/image\/png/);
-  const screenStyle=await logo.evaluate(el=>{
-   const style=getComputedStyle(el);
-   return {content:style.content,background:style.backgroundColor,padding:style.paddingLeft,display:style.display};
-  });
-  if(theme==='dark'){
-   expect(screenStyle.content).toContain('official-v1-header.png');
-   expect(screenStyle.background).toBe('rgba(0, 0, 0, 0)');
-   expect(parseFloat(screenStyle.padding)).toBe(0);
-  }else{
-   expect(screenStyle.content).not.toContain('official-v1-header.png');
-   expect(screenStyle.background).toBe('rgb(255, 255, 255)');
-  }
   await page.screenshot({path:testInfo.outputPath('windows-receipt-screen-'+theme+'.png'),fullPage:true});
 
   await page.emulateMedia({media:'print',colorScheme:theme});
   // Print media hides the modal from the accessibility tree; the receipt DOM still exists.
   const printLogo=page.locator('dialog.sales-detail-v1 .retail-print img.sales-receipt-logo');
-  const printStyle=await printLogo.evaluate(el=>{
-   const style=getComputedStyle(el);
-   return {content:style.content,background:style.backgroundColor,src:(el as HTMLImageElement).getAttribute('src')};
-  });
-  expect(printStyle.content).not.toContain('official-v1-header.png');
-  expect(printStyle.background).toBe('rgb(255, 255, 255)');
-  expect(printStyle.src).toBe('/brand/official-v1-master.png');
+  await expect(printLogo).toHaveAttribute('src',receiptLogo);
+  await expect(printLogo).toHaveCSS('content','normal');
+  await expect(printLogo).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(page.locator('dialog.sales-detail-v1 .retail-print')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(printLogo).toHaveCSS('background-image','none');
   const receipt=page.locator('.sales-detail-v1 .retail-print');
   await expect(receipt).toContainText('9,440.00');
   await expect(receipt).toContainText('No es un comprobante fiscal');
@@ -74,18 +62,18 @@ for(const theme of ['dark','light'] as const){
   await expect(total.getByText('RD$0.00', {exact:true})).toBeVisible();
  });
 }
-test('iPhone dark uses approved navy logo and red cart remove without print changes',async({page})=>{
+test('iPhone dark uses the transparent receipt logo and red cart remove',async({page})=>{
  await page.emulateMedia({colorScheme:'dark',media:'screen'});
  await page.setViewportSize({width:390,height:844});
  await page.goto('/ventas?documento='+saleId);
  const logo=page.getByRole('dialog',{name:'VEN-PRUEBA-001'})
    .getByRole('img',{name:'S-mart Living',exact:true});
- await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
- expect(await logo.evaluate(el=>getComputedStyle(el).content)).toContain('official-v1-header.png');
+ await expect(logo).toHaveAttribute('src',receiptLogo);
+ await expect(logo).toHaveCSS('content','normal');
  await page.emulateMedia({media:'print',colorScheme:'dark'});
  const logoInPrint=page.locator('dialog.sales-detail-v1 .retail-print img.sales-receipt-logo');
- expect(await logoInPrint.evaluate(el=>getComputedStyle(el).content)).not.toContain('official-v1-header.png');
- await expect(logoInPrint).toHaveAttribute('src','/brand/official-v1-master.png');
+ await expect(logoInPrint).toHaveCSS('content','normal');
+ await expect(logoInPrint).toHaveAttribute('src',receiptLogo);
  await page.emulateMedia({media:'screen',colorScheme:'dark'});
  await page.goto('/ventas');
  const search=page.getByRole('textbox',{name:'Buscar productos para agregar'});

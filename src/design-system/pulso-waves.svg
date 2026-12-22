@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" fill="none">
+  <defs>
+    <linearGradient id="light">
+      <stop stop-color="#3899bc" stop-opacity="0"/>
+      <stop offset=".42" stop-color="#53b3d7" stop-opacity=".35"/>
+      <stop offset=".68" stop-color="#a8e9ff"/>
+      <stop offset="1" stop-color="#70bcdf" stop-opacity=".25"/>
+    </linearGradient>
+    <path id="crest" d="M30 260C430 320 415 22 640 124S880 277 1060 4"/>
+  </defs>
+  <g stroke="url(#light)" stroke-width=".85">
+    <use href="#crest" transform="translate(0 12) rotate(-9 620 117)"/>
+    <use href="#crest" transform="translate(0 6) rotate(-7.82 620 117)"/>
+    <use href="#crest" transform="translate(0 0) rotate(-6.640000000000001 620 117)"/>
+    <use href="#crest" transform="translate(0 -6) rotate(-5.46 620 117)"/>
+    <use href="#crest" transform="translate(0 -12) rotate(-4.28 620 117)"/>
+    <use href="#crest" transform="translate(0 -18) rotate(-3.1000000000000005 620 117)"/>
+    <use href="#crest" transform="translate(0 -24) rotate(-1.92 620 117)"/>
+    <use href="#crest" transform="translate(0 -30) rotate(-0.7400000000000002 620 117)"/>
+    <use href="#crest" transform="translate(0 -36) rotate(0.4399999999999995 620 117)"/>
+    <use href="#crest" transform="translate(0 -42) rotate(1.6199999999999992 620 117)"/>
+    <use href="#crest" transform="translate(0 -48) rotate(2.799999999999999 620 117)"/>
+    <use href="#crest" transform="translate(0 -54) rotate(3.9799999999999986 620 117)"/>
+    <use href="#crest" transform="translate(0 -60) rotate(5.16 620 117)"/>
+    <use href="#crest" transform="translate(0 -66) rotate(6.34 620 117)"/>
+    <use href="#crest" transform="translate(0 -72) rotate(7.52 620 117)"/>
+    <use href="#crest" transform="translate(0 -78) rotate(8.7 620 117)"/>
+  </g>
+</svg>

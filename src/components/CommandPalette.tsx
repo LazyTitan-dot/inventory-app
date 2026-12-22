@@ -15,6 +15,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const results = commandResults(data, query);
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  // The child dialog opens in its effect, after React processes autoFocus.
+  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
   const selected = Math.min(activeIndex, Math.max(0, results.length - 1));
   useEffect(() => {
     list.current?.children[selected]?.scrollIntoView({ block: 'nearest' });
@@ -37,7 +40,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       <div className="sl-command-search">
         <Search size={21} />
         <input
-          autoFocus
+          ref={input}
           type="search"
           role="combobox"
           aria-label="Buscar productos, contactos, documentos y secciones"

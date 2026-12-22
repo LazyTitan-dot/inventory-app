@@ -86,7 +86,7 @@ export async function generatePreviewOutput({ root = process.cwd(), env = proces
   routes.push({ src: '^/preview-environment\\.json$', headers: { 'Cache-Control': 'no-store' }, continue: true });
   routes.push({ handle: 'filesystem' });
   for (const { source, destination } of project.rewrites) {
-    if (source !== '/((?!assets/|brand/|icons/|favicon.svg|manifest.json|sw.js).*)' || destination !== '/index.html') {
+    if (source !== '/((?!assets/|brand/|icons/|favicon.svg|apple-touch-icon.png|manifest.json|sw.js).*)' || destination !== '/index.html') {
       throw new Error('Preview output requires the reviewed SPA fallback and asset exclusions.');
     }
     routes.push({ src: `^${source}$`, dest: destination });

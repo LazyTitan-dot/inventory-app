@@ -258,7 +258,7 @@
     }
     .app-layout .inventory-visual-v1 .catalog-mobile-top > svg { flex-shrink:0; }
     /* Override the original 35x38px image cap only inside mobile inventory cards. */
-    .app-layout .inventory-visual-v1 .catalog-mobile-top > .product-thumbnail > img {
+    .app-layout .inventory-visual-v1 .catalog-mobile-top > .product-thumbnail :is(img,.inventory-photo-thumb) {
       width:100%;
       height:100%;
       max-width:100%;

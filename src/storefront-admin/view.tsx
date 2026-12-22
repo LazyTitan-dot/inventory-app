@@ -5,6 +5,7 @@ import {
   visible,
   approved,
   gross,
+  principalBanners,
   campaignStatus as statusCampaign,
 } from './presentation';
 import { ProductImage } from '../components/ProductImage';
@@ -51,6 +52,7 @@ const icons = {
   plus: 'M12 5v14M5 12h14',
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v6M12 7v.1',
   reset: 'M3 10a9 9 0 1 1 2 8M3 4v6h6',
+  archive: 'M4 4h16v4H4zM6 8v12h12V8m-8 4h4',
   sort: 'M8 4v16M5 7l3-3 3 3M16 20V4m-3 13 3 3 3-3',
 };
 export const tabs = [
@@ -59,6 +61,7 @@ export const tabs = [
   ['banners', 'Banners', 'image'],
   ['promos', 'Promociones', 'percent'],
   ['preview', 'Vista previa', 'eye'],
+  ['archive', 'Archivados', 'archive'],
 ];
 type Handlers = {
   action: (act: string, key: string, id: string) => void;
@@ -79,6 +82,7 @@ export function AdminView({
   const { state, tab, view, query, filter, category, ascending, kind, error } = ctx;
   const { action, field: change, keydown } = handlers;
   const draft = ctx.draft as Product & Banner & Promotion;
+  const archived = tab === 'archive';
   const campaignStatus = (item: Banner | Promotion, banner: boolean) =>
     statusCampaign(item, banner, state, day);
   const money = (n: number) =>
@@ -211,14 +215,15 @@ export function AdminView({
   );
   function render() {
     if (view === 'detail') return renderDetail();
-    const n = state.products.filter(visible).length,
-      f = state.products.filter((p) => visible(p) && p.featured).length,
-      b = state.products.filter((p) => p.published && !visible(p)).length;
+    const active = state.products.filter((p) => p.active),
+      n = active.filter(visible).length,
+      f = active.filter((p) => visible(p) && p.featured).length,
+      b = active.filter((p) => p.published && !visible(p)).length;
     const stats = [
       ['Publicado', n, 'Productos visibles', 'eye', 'published'],
       [
         'Privado',
-        state.products.filter((p) => !p.published).length,
+        active.filter((p) => !p.published).length,
         'Sin autorización web',
         'lock',
         'private',
@@ -290,12 +295,14 @@ export function AdminView({
     );
   }
   function renderContent() {
-    if (tab === 'products') {
+    if (tab === 'products' || archived) {
       return (
         <section className="panel">
           {section(
-            'Publicaciones',
-            'Gestiona la visibilidad comercial sin modificar el inventario.',
+            archived ? 'Productos archivados' : 'Publicaciones',
+            archived
+              ? 'Consulta los productos archivados. No aparecen en la lista de publicaciones.'
+              : 'Gestiona la visibilidad comercial de los productos activos.',
           )}
           <div className="toolbar">
             <div className="search">
@@ -308,7 +315,7 @@ export function AdminView({
                 value={query}
               />
             </div>
-            <select
+            {!archived && <select
               value={filter}
               onChange={(e) => change('filter', '', e.target.value)}
               id="filter"
@@ -327,7 +334,7 @@ export function AdminView({
                   </option>
                 </Fragment>
               ))}
-            </select>
+            </select>}
             <select
               value={category}
               onChange={(e) => change('category', '', e.target.value)}
@@ -389,20 +396,21 @@ export function AdminView({
     }
     if (tab === 'banners' || tab === 'promos') {
       const isBanner = tab === 'banners',
-        arr = (isBanner ? state.banners : state.promos) as (Banner & Promotion)[];
+        principal = isBanner ? principalBanners(state.banners) : [],
+        arr = (isBanner ? [...principal, ...state.banners.filter((b) => b.slot !== 'Principal')] : state.promos) as (Banner & Promotion)[];
       return (
         <section className="panel">
           {section(
             isBanner ? 'Banners de Homepage' : 'Promociones web',
             isBanner
-              ? 'Contenido y vigencia; conserva la composición aprobada.'
+              ? 'Usa las flechas para cambiar el orden del carrusel Principal. El orden se guarda al instante. En la portada solo aparecen los banners vigentes.'
               : 'Autoriza la difusión web de promociones existentes (sin aplicar descuentos).',
             isBanner ? btn('Nuevo', 'new', 'plus', 'primary') : '',
           )}
           <div className="formbody">
-            {arr.map((x) => (
+            {arr.map((x, i) => (
               <Fragment key={x.id}>
-                <div className="contentrow">
+                <div className={'contentrow' + (isBanner ? ' banner-order-row' : '')}>
                   {isBanner ? (
                     image(x.asset)
                   ) : (
@@ -416,7 +424,7 @@ export function AdminView({
                     <b>{x.title}</b>
                     <div className="small muted">
                       {isBanner
-                        ? x.slot
+                        ? x.slot + (x.slot === 'Principal' ? ' · Posición ' + (i + 1) : '')
                         : x.code +
                           ' · ' +
                           (x.kind === 'percent' ? x.value + '%' : money(x.value * 100))}
@@ -431,7 +439,13 @@ export function AdminView({
                       )}
                     </div>
                   </div>
-                  {iconbtn('Editar ' + x.title, 'edit-content', 'right', { id: x.id })}
+                  <div className={isBanner ? 'actions banner-order-actions' : 'actions'}>
+                    {isBanner && x.slot === 'Principal' && <>
+                      {iconbtn('Subir ' + x.title, 'banner-up', 'up', { id: x.id, disabled: ctx.busy || i === 0 })}
+                      {iconbtn('Bajar ' + x.title, 'banner-down', 'down', { id: x.id, disabled: ctx.busy || i === principal.length - 1 })}
+                    </>}
+                    {iconbtn('Editar ' + x.title, 'edit-content', 'right', { id: x.id, disabled: ctx.busy })}
+                  </div>
                 </div>
               </Fragment>
             ))}
@@ -447,14 +461,15 @@ export function AdminView({
     return renderPreview();
   }
   function renderRows() {
-    const rows = state.products
+    const products = state.products.filter((p) => p.active !== archived);
+    const rows = products
       .filter(
         (p) =>
           (p.brand + ' ' + p.model + ' ' + p.category)
             .toLowerCase()
             .includes(query.toLowerCase()) &&
           (category === 'all' || p.category === category) &&
-          (filter === 'all' ||
+          (archived || filter === 'all' ||
             (filter === 'published' && visible(p)) ||
             (filter === 'private' && !p.published) ||
             (filter === 'blocked' && p.published && !visible(p)) ||
@@ -525,7 +540,7 @@ export function AdminView({
         </tbody>
       </table>
     ) : (
-      <div className="empty">No hay productos que coincidan con los filtros.</div>
+      <div className="empty">{archived && !query && category === 'all' ? 'No hay productos archivados.' : 'No hay productos que coincidan con los filtros.'}</div>
     );
     return (
       <>
@@ -533,7 +548,7 @@ export function AdminView({
         {
           <div className="listfoot">
             <span>
-              {rows.length} de {state.products.length} productos
+              {rows.length} de {products.length} productos
             </span>
             <span>ITBIS incluido</span>
           </div>

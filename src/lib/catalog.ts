@@ -1,5 +1,10 @@
 import type { RetailData } from './contracts';
 
+// Sold-out receipts remain open, but only unpriced units still on hand reduce valuation.
+export function unresolvedCostUnits(v: {unresolved_units?: number; pending_units?: number}) {
+  return v.unresolved_units ?? v.pending_units ?? 0;
+}
+
 export type StockHealth = 'available' | 'low' | 'out';
 export function stockHealth(available: number, minimum: number): StockHealth {
   return available <= 0 ? 'out' : available <= minimum ? 'low' : 'available';

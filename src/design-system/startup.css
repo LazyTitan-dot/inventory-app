@@ -1,10 +1,10 @@
 /* Shared by the initial HTML, session check, retail data loading and error fallback. */
 .sl-startup {
-  --startup-canvas: #F5F7FB;
+  --startup-canvas: #e8f1f9;
   --startup-card: rgba(255,255,255,.82);
   --startup-border: rgba(255,255,255,.95);
   --startup-ink: #152641;
-  --startup-muted: #586B82;
+  --startup-muted: #374f66;
   --startup-accent: #0A64BB;
   --startup-track: #DDEAF5;
   --startup-on-accent: #fff;
@@ -16,23 +16,23 @@
   place-items: center;
   padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   color: var(--startup-ink);
-  font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font-family: "Pulso Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   background: radial-gradient(ellipse at 10% 5%,rgba(33,190,231,.18),transparent 54%),
     radial-gradient(ellipse at 95% 90%,rgba(10,100,187,.15),transparent 58%), var(--startup-canvas);
 }
 .sl-startup[data-theme="dark"] {
   color-scheme: dark;
-  --startup-canvas: #0B1526; --startup-card: rgba(18,36,60,.86);
+  --startup-canvas: #081221; --startup-card: rgba(18,36,60,.86);
   --startup-border: rgba(180,211,241,.20); --startup-ink: #F4F8FF;
-  --startup-muted: #B4C6DB; --startup-accent: #76C9FF;
+  --startup-muted: #C0CFDF; --startup-accent: #ACE4FF;
   --startup-track: #2B4563; --startup-on-accent: #0A233A; --startup-danger: #FF9FA9;
 }
 @media (prefers-color-scheme: dark) {
   .sl-startup:not([data-theme]) {
     color-scheme: dark;
-    --startup-canvas: #0B1526; --startup-card: rgba(18,36,60,.86);
+    --startup-canvas: #081221; --startup-card: rgba(18,36,60,.86);
     --startup-border: rgba(180,211,241,.20); --startup-ink: #F4F8FF;
-    --startup-muted: #B4C6DB; --startup-accent: #76C9FF;
+    --startup-muted: #C0CFDF; --startup-accent: #ACE4FF;
     --startup-track: #2B4563; --startup-on-accent: #0A233A; --startup-danger: #FF9FA9;
   }
 }
@@ -57,7 +57,7 @@
   margin: 0 0 20px; color: var(--startup-muted); font-size: 14px; font-weight: 650;
 }
 .sl-startup .sl-startup-card h1 {
-  margin: 0 0 12px; color: var(--startup-ink); font: 720 clamp(22px, 5vw, 27px)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  margin: 0 0 12px; color: var(--startup-ink); font: 720 clamp(22px, 5vw, 27px)/1.2 "Pulso Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   letter-spacing: -.035em;
 }
 .sl-startup .sl-startup-message, .sl-startup .sl-startup-error {
@@ -75,7 +75,7 @@
 }
 @keyframes sl-startup-sweep { from { transform: translateX(0); } to { transform: translateX(117%); } }
 .sl-startup .toolbar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-.sl-startup .button { min-height: 44px; border-radius: 12px; font-size: 13px; font-family: inherit; }
+.sl-startup .button { min-height: 44px; border-radius: 999px; font-size: 13px; font-family: inherit; }
 .sl-startup .button.primary { margin-top: 22px; background: var(--startup-accent); color: var(--startup-on-accent); border-color: transparent; }
 .sl-startup .toolbar .button.primary { margin-top: 0; }
 .sl-startup .button.secondary { background: var(--startup-card); color: var(--startup-ink); border-color: var(--startup-track); }

@@ -103,8 +103,23 @@ export type Command =
       media: { id: string; approved: boolean }[];
     }
   | { type: 'featured'; revision: number; ids: string[] }
+  | { type: 'banner-order'; revision: number; ids: string[] }
   | { type: 'banner'; revision: number; banner: Banner }
   | { type: 'promotion'; revision: number; id: string; web: boolean };
+export function principalBanners(banners: readonly Banner[]): Banner[] {
+  // The admin snapshot already arrives sorted by persisted rank, then by ID.
+  return banners.filter((b) => b.slot === 'Principal');
+}
+
+export function movePrincipalBanner(banners: readonly Banner[], id: string, direction: -1 | 1) {
+  const ids = principalBanners(banners).map((b) => b.id);
+  const from = ids.indexOf(id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ids.length) return null;
+  [ids[from], ids[to]] = [ids[to]!, ids[from]!];
+  return ids;
+}
+
 export const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 export const gross = (n: number, taxBasisPoints: number) =>
   n > 0 ? grossMinor(n, taxBasisPoints) : 0;

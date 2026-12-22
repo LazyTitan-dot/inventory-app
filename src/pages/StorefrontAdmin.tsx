@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { WebOrdersPanel } from './WebOrdersPanel';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useRetail } from '../state/useRetail';
 import { StorefrontAdminModule } from '../storefront-admin/StorefrontAdminModule';
@@ -11,7 +12,14 @@ import approvedStyles from '../storefront-admin/embedded.css?inline';
 
 export default function StorefrontAdmin({ theme }: { theme: 'light' | 'dark' }) {
   const { data } = useRetail();
-  const [orders, setOrders] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const orders = params.get('vista') === 'pedidos';
+  function setOrders(show: boolean) {
+    const next = new URLSearchParams(params);
+    if (show) next.set('vista', 'pedidos');
+    else if (orders) next.delete('vista');
+    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+  }
   const [surface, setSurface] = useState<ShadowRoot | null>(null);
   const mount = useMemo(
     () => (element: HTMLDivElement | null) => {
@@ -50,7 +58,7 @@ export default function StorefrontAdmin({ theme }: { theme: 'light' | 'dark' }) 
   return (
     <>
       {(data.profile.role === 'owner' || data.profile.role === 'admin') && (
-        <div aria-label="Gestión comercial" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+        <div className="online-switch" aria-label="Gestión comercial" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
           <button type="button" className={'button ' + (!orders ? 'primary' : 'secondary')} aria-pressed={!orders} onClick={() => setOrders(false)}>Tienda online</button>
           <button type="button" className={'button ' + (orders ? 'primary' : 'secondary')} aria-pressed={orders} onClick={() => setOrders(true)}>Pedidos web</button>
         </div>
@@ -62,7 +70,18 @@ export default function StorefrontAdmin({ theme }: { theme: 'light' | 'dark' }) 
           <>
             <style>{approvedStyles}</style>
             <style>
-              {'.storefront-admin{background:var(--canvas)}.storefront-admin .page{padding:0}'}
+              {`
+                .storefront-admin[data-theme] {
+                  background: transparent;
+                  font-family: var(--sl-font);
+                  --header: var(--pulso-hero);
+                }
+                .storefront-admin .page { padding: 0 }
+                @media screen and (forced-colors: none) {
+                  .storefront-admin :is(.panel, .stat) { background:var(--pulso-pane); box-shadow:var(--pulso-lift) }
+                  .storefront-admin button.primary { background:var(--pulso-action); color:var(--pulso-on-action) }
+                }
+              `}
             </style>
             <StorefrontAdminModule
               role={data.profile.role}

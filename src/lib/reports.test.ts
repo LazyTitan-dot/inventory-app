@@ -196,3 +196,47 @@ describe('Reportes V1 analytics reconciliation',()=>{
   for(const from of ['2026-08-01','2025-01-01']){const a=reportAnalytics(data,from,'2026-09-30');expect(a.trend.reduce((s,p)=>s+p.amount,0)).toBe(a.report.netRevenue);}
  });
 });
+
+describe('Ventas con costo diferido', () => {
+  const day = '2026-09-24';
+  const analyze = (patch: Partial<DocumentItem>) => reportAnalytics({
+    documents: [document('sale')],
+    document_items: [item('line', 'sale', patch)],
+  }, day, day);
+
+  it('distingue una adquisición gratuita de una entrada pendiente aunque el costo almacenado sea cero', () => {
+    const free = analyze({unit_cost: 0});
+    expect(free.incompleteCost).toBe(0);
+    expect(free.report).toMatchObject({cost: 0, profit: 900, total: 1062, tax: 162});
+    expect(grossMargin(free.report.netRevenue, free.report.profit)).toBe(100);
+    const pending = analyze({unit_cost: 0, pending_cost_units: 2});
+    expect(pending.report).toMatchObject({cost: null, profit: null, total: 1062, tax: 162});
+    expect(pending.rows[0]).toMatchObject({cost: null, profit: null, revenue: 900, incomplete: true});
+    expect(grossMargin(pending.report.netRevenue, pending.report.profit)).toBeNull();
+  });
+
+  it('aplica el costo exacto de la línea mixta en vez del promedio redondeado', () => {
+    const priced = analyze({quantity: 3, unit_cost: 20, line_cost: 60.01});
+    expect(priced.report).toMatchObject({cost: 60.01, profit: 839.99, total: 1062});
+    expect(priced.rows[0]).toMatchObject({cost: 60.01, profit: 839.99, incomplete: false});
+  });
+
+  it('recalcula venta y devolución en sus períodos originales tras conciliar y excluye la anulación', () => {
+    const later = '2026-10-03';
+    const data = {
+      documents: [document('sale'), document('void', {status: 'voided'}),
+        document('refund', {type: 'return', created_at: later+'T12:00:00Z', tax: 81, total: 531})],
+      document_items: [item('line','sale',{pending_cost_units: 1, unit_cost: undefined}),
+        item('cancel','void',{pending_cost_units: 1}),
+        item('ref','refund',{quantity: 1, parent_item_id: 'line', line_total: 531, tax: 81,
+          pending_cost_units: 1, unit_cost: undefined})],
+    };
+    expect(reportForPeriod(data, day, day).profit).toBeNull();
+    expect(reportForPeriod(data, later, later).profit).toBeNull();
+    Object.assign(data.document_items[0]!, {pending_cost_units: 0, line_cost: 110});
+    Object.assign(data.document_items[2]!, {pending_cost_units: 0, line_cost: 10});
+    expect(reportForPeriod(data, day, day)).toMatchObject({cost: 110, profit: 790, total: 1062});
+    expect(reportForPeriod(data, later, later)).toMatchObject({cost: -10, profit: -440, total: -531});
+    expect(reportForPeriod(data, day, later)).toMatchObject({cost: 100, profit: 350, total: 531});
+  });
+});

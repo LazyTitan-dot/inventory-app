@@ -66,6 +66,7 @@ describe('dashboard permission boundaries', () => {
     expect(html).not.toContain('href="/ventas');
     expect(html).not.toContain('href="/compras');
     expect(html).not.toContain('href="/entregas');
+    expect(html).not.toContain('Pedidos web pendientes');
     expect(html).toContain('Consultar inventario');
   });
 
@@ -95,6 +96,8 @@ describe('dashboard permission boundaries', () => {
     const html = renderPage(DashboardPage);
     expect(html).toContain('Ventas de hoy');
     expect(html).toContain('Compras pendientes');
+    expect(html).toContain('href="/tienda-online?vista=pedidos"');
+    expect(html).toContain('Pedidos web pendientes');
     expect(html).toContain('Ganancia potencial');
   });
 

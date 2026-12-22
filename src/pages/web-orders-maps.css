@@ -1,0 +1,128 @@
+.app-layout .button.web-order-maps,
+.app-layout .button.web-order-whatsapp {
+  --order-link-accent: var(--sl-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--order-link-accent) 42%, var(--sl-line));
+  border-radius: 999px;
+  color: var(--order-link-accent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--order-link-accent) 20%, transparent), color-mix(in srgb, var(--sl-surface) 87%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 14px rgb(4 24 48 / 12%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  text-decoration: none;
+  white-space: normal;
+}
+.app-layout .button.web-order-whatsapp { --order-link-accent: var(--sl-success); margin-top: 6px; margin-bottom: 6px; }
+.app-layout .web-order-whatsapp-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask: url('/assets/whatsapp-glyph-black.svg') center / contain no-repeat;
+  mask: url('/assets/whatsapp-glyph-black.svg') center / contain no-repeat;
+}
+.app-layout .web-order-maps svg,
+.app-layout .web-order-whatsapp svg { flex: none; }
+.app-layout .button.web-order-maps:hover,
+.app-layout .button.web-order-whatsapp:hover {
+  border-color: var(--order-link-accent);
+  color: var(--order-link-accent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--order-link-accent) 26%, transparent), var(--sl-surface));
+}
+.app-layout .button.web-order-maps:focus-visible,
+.app-layout .button.web-order-whatsapp:focus-visible {
+  outline: 2px solid var(--sl-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-layout .button.web-order-maps,
+  .app-layout .button.web-order-maps:hover,
+  .app-layout .button.web-order-whatsapp,
+  .app-layout .button.web-order-whatsapp:hover {
+    background: var(--sl-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+
+.web-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button) {
+  --order-glass-label: var(--sl-ink);
+  --order-glass-tint: var(--sl-accent);
+  --order-glass-strength: 10%;
+  --order-glass-border: 30%;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 15px;
+  border: 1px solid color-mix(in srgb, var(--order-glass-tint) var(--order-glass-border), var(--sl-line));
+  border-radius: 999px;
+  color: var(--order-glass-label);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--order-glass-tint) var(--order-glass-strength), var(--sl-surface)), color-mix(in srgb, var(--sl-surface) 86%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 5px 14px rgb(4 24 48 / 12%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: normal;
+}
+.app-layout .web-order-glass-dialog .button.primary.web-order-action {
+  --order-glass-label: color-mix(in srgb, var(--sl-accent) 82%, var(--sl-ink));
+  --order-glass-strength: 25%;
+  --order-glass-border: 56%;
+}
+.app-layout .web-order-glass-dialog .button.danger.web-order-action {
+  --order-glass-label: var(--sl-danger);
+  --order-glass-tint: #dc4062;
+  --order-glass-strength: 14%;
+  --order-glass-border: 44%;
+}
+.app-layout .web-order-glass-dialog .modal-heading > .icon-button {
+  --order-glass-label: var(--sl-accent);
+  width: 44px;
+  flex: none;
+  padding: 0;
+}
+.app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button):hover:not(:disabled) {
+  border-color: var(--order-glass-tint);
+  filter: brightness(1.06);
+}
+.app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button):active:not(:disabled) {
+  filter: brightness(.91);
+}
+.app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button):focus-visible {
+  outline: 2px solid var(--sl-focus);
+  outline-offset: 3px;
+}
+.web-order-action svg { flex: none; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button) {
+    background: var(--sl-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .app-layout .web-order-glass-dialog :is(.button.web-order-action, .modal-footer > .button.secondary, .serial-sale-tools > .button.secondary, .modal-heading > .icon-button) {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -40,7 +40,10 @@ test('favicon, PWA and document startup reference official V1.0 variants',async(
  const icon=page.locator('head link[rel="icon"]');
  await expect(icon).toHaveAttribute('href','/icons/official-v1-symbol-32.png');
  const touch=page.locator('head link[rel="apple-touch-icon"]');
- await expect(touch).toHaveAttribute('href','/icons/official-v1-full-180.png');
+ await expect(touch).toHaveAttribute('href','/apple-touch-icon.png');
+ const touchIcon=await page.request.get('/apple-touch-icon.png');
+ expect(touchIcon.headers()['content-type']).toContain('image/png');
+ expect(await touchIcon.body()).toEqual(await (await page.request.get('/icons/official-v1-full-180.png')).body());
  const doc=await page.request.get('/');
  expect(doc.status()).toBe(200);
  const html=await doc.text();

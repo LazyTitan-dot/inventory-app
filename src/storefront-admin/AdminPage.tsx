@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   clone,
   visible,
+  movePrincipalBanner,
   type AdminState,
   type Product,
   type Banner,
@@ -96,9 +97,16 @@ export function AdminPage({
       const result = await repo.command(command);
       setSnapshot(result);
       if (closeAfter) close();
-      notify('Cambios comerciales guardados.');
+      notify(command.type === 'banner-order' ? 'Orden del carrusel guardado.' : 'Cambios comerciales guardados.');
     } catch (e) {
       patch({ error: e instanceof Error ? e.message : 'No se pudo guardar.' });
+      if (command.type === 'banner-order' && e instanceof Error && e.message === 'Revisión obsoleta') {
+        try {
+          setSnapshot(await repo.read());
+          notify('El orden cambió en otra sesión. Revisa la lista y vuelve a moverlo.');
+          return;
+        } catch { /* Keep the existing snapshot and show the original error. */ }
+      }
       if (!closeAfter) notify(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
       setBusy(false);
@@ -228,6 +236,11 @@ export function AdminPage({
         [p.media[i], p.media[j]] = [p.media[j]!, p.media[i]!];
         patch({ draft: p });
       }
+      return;
+    }
+    if (a === 'banner-up' || a === 'banner-down') {
+      const ids = movePrincipalBanner(state.banners, id, a === 'banner-up' ? -1 : 1);
+      if (ids) void commit({ type: 'banner-order', revision: snapshot.revision, ids });
       return;
     }
     if (a.startsWith('feature-')) {

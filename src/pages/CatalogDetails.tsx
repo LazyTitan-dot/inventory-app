@@ -9,7 +9,7 @@ import { EmptyState, ErrorNotice, Field, Modal } from '../components/ui';
 import { ProductImage } from '../components/ProductImage';
 import { calculateUnitPrice, potentialUnitProfit } from '../lib/pricing';
 import { barcodeSvg, downloadBarcodeSvg, printBarcodeLabel } from '../lib/barcode';
-import { pendingPurchaseUnits, replenishmentQuantity, stockHealth, stockHealthLabels } from '../lib/catalog';
+import { pendingPurchaseUnits, replenishmentQuantity, stockHealth, stockHealthLabels, unresolvedCostUnits } from '../lib/catalog';
 import { PriceDetails } from './CatalogPricing';
 import './catalog.css';
 import './catalog-details.css';
@@ -152,7 +152,9 @@ export function InventoryDetails({
   const printable = variant.barcode ? barcodeSvg(variant.barcode) : null;
   const active = product.active && variant.active;
   const price = calculateUnitPrice(variant.price, data.settings.tax_rate);
-  const profit = data.permissions.view_costs
+  const openCosts = unresolvedCostUnits(variant);
+  const unknownCost = !!variant.pending_units || (!available && openCosts > 0);
+  const profit = data.permissions.view_costs && !unknownCost
     ? potentialUnitProfit(variant.price, variant.cost ?? 0, data.settings.tax_rate)
     : null;
   const canSell = data.permissions.sell && active && available > 0 && Boolean(price);
@@ -172,6 +174,7 @@ export function InventoryDetails({
             <span className="eyebrow">{categoryName(product.category)}</span>
             <h3>{product.brand} {product.model}</h3>
             <p>{variant.name}</p>
+            {data.permissions.view_costs && openCosts > 0 && <p>Costo pendiente ({openCosts}) · En stock {variant.pending_units ?? 0}</p>}
             <span className={`badge ${!active || health === 'out' ? 'danger' : health === 'low' ? 'warning' : 'success'}`}>
               {active ? stockHealthLabels[health] : 'Archivado'}
             </span>
@@ -237,8 +240,8 @@ export function InventoryDetails({
                 <PriceDetails price={variant.price} taxRate={data.settings.tax_rate} />
                 {data.permissions.view_costs && (
                   <dl className="catalog-facts">
-                    <div><dt>Costo por unidad</dt><dd>{money(variant.cost ?? 0)}</dd></div>
-                    <div><dt>Ganancia estimada por unidad</dt><dd>{profit ? money(profit.profit) : 'Precio pendiente'}</dd></div>
+                    <div><dt>{variant.pending_units ? 'Costo conocido por unidad' : 'Costo por unidad'}</dt><dd>{openCosts && variant.pending_units === available ? 'Pendiente' : money(variant.cost ?? 0)}</dd></div>
+                    <div><dt>Ganancia estimada por unidad</dt><dd>{profit ? money(profit.profit) : unknownCost ? 'Costo pendiente' : 'Precio pendiente'}</dd></div>
                   </dl>
                 )}
               </div>

@@ -223,3 +223,53 @@
   .inventory-editor-v1 .catalog-editor-footer > .button { flex: 0 1 auto; min-width: 124px; }
   .inventory-editor-v1 .catalog-editor-footer > .button.primary { min-width: 174px; }
 }
+
+/* Keep the photo and product details as separate, keyboard-accessible actions. */
+.inventory-visual-v1 .inventory-product-link {
+  display:flex; flex:1; align-items:center; justify-content:space-between; gap:8px;
+  min-width:0; width:100%; padding:0; border:0; border-radius:4px;
+  text-align:left; background:transparent; color:inherit; font:inherit; cursor:pointer;
+}
+.inventory-visual-v1 .product-cell .inventory-product-link { display:block; }
+.inventory-visual-v1 .catalog-mobile-product { cursor:default; }
+.inventory-visual-v1 .catalog-mobile-top .inventory-product-link > span {
+  min-width:0; flex:1; overflow-wrap:anywhere;
+}
+.inventory-visual-v1 .catalog-mobile-top .inventory-product-link > svg { flex:none; }
+.inventory-visual-v1 .inventory-photo-trigger { position:relative; padding:0; cursor:zoom-in; }
+.inventory-visual-v1 .inventory-photo-trigger:hover { border-color:var(--accent); }
+.inventory-visual-v1 .inventory-photo-thumb { width:100%; height:100%; border-radius:inherit; }
+.inventory-visual-v1 .inventory-photo-hint {
+  position:absolute; right:1px; bottom:1px; padding:2px; width:17px; height:17px;
+  border-radius:999px; background:#102942; color:#fff; pointer-events:none;
+}
+.modal.inventory-photo-dialog {
+  width:min(760px,calc(100vw - 24px)); background:var(--surface); color:var(--ink);
+}
+.inventory-photo-dialog .modal-heading { background:var(--surface); gap:10px; }
+.inventory-photo-dialog .modal-heading h2 { overflow-wrap:anywhere; }
+.inventory-photo-dialog .modal-heading button { flex:none; }
+.inventory-photo-dialog .modal-body { padding:clamp(10px,2vw,20px); }
+.inventory-photo-dialog .inventory-photo-preview {
+  position:relative; width:100%; min-width:0;
+  height:min(65dvh,620px,max(96px,calc(100dvh - 150px)));
+  background:#fff; color:#435668; border-radius:10px;
+}
+
+/* Do not let the image's intrinsic size expand its grid track and clip the bottom. */
+.inventory-photo-dialog .inventory-photo-preview > img {
+  position:absolute; inset:0; display:block; object-position:center;
+}
+.inventory-photo-dialog .inventory-photo-stage { display:grid; min-width:0; }
+.inventory-photo-dialog-multiple .inventory-photo-stage { touch-action:pan-y pinch-zoom; }
+.inventory-photo-dialog-multiple .inventory-photo-preview {
+  height:min(61dvh,590px,max(96px,calc(100dvh - 200px)));
+}
+.inventory-photo-controls {
+  display:flex; align-items:center; justify-content:center; gap:16px; margin-top:10px;
+}
+.inventory-photo-controls .icon-button { width:44px; height:44px; flex:none; }
+.inventory-photo-controls [role="status"] {
+  min-width:7ch; text-align:center; color:var(--ink); font-size:.875rem;
+  font-variant-numeric:tabular-nums;
+}

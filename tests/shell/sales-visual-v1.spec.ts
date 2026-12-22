@@ -119,8 +119,22 @@ test('Ventas V1.2 iPhone prepares an actual PDF and shares it only on a second t
  await page.goto(`/ventas?documento=${saleId}`);
  const detail=page.getByRole('dialog',{name:'VEN-PRUEBA-001'});
  const logo=detail.getByRole('img',{name:'S-mart Living',exact:true});
- await expect(logo).toHaveAttribute('src','/brand/official-v1-master.png');
+ await expect(logo).toHaveAttribute('src','/brand/official-v1-sidebar-transparent.png');
  await expect.poll(()=>logo.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+ // Check the loaded PNG itself. A transparent CSS background cannot remove a baked-in black box.
+ const alpha = await logo.evaluate(async (img: HTMLImageElement) => {
+   await img.decode();
+   const canvas = document.createElement('canvas');
+   const w = canvas.width = img.naturalWidth;
+   const h = canvas.height = img.naturalHeight;
+   const ctx = canvas.getContext('2d')!;
+   ctx.drawImage(img, 0, 0);
+   const sample = (x: number, y: number) => ctx.getImageData(x, y, 1, 1).data[3];
+   return { corners: [sample(2, 2), sample(w-3, 2), sample(2, h-3), sample(w-3, h-3)],
+     center: sample(Math.floor(w/2), Math.floor(h/2)) };
+ });
+ expect(alpha.corners).toEqual([0, 0, 0, 0]);
+ expect(alpha.center).toBe(255);
  await detail.getByRole('button',{name:'Imprimir',exact:true}).click();
  const ready=detail.getByRole('region',{name:'Recibo PDF'});
  await expect(ready).toContainText('PDF preparado');
@@ -304,8 +318,29 @@ test('Ventas V1.4 two-item iPhone receipt fits one decorated A4 PDF page', async
     ctx.drawImage(bitmap, 0, 0);
     const top = ctx.getImageData(bitmap.width - 14, 13, 1, 1).data;
     const bottom = ctx.getImageData(9, bitmap.height - 14, 1, 1).data;
+    // Sample inside the 145 × 64 pt logo on the actual 2× JPEG page.
+    // White corners alone could also mean the logo was omitted, so require blue ink.
+    const width = 145 * 2, height = 64 * 2;
+    const logo = ctx.getImageData(32 * 2, 34 * 2, width, height).data;
+    const cornerMin = (x: number, y: number) => {
+      let min = 255;
+      for (let row = y; row < y + 4; row++) {
+        for (let col = x; col < x + 4; col++) {
+          const i = (row * width + col) * 4;
+          min = Math.min(min, logo[i]!, logo[i+1]!, logo[i+2]!);
+        }
+      }
+      return min;
+    };
+    const corners = [cornerMin(3, 3), cornerMin(width-7, 3),
+      cornerMin(3, height-7), cornerMin(width-7, height-7)];
+    let bluePixels = 0;
+    for (let i = 0; i < logo.length; i += 4) {
+      if (logo[i+2]! > 125 && logo[i+2]! - logo[i]! > 40) bluePixels++;
+    }
     const data = {pages: Number(pdf.match(/\/Type \/Pages \/Count (\d+)/)?.[1]),
       width: bitmap.width, height: bitmap.height,
+      corners, bluePixels,
       top: Array.from(top).slice(0, 3), bottom: Array.from(bottom).slice(0, 3)};
     bitmap.close(); return data;
   }, url);
@@ -317,6 +352,8 @@ test('Ventas V1.4 two-item iPhone receipt fits one decorated A4 PDF page', async
   });
   expect(result.pages).toBe(1);
   expect(result).toMatchObject({width: 1190, height: 1684});
+  for (const channel of result.corners) expect(channel).toBeGreaterThan(235);
+  expect(result.bluePixels).toBeGreaterThan(1000);
   expect(result.top[2]!).toBeGreaterThan(result.top[0]!);
   expect(result.bottom[2]!).toBeGreaterThan(result.bottom[0]!);
 });

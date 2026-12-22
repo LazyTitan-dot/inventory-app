@@ -5,7 +5,7 @@
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 14px 20px 0;
+  padding: 14px 20px;
 }
 .purchase-visual-v1 .purchase-search-row {
   display: flex;
@@ -65,14 +65,6 @@
   padding: 8px 10px;
   font-size: 13px;
   font-weight: 500;
-}
-.purchase-visual-v1 .purchase-quick-filters {
-  gap: 8px;
-  padding-top: 14px;
-}
-.purchase-visual-v1 .purchase-quick-filters button {
-  min-height: 40px;
-  border-radius: 999px;
 }
 .purchase-visual-v1 .purchase-zero-pending {
   display: flex;
@@ -290,7 +282,7 @@
 }
 @media (max-width: 640px) {
   .purchase-visual-v1 .purchase-filter-layout {
-    padding: 12px 12px 0;
+    padding: 12px;
     gap: 10px;
   }
   .purchase-visual-v1 .purchase-search-row {
@@ -311,22 +303,6 @@
     grid-template-columns: minmax(0,1fr);
     gap: 12px;
   }
-  .purchase-visual-v1 .purchase-quick-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
-    padding: 12px 12px 14px;
-    scrollbar-width: none;
-  }
-  .purchase-visual-v1 .purchase-quick-filters::-webkit-scrollbar {
-    display: none;
-  }
-  .purchase-visual-v1 .purchase-quick-filters button {
-    flex: 0 0 auto;
-    scroll-snap-align: start;
-    min-height: 44px;
-  }
   .purchase-visual-v1 .purchase-zero-pending {
     margin: 0 12px 14px;
     padding: 12px 14px;
@@ -344,6 +320,7 @@
   }
   .purchase-visual-v1 .purchase-mobile-list .purchase-card-top .badge {
     max-width: 44%;
+    font-size: 11px;
   }
   .purchase-visual-v1 .purchase-mobile-list .purchase-card-meta {
     gap: 8px;
@@ -596,5 +573,105 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--sl-refined-surface);
+  }
+}
+
+/* Orders share the sales paper, with a separate column for receiving. */
+.app-layout .purchase-detail-v1 .retail-print .data-table th { white-space: normal; }
+.purchase-detail-v1 .retail-print th:first-child { width: 32%; }
+.purchase-detail-v1 .retail-print th:nth-child(2) { width: 14%; }
+.purchase-detail-v1 .retail-print th:nth-child(3) { width: 15%; }
+.purchase-detail-v1 .retail-print th:nth-child(n+4) { width: 19.5%; }
+.app-layout .purchase-detail-v1 .retail-print .commerce-inline-note {
+  display: grid;
+  margin: 14px 0;
+  padding: 12px 16px;
+  background: var(--receipt-band);
+  color: var(--receipt-ink);
+  border: 0;
+  border-inline-start: 3px solid var(--receipt-accent);
+  line-height: 1.5;
+  font-size: 13px;
+}
+.purchase-detail-v1 .retail-print .commerce-inline-note p { margin: 0; }
+.app-layout .purchase-detail-v1 .retail-print .purchase-order-progress {
+  color: var(--receipt-ink);
+  background: none;
+  border-color: var(--receipt-rule);
+  padding: var(--receipt-padding);
+  box-shadow: none;
+}
+.purchase-detail-v1 .retail-print .purchase-progress-metrics > div { border-color: var(--receipt-rule); }
+.purchase-detail-v1 .retail-print .purchase-progress-metrics span { font-size: 12px; }
+.app-layout .purchase-detail-v1 .retail-print :is(.purchase-progress-metrics span, .purchase-progress small, .commerce-document-heading small) {
+  color: var(--receipt-secondary);
+}
+.purchase-detail-v1 .retail-print .commerce-document-contact:not(:has(> div:last-child > *)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.purchase-detail-v1 .retail-print .commerce-document-contact > div:empty { display: none; }
+.purchase-detail-v1 .sales-pdf-ready { scroll-margin: 16px; }
+.purchase-detail-v1 .commerce-document-actions > .button { white-space: normal; min-height: 44px; }
+@media screen and (max-width: 640px) {
+  .purchase-detail-v1 .retail-print td:nth-child(3)::before { content: "Recibido"; }
+  .purchase-detail-v1 .retail-print td:nth-child(4)::before { content: "Costo unitario"; }
+  .purchase-detail-v1 .retail-print td:nth-child(5)::before { content: "Importe"; }
+  .app-layout .purchase-detail-v1 .retail-print .data-table tbody td:nth-child(3) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .purchase-detail-v1 .retail-print td:nth-child(3) small { flex-basis: 100%; }
+  .purchase-detail-v1 .retail-print .purchase-progress-metrics { gap: 8px; }
+  .purchase-detail-v1 .retail-print .purchase-progress-metrics > div { display: flex; flex-direction: column; }
+  .purchase-detail-v1 .purchase-progress-metrics strong { margin-top: auto; }
+  .purchase-detail-v1 .retail-print .commerce-document-heading .order-business { flex-basis: 100%; }
+}
+@media screen and (max-width: 379px) {
+  .app-layout .purchase-detail-v1 .retail-print .commerce-document-contact,
+  .purchase-detail-v1 .retail-print .purchase-progress-metrics { grid-template-columns: minmax(0, 1fr); }
+  .purchase-detail-v1 .retail-print .commerce-document-contact > div:last-child {
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--receipt-rule);
+  }
+  .purchase-detail-v1 .retail-print .purchase-progress-metrics > div {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+  }
+}
+@media print {
+  .app-layout .purchase-detail-v1 .retail-print .data-table :is(thead th, tbody td) {
+    font-size: 9pt;
+    padding: 8pt 5pt;
+  }
+  .app-layout .purchase-detail-v1 .retail-print .data-table tbody td:last-child { font-size: 10pt; }
+  .app-layout .purchase-detail-v1 .retail-print .data-table td .commerce-table-meta {
+    font-size: 8.5pt;
+    word-break: normal;
+  }
+  .app-layout .purchase-detail-v1 .retail-print .commerce-document-heading .badge {
+    background: #eaf3fa;
+    color: #123855;
+    box-shadow: none;
+  }
+  .app-layout .purchase-detail-v1 .retail-print .purchase-order-progress {
+    padding: 10pt 0;
+    border: 0;
+    gap: 8pt;
+    margin-bottom: 8pt;
+    break-after: avoid;
+  }
+  .app-layout .purchase-detail-v1 .retail-print .purchase-order-progress :is(strong, h3) { color: var(--receipt-ink); }
+  .purchase-detail-v1 .purchase-order-progress-head { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .purchase-detail-v1 .retail-print .purchase-progress progress { display: none; }
+  .purchase-detail-v1 .retail-print .purchase-progress { text-align: right; }
+  .purchase-detail-v1 .retail-print .purchase-progress-metrics > div { padding-top: 6pt; }
+}
+
+@media screen and (forced-colors: none) {
+  .app-layout[data-theme="light"] .purchase-visual-v1 :is(.badge.status-pending, .badge.status-partial) {
+    color: #70470d;
   }
 }

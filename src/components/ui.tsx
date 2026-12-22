@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertCircle, ChevronLeft, Inbox, Search, X } from 'lucide-react';
+import { AlertCircle, Inbox, Search, X } from 'lucide-react';
 import { statusLabels } from '../lib/format';
+import { NavigationChevron } from './NavigationChevron';
 import './drawer.css';
 
 // Nested native dialogs (for example, a scanner over an editor) share one lock.
@@ -166,9 +167,10 @@ export function Modal({
     >
       <div className="modal-heading">
         <h2>{title}</h2>
-        <button type="button" className="icon-button" aria-label="Cerrar ventana" onClick={onClose}>
-          <X className="modal-close-icon" size={20} />
-          {backLabel && <span className="customer-mobile-back"><ChevronLeft size={20} />{backLabel}</span>}
+        <button type="button" className="icon-button" onClick={onClose}>
+          <X className="modal-close-icon" size={20} aria-hidden="true" />
+          {backLabel && <span className="customer-mobile-back"><NavigationChevron direction="back" size={20} />{backLabel}</span>}
+          <span className="sr-only">Cerrar ventana</span>
         </button>
       </div>
       <div className="modal-body">{children}</div>
@@ -180,15 +182,25 @@ export function ConfirmButton({
   message,
   onConfirm,
   disabled,
+  appearance,
+  trailingIcon,
+  actionClassName,
+  dialogClassName,
 }: {
   label: string;
   message: string;
   onConfirm: () => Promise<void>;
   disabled?: boolean;
+  appearance?: 'primary' | 'danger';
+  trailingIcon?: ReactNode;
+  actionClassName?: string;
+  dialogClassName?: string;
 }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const triggerClassName = ['button', appearance ?? 'ghost', actionClassName].filter(Boolean).join(' ');
+  const confirmClassName = ['button', appearance ?? 'danger', actionClassName].filter(Boolean).join(' ');
   async function confirm() {
     setBusy(true);
     setFailed(false);
@@ -204,16 +216,17 @@ export function ConfirmButton({
   return (
     <>
       <button
-        className="button ghost"
+        className={triggerClassName}
         type="button"
         disabled={disabled}
         onClick={() => setShow(true)}
       >
-        {label}
+        {label}{trailingIcon}
       </button>
       {show && (
         <Modal
           title={label}
+          className={dialogClassName}
           onClose={() => {
             if (!busy) setShow(false);
           }}
@@ -230,8 +243,8 @@ export function ConfirmButton({
             <button className="button secondary" disabled={busy} onClick={() => setShow(false)}>
               Volver
             </button>
-            <button className="button danger" disabled={busy} onClick={() => void confirm()}>
-              {busy ? 'Guardando…' : label}
+            <button className={confirmClassName} disabled={busy} onClick={() => void confirm()}>
+              {busy ? 'Guardando…' : <>{label}{trailingIcon}</>}
             </button>
           </div>
         </Modal>

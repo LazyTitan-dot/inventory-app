@@ -158,17 +158,31 @@ export function estimatedRefund(item: RefundLine, quantity: number): number {
   return asMoney(gross);
 }
 
+type CostedStock = {
+  available: number;
+  variant: { cost?: number | null; pending_units?: number; cost_remainder?: number | null };
+};
+
+/** The catalog displays a two-decimal average. Keep the remaining cents in the pool. */
+export function knownInventoryValue({available, variant}: CostedStock) {
+  const count = Math.max(0, available - (variant.pending_units ?? 0));
+  if (!count) return 0;
+  return (count * Math.round((variant.cost ?? 0) * 100) + Math.round((variant.cost_remainder ?? 0) * 100)) / 100;
+}
+
 /** Catalog and dashboard share the same estimate, including the existing gross-price margin convention. */
 export function inventoryFinancialSummary(
-  rows: readonly { available: number; variant: { price: number; cost?: number | null } }[],
+  rows: readonly (CostedStock & { variant: { price: number } })[],
   taxRate: number,
 ) {
   return rows.reduce((totals, row) => {
     const cost = row.variant.cost ?? 0;
     const price = potentialUnitProfit(row.variant.price, cost, taxRate);
-    totals.value += row.available * cost;
+    const known = Math.max(0, row.available - (row.variant.pending_units ?? 0));
+    const value = knownInventoryValue(row);
+    totals.value += value;
     totals.revenue += row.available * (price?.finalPrice ?? 0);
-    totals.potentialProfit += row.available * (price?.profit ?? 0);
+    if (price) totals.potentialProfit += Math.round((known * price.finalPrice - value) * 100) / 100;
     return totals;
   }, { value: 0, revenue: 0, potentialProfit: 0 });
 }

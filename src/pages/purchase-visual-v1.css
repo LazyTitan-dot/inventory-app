@@ -25,9 +25,6 @@
 .purchase-visual-v1 .commerce-date-filter { flex: 1 1 145px; min-width: 0; }
 .purchase-visual-v1 .commerce-date-filter input { min-width: 0; width: 100%; }
 .purchase-visual-v1 .commerce-result-count { display: none; }
-.purchase-quick-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 14px; }
-.purchase-quick-filters button { font: inherit; font-size: 12px; border: 1px solid var(--sl-refined-edge); background: var(--sl-refined-surface); color: var(--sl-refined-muted); border-radius: 10px; padding: 8px 12px; min-height: 36px; cursor: pointer; }
-.purchase-quick-filters button[aria-pressed=true] { border-color: var(--sl-refined-accent); background: var(--sl-refined-soft); color: var(--sl-refined-accent); font-weight: 650; }
 .purchase-desktop-list { border-top: 1px solid var(--sl-refined-edge); }
 .purchase-table { table-layout: fixed; min-width: 720px; }
 .app-layout .purchase-visual-v1 .purchase-table th { background: var(--sl-refined-soft); color: var(--sl-refined-muted); font-weight: 650; font-size: 12px; letter-spacing: 0; padding: 12px; white-space: normal; }
@@ -67,7 +64,6 @@
 .purchase-progress-metrics strong { font-size: 21px; font-variant-numeric: tabular-nums; }
 .purchase-progress-metrics > div:nth-child(2) strong { color: var(--sl-warning); }
 .purchase-detail-v1 .commerce-document > .table-wrap { border: 1px solid var(--sl-refined-edge); border-radius: 12px; }
-.purchase-detail-v1 .commerce-document .data-table { min-width: 530px; }
 .app-layout .purchase-detail-v1 .commerce-document .data-table :is(th,td) { padding: 12px 10px; font-size: 12px; }
 .purchase-detail-v1 .commerce-document-summary { gap: 20px; }
 .purchase-detail-v1 .commerce-totals { background: var(--sl-refined-soft); padding: 14px; border-radius: 12px; min-width: 0; }
@@ -120,8 +116,6 @@
   .purchase-visual-v1 .commerce-toolbar select { min-height: 44px; }
   .purchase-visual-v1 .commerce-date-filter { flex-basis: 100%; }
   .purchase-visual-v1 .commerce-date-filter input { min-height: 44px; }
-  .purchase-quick-filters { padding: 0 12px 12px; }
-  .purchase-quick-filters button { min-height: 44px; }
   .app-layout :is(.purchase-create-v1,.purchase-detail-v1).modal { position: fixed; inset: 0; margin: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-bottom: env(safe-area-inset-bottom,0px); }
   .app-layout :is(.purchase-create-v1,.purchase-detail-v1) > .modal-heading { padding: 14px 16px; }
   .app-layout :is(.purchase-create-v1,.purchase-detail-v1) > .modal-body { padding: 16px; }
@@ -173,7 +167,7 @@
 .app-layout .purchase-visual-v1 .commerce-toolbar .search-field input::placeholder { color: var(--sl-refined-muted); opacity: 1; }
 .app-layout .purchase-visual-v1 .commerce-replenishment :is(p,small,summary > span) { color: var(--sl-refined-muted); }
 .app-layout .purchase-visual-v1 .commerce-replenishment .button.secondary { background: var(--sl-refined-surface); color: var(--sl-refined-accent); border-color: var(--sl-refined-edge); }
-.app-layout .purchase-detail-v1 > .modal-body > .commerce-document :is(.commerce-document-eyebrow,.commerce-document-heading p,.commerce-document-heading small,.commerce-document-notes) { color: var(--sl-refined-muted); }
+.app-layout .purchase-detail-v1 > .modal-body > .commerce-document :is(.commerce-document-eyebrow,.commerce-document-heading p,.commerce-document-heading small,.commerce-document-notes) { color: var(--receipt-secondary, var(--sl-refined-muted)); }
 .app-layout .purchase-detail-v1 > .modal-body > .commerce-document .commerce-document-eyebrow { color: var(--sl-refined-accent); }
 .app-layout .purchase-detail-v1 > .modal-body > .purchase-receiving :is(input,textarea) {
   background: var(--sl-refined-surface); color: var(--sl-refined-ink); border-color: var(--sl-refined-edge);

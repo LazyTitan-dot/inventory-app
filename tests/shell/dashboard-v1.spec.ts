@@ -15,7 +15,12 @@ for (const [width, colorScheme] of [[320,'light'],[390,'dark'],[430,'light'],[14
     expect((await primary.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await expect(dashboard.getByRole('region', {name:'Prioridades del negocio'})).toHaveText('Tu operación está al día.');
     if (width === 390) {
-      expect((await dashboard.locator('.sl-dashboard-kpis').boundingBox())!.y).toBeLessThanOrEqual(300);
+      const card = dashboard.locator('.page-header + a.sl-dashboard-web-orders');
+      await expect(card).toBeVisible();
+      const cardHeight = (await card.boundingBox())!.height;
+      expect(cardHeight).toBeLessThanOrEqual(76);
+      // Only the explicitly requested standalone card may move the old KPI group down.
+      expect((await dashboard.locator('.sl-dashboard-kpis').boundingBox())!.y - cardHeight - 14).toBeLessThanOrEqual(300);
       await expect(header.getByRole('button', {name:/Buscar cualquier cosa/})).toHaveCount(0);
       await expect(page.getByRole('button', {name:'Buscar en el negocio'})).toBeVisible();
     }

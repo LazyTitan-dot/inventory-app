@@ -9,11 +9,36 @@ import {
   buildDocumentWhatsAppMessage,
   buildQuoteWhatsAppMessage,
   buildSaleReceiptWhatsAppMessage,
+  buildWebOrderWhatsAppUrl,
   buildWhatsAppUrl,
   MAX_WHATSAPP_MESSAGE_LENGTH,
   DELIVERY_CHAT_REPLY,
   normalizeWhatsAppPhone,
 } from './whatsapp';
+
+describe('web order WhatsApp draft', () => {
+  const input = { phone: '(849) 555-0100', customerName: 'Patricia', pickup: false,
+    deliveryAddress: 'Entrega en Santo Domingo: Calle de Prueba 5, Apto 3',
+    items: [{ label: 'Café & Té', quantity: 2 }, { label: 'Vaso + tapa', quantity: 1 }],
+  };
+
+  it('targets the saved phone and encodes names and products without an order ID', () => {
+    const link = new URL(buildWebOrderWhatsAppUrl(input)!);
+    expect(link.origin + link.pathname).toBe('https://wa.me/18495550100');
+    expect(link.searchParams.get('text')).toContain('• 2 × Café & Té\n• 1 × Vaso + tapa');
+    expect(link.searchParams.get('text')).toContain('Dirección de entrega: Calle de Prueba 5, Apto 3');
+  });
+
+  it('asks for an address only when it is needed and skips invalid phone numbers', () => {
+    const missing = new URL(buildWebOrderWhatsAppUrl({ ...input, deliveryAddress: '' })!);
+    expect(missing.searchParams.get('text')).toContain('nos compartes tu dirección de entrega');
+    const pickup = new URL(buildWebOrderWhatsAppUrl({ ...input, pickup: true })!);
+    expect(pickup.searchParams.get('text')).toContain('pasarás a retirar');
+    expect(pickup.searchParams.get('text')).not.toContain('Calle de Prueba');
+    expect(buildWebOrderWhatsAppUrl({ ...input, phone: '' })).toBeNull();
+    expect(buildWebOrderWhatsAppUrl({ ...input, phone: '555-0100' })).toBeNull();
+  });
+});
 
 const createdAt = '2026-09-24T15:00:00Z';
 const businessName = 'Tienda QA';
