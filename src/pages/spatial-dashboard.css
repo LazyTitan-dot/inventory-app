@@ -1,0 +1,47 @@
+.app-layout[data-spatial='true'] {
+  display: block;
+  padding: 0;
+  background: #08182b;
+  color: white;
+}
+.app-layout[data-spatial='true'][data-theme='light'] {
+  background: #eef4fc;
+  color: #102840;
+}
+.sp-live {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: inherit;
+}
+.sp-live iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.sp-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 1rem;
+  background: #08182b;
+  color: #fff;
+}
+.sp-loading a {
+  padding: 14px;
+  color: #63e0ff;
+}
+[data-theme='light'] .sp-loading {
+  background: #eef4fc;
+  color: #102840;
+}
+[data-theme='light'] .sp-loading a {
+  color: #005b86;
+}
+.connection-banner:has(~ .app-layout[data-spatial='true']) {
+  position: relative;
+  z-index: 2;
+}

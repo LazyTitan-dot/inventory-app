@@ -49,6 +49,7 @@ import { CommandPalette } from './components/CommandPalette';
 const Dashboard = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
+const SpatialDashboard = lazy(() => import('./pages/SpatialDashboard'));
 const Reports = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.ReportsPage })));
 const Catalog = lazy(() => import('./pages/Catalog').then((m) => ({ default: m.CatalogPage })));
 const Contacts = lazy(() => import('./pages/Contacts').then((m) => ({ default: m.ContactsPage })));
@@ -122,6 +123,8 @@ export function Shell() {
   const p = data.permissions;
   const viewCommerce = p.sell || p.manage_business;
   const canManageStorefront = data.profile.role === 'owner' || data.profile.role === 'admin';
+  const spatial = location.pathname === '/' && p.manage_business &&
+    new URLSearchParams(location.search).get('panel') === 'spatial';
   const nav = [
     { to: '/', label: 'Resumen', icon: LayoutDashboard, show: true },
     { to: '/inventario', label: 'Inventario', icon: Package, show: true },
@@ -152,6 +155,17 @@ export function Shell() {
       setLoggingOut(false);
     }
   }
+  if (spatial)
+    return (
+      <div className="app-layout" data-theme={theme} data-spatial="true">
+        {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}
+        <main id="contenido">
+          <Suspense fallback={<Link to="/">Volver al resumen clásico</Link>}>
+            <SpatialDashboard dark={theme === 'dark'} />
+          </Suspense>
+        </main>
+      </div>
+    );
   return (
     <div className="app-layout" data-theme={theme} data-compact={compact}>
       <a className="skip-link" href="#contenido" inert={menu}>

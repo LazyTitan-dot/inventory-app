@@ -1,0 +1,1 @@
+import{r as s}from"./runtime-shared.9de86f63.js";var o=s({post:(e,t)=>self.postMessage(e,t||[]),scope:self,canMigrate:!0});self.onmessage=async({data:e})=>{if(await o.handle(e)==="dispose")self.close()};
