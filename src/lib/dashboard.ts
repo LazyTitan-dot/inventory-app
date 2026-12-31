@@ -3,7 +3,7 @@ import { businessDate, documentNumber } from './format';
 import { stockOverview } from './reports';
 
 /** Calendar arithmetic is deliberately independent of the executor's timezone. */
-export function calendarDaysEnding(today: string, days: 7 | 30): string[] {
+export function calendarDaysEnding(today: string, days: 7 | 14 | 30): string[] {
   const end = new Date(`${today}T12:00:00Z`);
   return Array.from({ length: days }, (_, index) => {
     const date = new Date(end);
@@ -12,7 +12,7 @@ export function calendarDaysEnding(today: string, days: 7 | 30): string[] {
   });
 }
 
-export function salesTrend(documents: RetailDocument[], today: string, days: 7 | 30) {
+export function salesTrend(documents: RetailDocument[], today: string, days: 7 | 14 | 30) {
   const dates = calendarDaysEnding(today, days);
   const amounts = new Map(dates.map((day) => [day, 0]));
   for (const document of documents) {

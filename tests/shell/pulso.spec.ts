@@ -43,3 +43,56 @@ test('Pulso on a small phone keeps settings actions reachable and honors reduced
     animation instanceof CSSAnimation && animation.animationName.startsWith('pulso-')
   ).length)).toBe(0);
 });
+
+const ordersRpc = 'https://phase5-fixture.supabase.co/rest/v1/rpc/storefront_list_orders_v1';
+
+test.describe('Pulso 14.6 access', () => {
+  test.use({ role: 'viewer' });
+
+  test('a viewer opening the preview URL stays on the classic dashboard without reading orders', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (request.url() === ordersRpc || new URL(request.url()).pathname.startsWith('/assets/pulso/')) {
+        requests.push(request.url());
+      }
+    });
+    await page.goto('/?panel=pulso');
+    await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+    await expect(page.locator('[data-pulso], a[href*="panel=pulso"]')).toHaveCount(0);
+    expect(requests).toEqual([]);
+  });
+});
+
+test('admin can explore inventory, orders and analytics via the separate Pulso URL and return to classic', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route(ordersRpc, route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: [{
+      id: 'da01cf70-1bb7-4c7f-82ea-4123456789ab', status: 'pending', created_at: '2026-11-11T12:00:00Z',
+      customer_name: 'Cliente de prueba', total_minor: 944000,
+      items: [{ variant_id: '10000000-0000-4000-8000-000000000003', label: 'Nevera blanca', quantity: 1, price_minor: 944000 }],
+    }],
+  }));
+  await page.goto('/');
+  await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+  await page.goto('/?panel=pulso');
+  const tabs = page.getByRole('navigation', { name: 'Vistas de Pulso' });
+  await expect(tabs.getByRole('button', { name: 'Tienda', pressed: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /Todos los productos/ }).click();
+  await dialog.getByRole('button', { name: /FIXTURE-001/ }).click();
+  await expect(dialog).toContainText('Nevera de prueba');
+  await expect(dialog).toContainText('3 disponibles · 0 reservadas');
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+
+  await page.getByRole('button', { name: /Cliente de prueba.*Pendiente/ }).click();
+  await expect(tabs.getByRole('button', { name: 'Operaciones', pressed: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Detalle de la operación' })).toContainText('Nevera blanca');
+  await tabs.getByRole('button', { name: 'Inteligencia' }).click();
+  await expect(page.getByRole('heading', { name: 'Más vendidos' })).toBeVisible();
+  await page.getByRole('link', { name: 'Volver al resumen clásico' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+  await expect(page.locator('[data-pulso]')).toHaveCount(0);
+});

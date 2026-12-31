@@ -1,0 +1,312 @@
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Activity, Bell, Boxes, ChartNoAxesCombined, Check, ChevronDown, ChevronRight,
+  CircleCheck, ChevronUp, LayoutGrid, LogOut, Map, MapPin, Maximize2, Minus,
+  Moon, PanelLeft, Plus, RefreshCw, RotateCw, Rotate3D, Scan, Search, ShoppingBag,
+  SlidersHorizontal, Store, Sun, Truck, View, Volume2, VolumeX, X,
+} from 'lucide-react';
+import { useRetail } from '../state/useRetail';
+import { ProductImage } from '../components/ProductImage';
+import { dashboardTasks } from '../lib/dashboard';
+import { businessDate, categoryName, dateTime, matches, documentNumber, integer, money, roleLabels, shortDate } from '../lib/format';
+import { canReadOrders, listOrders, storeItems } from './data';
+import './Pulso.css';
+import Intelligence, { Ring, SalesCard } from './Charts';
+
+const Operations = lazy(() => import('./Operations'));
+const Scene = lazy(() => import('./StoreScene'));
+const tabs = [['Tienda', Store], ['Operaciones', Map], ['Inteligencia', ChartNoAxesCombined]];
+const labels = {sales:'Indicadores', stock:'Inventario', orders:'Pedidos web', revenue:'Indicadores', goal:'Comparativa', holdings:'Inventario', ranking:'Más vendidos', finance:'Finanzas'};
+const initialLayout = { shop:['sales','stock','orders'], intel:['revenue','goal','holdings','ranking','finance'], left:false, width:0, size:0 };
+const WEB='/tienda-online?vista=pedidos';
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+};
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private window */ }
+}
+function currentLayout(key) {
+  const cfg=read(key,initialLayout);
+  const valid=['shop','intel'].every(k=>Array.isArray(cfg[k]) && [...cfg[k]].sort().join() === [...initialLayout[k]].sort().join());
+  return valid && Number.isInteger(cfg.width) && Math.abs(cfg.width)<=6 && Number.isInteger(cfg.size) && Math.abs(cfg.size)<=4 ? cfg : initialLayout;
+}
+class Recovery extends Component {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){
+    return this.state.failed ? <div className="pl-recover" role="alert">No se pudo mostrar esta vista. <Link to="/">Volver al resumen clásico</Link></div> : this.props.children;
+  }
+}
+function Panel({title, onClose, children}) {
+  const dialog=useRef(null);
+  useEffect(()=>{
+    const d=dialog.current;
+    d.showModal();
+    return ()=>d.close();
+  },[]);
+  return <dialog className="pl-sheet" ref={dialog} onCancel={onClose} onClick={e=>{if(e.target===e.currentTarget)onClose();}} aria-labelledby="pl-title">
+    <div><header><h2 id="pl-title">{title}</h2><Icon label="Cerrar" onClick={onClose}><X/></Icon></header>{children}</div>
+  </dialog>;
+}
+function Icon({label,children,...props}) {
+  return <button type="button" className="pl-round" title={label} aria-label={label} {...props}>{children}</button>;
+}
+function Row({title, detail, icon, value, onClick}) {
+  return <button type="button" className="pl-row" onClick={onClick}>{icon}<span><b>{title}</b>{detail&&<small>{detail}</small>}</span>{value&&<em>{value}</em>}<ChevronRight size={16}/></button>;
+}
+function useOrders(data,lastUpdated) {
+  const [result,setResult]=useState(null);
+  const allowed=canReadOrders(data);
+  useEffect(()=>{
+    if(!allowed) return;
+    const request=new AbortController();
+    listOrders(data,request.signal).then(orders=>{
+      if(!request.signal.aborted) setResult({orders,error:false});
+    }).catch(()=>{if(!request.signal.aborted)setResult({orders:[],error:true});});
+    return ()=>request.abort();
+  },[allowed,data,lastUpdated]);
+  return {orders:allowed ? result?.orders ?? [] : [], ordersError:allowed && !!result?.error, ordersLoading:allowed && !result};
+}
+function Stock({items,open}) {
+  const statuses=['available','low','out'];
+  const segments=['En stock','Stock bajo','Sin stock'].map((label,i)=>({
+    label, value:items.filter(item=>item.state===statuses[i]).length, color:['#46defa','#b69bff','#ffbb7b'][i],
+  }));
+  const select=i=>open('/inventario?estado='+['available','low_stock','out'][i]);
+  return <section className="ice14 board14 pl-stocks" data-pane="stock">
+    <header className="pl-head"><h2>Inventario</h2><Icon label="Ver inventario" onClick={()=>open('/inventario')}><ChevronRight/></Icon></header>
+    <div className="pl-level">
+      <div className="pl-pie"><Ring segments={segments} total={items.length} onSelect={select} unit="variantes"/></div>
+      <div className="pl-legend">{segments.map((s,i)=><button key={s.label} onClick={()=>select(i)}><i style={{background:s.color}}/>{s.label}<b>{integer(s.value)}</b></button>)}</div>
+    </div>
+    <button className="pl-inv-foot" onClick={()=>open('/inventario')}>
+      <span>{integer(items.reduce((n,p)=>n+p.stock,0))} disponibles</span><span>{integer(items.reduce((n,p)=>n+p.reserved,0))} reservadas</span>
+    </button>
+  </section>;
+}
+function Orders({pending,ordersError,ordersLoading,items,allowed,open,select,refresh}){
+  return <section className="ice14 board14 pl-orders" data-pane="orders"><header className="pl-head"><h2>Pedidos web</h2>
+    {!ordersError&&!ordersLoading&&allowed&&<small>{pending.length}</small>}
+    {allowed&&<Icon label="Ver pedidos web" onClick={()=>open(WEB)}><ChevronRight/></Icon>}</header>
+    <div className="pl-order-list">{!allowed ? <p>Sin acceso a pedidos web</p> : ordersError ?
+      <button onClick={refresh}><RefreshCw size={16}/> No se pudo actualizar. Reintentar</button> : ordersLoading ? <p>Cargando pedidos…</p> :
+      pending.length===0 ? <p><CircleCheck size={26}/>Sin pedidos pendientes</p> :
+      pending.slice(0,3).map(order=>{
+        const first=order.items[0], item=items.find(p=>p.id===first?.variant_id);
+        return <button className="pl-order" key={order.id} onClick={()=>select(order.id)}>
+          {item?.image?<ProductImage productId={item.productId} source={item.image} alt=""/>:<ShoppingBag size={20}/>}
+          <span><b>{order.customer_name || 'Pedido web'}</b><small>{first?.label ?? 'Pedido'} · #{order.id.slice(0,6)}</small></span>
+          <em data-state={order.status}>{order.status==='pending'?'Pendiente':'Reservado'}</em></button>;
+      })}</div><button className="pl-map" onClick={()=>select(null)}><Map size={17}/>Ver mapa de pedidos<ChevronRight size={16}/></button>
+  </section>;
+}
+
+function Day({data,items,metric,day,open,hidden}) {
+  const today=t=>t && businessDate(new Date(t))===day;
+  const rows=[];
+  if(metric===0) {
+    for(const doc of data.documents) {
+      if(!today(doc.created_at))continue;
+      const sale=doc.type==='sale'&&['completed','partially_returned','returned'].includes(doc.status);
+      if(!sale&&doc.type!=='return')continue;
+      rows.push([documentNumber(doc),doc.contact_snapshot?.name || (sale?'Venta':'Devolución'),
+        hidden?'••••':money(doc.total*(sale?1:-1)),sale?'/ventas?documento='+doc.id:'/posventa']);
+    }
+  } else if(metric===1) {
+    const byId=new Map(items.map(p=>[p.id,p]));
+    for(const m of data.movements) {
+      if(!today(m.created_at)||m.bucket!=='available'||!byId.has(m.variant_id))continue;
+      rows.push([byId.get(m.variant_id).name,dateTime(m.created_at),integer(m.after_quantity-m.before_quantity),'/inventario?variante='+m.variant_id]);
+    }
+  } else {
+    for(const d of data.deliveries)if(d.status==='delivered'&&today(d.delivered_at))
+      rows.push([d.contact_name,d.address,'Entregada','/entregas?documento='+d.id]);
+  }
+  return <>
+    <p>{shortDate(day+'T12:00:00Z')}</p>
+    {rows.length===0&&<p>Sin movimientos registrados este día.</p>}
+    {rows.map(([title,detail,value,path],i)=><Row key={i} title={title} detail={detail} value={value} onClick={()=>open(path)}/>)}
+    <Row title={'Ver '+['ventas','inventario','entregas'][metric]} onClick={()=>open(['/ventas','/inventario','/entregas'][metric])}/>
+  </>;
+}
+function Editor({tab,layout,apply}) {
+  const [cfg,set]=useState(layout);
+  const group=tab===2?'intel':'shop';
+  function move(i,by) {
+    const order=cfg[group].slice();
+    order.splice(i+by,0,order.splice(i,1)[0]);
+    set({...cfg,[group]:order});
+  }
+  return <>
+    {cfg[group].map((key,i)=><div key={key} className="pl-reorder">
+      <span>{labels[key]}</span>
+      <Icon label={'Subir '+labels[key]} disabled={!i} onClick={()=>move(i,-1)}><ChevronUp/></Icon>
+      <Icon label={'Bajar '+labels[key]} disabled={i===cfg[group].length-1} onClick={()=>move(i,1)}><ChevronDown/></Icon>
+    </div>)}
+    {!tab&&<><Row icon={<PanelLeft/>} title={'Paneles a la '+(cfg.left?'izquierda':'derecha')} detail="Cambiar de lado en escritorio" onClick={()=>set({...cfg,left:!cfg.left})}/>
+      <label className="pl-reorder">Ancho en escritorio<input type="range" min="-6" max="6" value={cfg.width} onChange={e=>set({...cfg,width:+e.target.value})}/></label>
+      <label className="pl-reorder">Altura de las tarjetas<input type="range" min="-4" max="4" value={cfg.size} onChange={e=>set({...cfg,size:+e.target.value})}/></label></>}
+    <Row icon={<RotateCw/>} title="Restablecer" onClick={()=>set(initialLayout)}/>
+    <button className="pl-save" onClick={()=>apply(cfg)}><Check size={18}/>Guardar cambios</button>
+  </>;
+}
+function CatalogList({items,pick}) {
+  const [query,setQuery]=useState('');
+  const list=items.filter(p=>matches(query,p.name,p.sku,categoryName(p.category)));
+  return <>
+    <input className="pl-filter" type="search" placeholder="Modelo, categoría o SKU" aria-label="Buscar productos" value={query} onChange={e=>setQuery(e.target.value)}/>
+    <p>{list.length} variantes</p>
+    {list.map(p=><Row key={p.id} title={p.name} detail={p.sku} value={integer(p.stock)+' disp.'} onClick={()=>pick(p)}/>)}
+  </>;
+}
+function Workspace({onLogout,loggingOut}) {
+  const {data,lastUpdated,refresh,refreshing,notify}=useRetail();
+  const profile=data.profile, p=data.permissions;
+  const navigate=useNavigate();
+  const layoutKey='pulso-layout-146-'+profile.id;
+  const [cfg,setCfg]=useState(()=>currentLayout(layoutKey));
+  const [tab,setTab]=useState(0);
+  const [panel,setPanel]=useState(null);
+  const [selectedId,setSelectedId]=useState(null);
+  const [mode,setMode]=useState('idle');
+  const [wide,setWide]=useState(false);
+  const [light,setLight]=useState(()=>read('pulso-light',false)===true);
+  const [sound,setSound]=useState(false);
+  const audio=useRef(null), controls=useRef(null);
+  const [metric,setMetric]=useState(0), [days,setDays]=useState(7), [hidden,setHidden]=useState(false);
+  const items=useMemo(()=>storeItems(data),[data]);
+  const tasks=useMemo(()=>dashboardTasks(data,lastUpdated),[data,lastUpdated]);
+  const orderState=useOrders(data,lastUpdated);
+  const pending=orderState.orders.filter(o=>['pending','confirmed'].includes(o.status))
+    .sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')||Date.parse(b.created_at)-Date.parse(a.created_at));
+  const name=profile.display_name||profile.email;
+  const initials=name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'SL';
+  const allowed=canReadOrders(data);
+  const links=[
+    ['Inventario','/inventario','box'],['Ventas','/ventas','bag'],allowed&&['Pedidos',WEB,'store'],
+    p.purchase&&['Compras','/compras','cart'],['Clientes','/clientes','people'],['Entregas','/entregas','truck'],
+  ].filter(Boolean);
+  const modules=[...links,['Cotizaciones','/cotizaciones'],['Posventa','/posventa'],['Promociones','/promociones'],
+    p.purchase&&['Proveedores','/proveedores'],allowed&&['Tienda online','/tienda-online'],['Reportes','/reportes'],
+    p.view_audit&&['Auditoría','/auditoria'],['Configuración','/configuracion'],['Resumen clásico','/']].filter(Boolean);
+  function close(){setPanel(null);}
+  function show(key,title,props={}){setPanel({key,title,...props});}
+  function pick(item){show('product','Detalle del producto',{id:item.id});}
+  function open(path){if(/^\/(?![\/\\])/.test(path))navigate(path);}
+  function page(index){close();setWide(false);setTab(index);setMode('idle');window.scrollTo(0,0);}
+  function select(id){setSelectedId(id);page(1);}
+  function update(){refresh().catch(()=>notify('No se pudieron actualizar los datos.'));}
+  function clickSound(){
+    try{
+      const ctx=audio.current??=new AudioContext();
+      if(ctx.state==='suspended')void ctx.resume().catch(()=>undefined);
+      const osc=ctx.createOscillator(), gain=ctx.createGain(), t=ctx.currentTime;
+      osc.frequency.setValueAtTime(670,t);
+      osc.frequency.exponentialRampToValueAtTime(310,t+.034);
+      gain.gain.setValueAtTime(.034,t);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.042);
+      osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(t+.045);
+    }catch{setSound(false);}
+  }
+  useEffect(()=>()=>{void audio.current?.close();},[]);
+  useEffect(()=>{
+    if(!wide)return;
+    const dismiss=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))setWide(false);};
+    window.addEventListener('keydown',dismiss);
+    return ()=>window.removeEventListener('keydown',dismiss);
+  },[wide]);
+  const metricProps={data,lastUpdated,open,metric,setMetric,days,setDays,hidden,setHidden,
+    onExpand:()=>page(2),onInspect:(day,index)=>show('day',['Ventas netas','Movimientos de inventario','Entregas completadas'][index],{day,index})};
+  const cards={
+    sales:<SalesCard key="sales" {...metricProps}/>,
+    stock:<Stock key="stock" items={items} open={open}/>,
+    orders:<Orders key="orders" {...orderState} pending={pending} allowed={allowed} items={items} select={select} open={open} refresh={update}/>,
+  };
+  const product=panel?.key==='product'&&items.find(i=>i.id===panel.id);
+  const stamp=lastUpdated.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santo_Domingo'});
+  const loading=<div className="pl-wait" role="status">Cargando vista…</div>;
+  return <div className={'pl146'+(light?' pl-light':'')+(wide?' pl-wide':'')}
+    style={{'--pl-extra':cfg.width*8+'px','--pl-tall':cfg.size*12+'px'}}
+    onClickCapture={e=>{if(sound&&e.target.closest('button'))clickSound();}}>
+    <div className="pl-haze" aria-hidden="true"><div/><i/><b/></div>
+    <header className="pl-top">
+      <Link className="pl-logo" to="/" aria-label="Volver al resumen clásico"><img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living"/><span><Activity/>PULSO</span></Link>
+      <nav className="pl-tabs ice14" aria-label="Vistas de Pulso">
+        {tabs.map(([title,Glyph],i)=><button key={title} aria-pressed={i===tab} onClick={()=>page(i)}><Glyph/>{title}</button>)}
+      </nav>
+      <div className="pl-tools">
+        {tab!==1&&<Icon label="Editar paneles" onClick={()=>show('edit','Editar paneles')}><SlidersHorizontal/></Icon>}
+        <Icon label="Buscar" onClick={()=>window.dispatchEvent(new Event('smartliving:search'))}><Search/></Icon>
+        <Icon label="Sonido" aria-pressed={sound} onClick={()=>{if(!sound)clickSound();setSound(!sound);}}>{sound?<Volume2/>:<VolumeX/>}</Icon>
+        <Icon label="Notificaciones" onClick={()=>show('tasks','Notificaciones')}><Bell/>{!!(tasks.length+pending.length)&&<i/>}</Icon>
+        <button className="pl-account" aria-label="Mi cuenta" onClick={()=>show('profile','Mi cuenta')}><b>{initials}</b><ChevronDown size={16}/></button>
+      </div>
+    </header>
+    {tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
+      <section className="pl-floor" aria-label="Tienda principal">
+        <div className="pl-title">
+          <div><h1>Tienda principal</h1><button className="pl-status" title={dateTime(lastUpdated.toISOString())} disabled={refreshing} onClick={update}><MapPin/>Santo Domingo<i/>{refreshing?'Actualizando…':stamp}</button></div>
+          <div className="pl-lens ice14">
+            <Icon label="Alejar" onClick={()=>controls.current?.zoom(.8)}><Minus/></Icon>
+            <Icon label="Centrar tienda" onClick={()=>controls.current?.reset()}><Scan/></Icon>
+            <Icon label="Acercar" onClick={()=>controls.current?.zoom(1.25)}><Plus/></Icon>
+          </div>
+          <button className="pl-explore ice14" onClick={()=>show('explore','Explorar tienda')}><View/>Explorar<ChevronDown size={15}/></button>
+          {wide&&<Icon label="Salir de pantalla completa" onClick={()=>setWide(false)}><X/></Icon>}
+        </div>
+        <div className="pl-stage">
+          <Suspense fallback={loading}><Scene items={items} onSelect={pick} controlsRef={controls} onModeChange={setMode}/></Suspense>
+          {mode!=='idle'&&<button className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
+        </div>
+      </section>
+      <nav className="pl-dock ice14" aria-label="Accesos rápidos">
+        {links.map(([title,path,img])=><button key={title} className="pl-tool" onClick={()=>open(path)}><img alt="" src={'/assets/pulso/'+img+'.webp'}/>{title}</button>)}
+        <button className="pl-more" onClick={()=>show('more','Más opciones')}><LayoutGrid/>Más</button>
+        {p.sell&&<><i/><button className="pl-sale" aria-label="Nueva venta" onClick={()=>open('/ventas?nuevo=1')}><Plus/><span>Nueva venta</span></button></>}
+      </nav>
+      <div className="pl-boards">{cfg.shop.map(k=>cards[k])}</div>
+    </div>:tab===2?<Intelligence {...metricProps} order={cfg.intel}/>:<Suspense fallback={loading}>
+      <Operations data={data} open={open} hidden={hidden} selectedId={selectedId} setSelectedId={setSelectedId} {...orderState}/>
+    </Suspense>}
+    {panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
+      {panel.key==='edit'&&<Editor tab={tab} layout={cfg} apply={v=>{save(layoutKey,v);setCfg(v);close();}}/>}
+      {panel.key==='profile'&&<>
+        <p><b>{name}</b> · {roleLabels[profile.role]}</p>
+        <Row title="Actualizar datos" detail={dateTime(lastUpdated.toISOString())} icon={<RefreshCw/>} onClick={()=>{close();update();}}/>
+        <Row title={light?'Usar tema oscuro':'Usar tema claro'} icon={light?<Moon/>:<Sun/>} onClick={()=>{save('pulso-light',!light);setLight(!light);close();}}/>
+        <Row title="Volver al resumen clásico" icon={<PanelLeft/>} onClick={()=>open('/')}/>
+        <Row title={loggingOut?'Cerrando sesión…':'Cerrar sesión'} icon={<LogOut/>} onClick={()=>{close();void onLogout();}}/>
+      </>}
+      {panel.key==='tasks'&&<>
+        {!tasks.length&&!pending.length&&<p>Sin tareas pendientes.</p>}
+        {pending.map(o=><Row key={o.id} title={o.customer_name} detail={o.status==='pending'?'Pedido pendiente':'Pedido reservado'} onClick={()=>select(o.id)}/>)}
+        {tasks.map(t=><Row key={t.id} title={t.title} detail={t.detail+' · '+t.context} onClick={()=>open(t.to)}/>)}
+      </>}
+      {panel.key==='more'&&modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
+      {panel.key==='explore'&&<>
+        <Row title="Todos los productos" icon={<Boxes/>} detail={items.length+' variantes activas'} onClick={()=>show('products','Productos')}/>
+        <Row title="Girar tienda" icon={<Rotate3D/>} onClick={()=>{close();controls.current?.orbit();}}/>
+        <Row title="Recorrido guiado" icon={<View/>} onClick={()=>{close();controls.current?.walk();}}/>
+        <Row title={wide?'Salir de pantalla completa':'Pantalla completa'} icon={<Maximize2/>} onClick={()=>{close();setWide(!wide);window.scrollTo(0,0);}}/>
+        <Row title="Restablecer vista" icon={<RotateCw/>} onClick={()=>{close();controls.current?.reset();}}/>
+        <p>La maqueta muestra una selección del catálogo. Toca un producto para ver su modelo y sus existencias.</p>
+      </>}
+      {panel.key==='products'&&<CatalogList items={items} pick={pick}/>}
+      {panel.key==='product'&&(!product?<p>Esta variante ya no está activa.</p>:<>
+        <div className="pl-detail">
+          {product.image&&<ProductImage productId={product.productId} source={product.image} alt={product.name}/>}
+          <div><h3>{product.name}</h3><small>{categoryName(product.category)} · {product.sku}</small></div>
+        </div>
+        <p>{integer(product.stock)} disponibles · {integer(product.reserved)} reservadas</p>
+        {product.price!==null&&<h3>{hidden?'••••':money(product.price)}</h3>}
+        <Row icon={<Boxes/>} title="Abrir en inventario" onClick={()=>open('/inventario?variante='+product.id)}/>
+        {p.purchase&&<Row title="Registrar compra" icon={<Truck/>} onClick={()=>open('/compras?nuevo=1&variante='+product.id)}/>}
+        {p.sell&&product.stock>0&&<button className="pl-save" onClick={()=>open('/ventas?nuevo=1&variante='+product.id)}><Plus/>Nueva venta</button>}
+      </>)}
+      {panel.key==='day'&&<Day data={data} items={items} metric={panel.index} day={panel.day} open={open} hidden={hidden}/>}
+    </Panel>}
+  </div>;
+}
+export default function Pulso(props){return <Recovery><Workspace {...props}/></Recovery>;}

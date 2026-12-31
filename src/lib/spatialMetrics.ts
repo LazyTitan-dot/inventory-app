@@ -76,7 +76,7 @@ function stockSeries(data: RetailData, dates: string[]): MetricSeries {
   };
 }
 
-export function spatialMetrics(data: RetailData, today: string, days: 7 | 30): MetricSeries[] {
+export function spatialMetrics(data: RetailData, today: string, days: 7 | 14 | 30): MetricSeries[] {
   const dates = calendarDaysEnding(today, days);
   const end = new Date(today + 'T12:00:00Z');
   end.setUTCDate(end.getUTCDate() - days);

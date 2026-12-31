@@ -66,6 +66,7 @@ const Promotions = lazy(() =>
 const StorefrontAdmin = lazy(() => import('./pages/StorefrontAdmin'));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const Audit = lazy(() => import('./pages/Settings').then((m) => ({ default: m.AuditPage })));
+const Pulso = lazy(() => import('./pulso/Pulso'));
 
 export function Shell() {
   const { data, refresh, refreshing, lastUpdated, notify } = useRetail();
@@ -155,6 +156,18 @@ export function Shell() {
       setLoggingOut(false);
     }
   }
+  if (location.pathname === '/' && p.manage_business &&
+      new URLSearchParams(location.search).get('panel') === 'pulso')
+    return (
+      <div className="app-layout" data-theme={theme} data-pulso="14.6">
+        {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}
+        <main id="contenido">
+          <Suspense fallback={<Link to="/">Volver al resumen clásico</Link>}>
+            <Pulso key={data.profile.id} onLogout={logout} loggingOut={loggingOut} />
+          </Suspense>
+        </main>
+      </div>
+    );
   if (spatial)
     return (
       <div className="app-layout" data-theme={theme} data-spatial="true">
