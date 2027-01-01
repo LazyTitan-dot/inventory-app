@@ -1,5 +1,7 @@
 import { StoreWalk } from './StoreWalk'
-import { categoryName } from '../lib/format'
+import { storeDisplay } from './storeDisplay'
+import { displayModel } from './StoreModels'
+import { DisplaySilhouette } from './DisplaySilhouette'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 // Model-space anchors, original 1620 × 857 fallback layers and shelf-card projections.
@@ -13,45 +15,55 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const mint='#4af1d1', orange='#ffbf66', rose='#ff8491'
 const color = p => p.stock <= 0 ? rose : p.low ? orange : mint
 const short = p => String(p.name || p.model || p.category || '').replace(/\s+/g,' ').trim()
-const clip = (s,n) => s.length <= n ? s : s.slice(0,n-1).trim()+'…'
 const format = n => n.toLocaleString('es-DO',{maximumFractionDigits:3})
-const regions = [
-  [/iphone|celular|smartphone|phone|telefono movil|galaxy (s|a|z)\d/,[1,5,6,8,9]],
-  [/monitor/,[16]], [/televisor|smart tv|\btv\b|pantallas|uhd|oled|qled/,[0,3,7]],
-  [/air_conditioner|aire acondicionado|split|btu|ac122|acondicionador/,[2]],
-  [/nevera|refrigerador|refrigerator|fridge/,[13]], [/washing_machine|lavadora|lavaseca/,[14]],
-  [/abanico|ventilador/,[12]], [/microondas|microwave/,[4]], [/plancha/,[10]],
-  [/licuadora|blender/,[11]], [/freidora|air fryer|airfryer/,[17]],
-  [/altavoz|speaker|bocina|jbl flip/,[15]],
+const accessLabel = (p,tag) => [...new Set([tag[4],short(p)])].join(' · ')+' · '+format(p.stock)+' disponibles'
+const regions = {
+  phone:[1,5,6,8,9], monitor:[16], tv:[0,3,7], air_conditioner:[2],
+  refrigerator:[13], washing_machine:[14], fan:[12], microwave:[4],
+  iron:[10], blender:[11], air_fryer:[17], speaker:[15],
+}
+const accessories = new Set(['stacking','pedestal','bbq','other','small_appliance'])
+const spareBays = [
+  [11,['stove','accessory','microwave']], [17,['dishwasher','accessory','stove']],
+  [10,['accessory','microwave','dishwasher']], [12,['dryer','freezer','washing_machine']],
+  [15,['accessory','phone']], [16,['accessory','phone']],
 ]
 
-// A slot represents one matching SKU. Totals always include the entire visible catalog.
+// Keep the existing shelf order, one variant per bay. Summary tags cover the whole catalog.
 function layout(items) {
   const slots = Array(18).fill(null)
-  const packed = new Set()
+  const displays = new Map()
   const products = [...items].sort((a,b) => Number(b.stock>0)-Number(a.stock>0) || String(a.id).localeCompare(String(b.id)))
+  const extra = []
+  const identities = new Map()
   for (const p of products) {
-    const name = [p.name,p.model,p.category].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-    const match = regions.find(([pattern])=>pattern.test(name))
-    if (!match) continue
-    let order = match[1]
-    if (order[0]===0) order = /\b(50|43)\b/.test(name)?[7,3,0]:/\b55\b/.test(name)?[3,0,7]:order
-    const i = order.find(v=>!slots[v])
+    const info = storeDisplay(p)
+    identities.set(p,info)
+    let order = regions[info.kind]
+    if (info.kind === 'tv') {
+      if (['43″','50″'].includes(info.size)) order=[7,3,0]
+      if (info.size==='55″') order=[3,0,7]
+    }
+    const i = order?.find(v=>!slots[v])
     if (i!==undefined) slots[i]=p
+    else if(p.stock>0) extra.push(p)
   }
-  // A category without matching display geometry uses a sealed, branded box.
-  // Never display an unmatched appliance or claim that an empty slot has stock.
-  const extra = products.filter(p=>p.stock>0&&!slots.includes(p))
-  for(const [i,types] of [[11,['stove','other','microwave']],[17,['dishwasher','other','stove']],
-       [10,['other','microwave','dishwasher']],[12,['dryer','freezer','washing_machine']],
-       [15,['other','phone']],[16,['other','phone']]]){
+  for(const [i,types] of spareBays){
     if(slots[i])continue
-    const at = types.map(c=>extra.findIndex(p=>p.category===c)).find(k=>k>=0)
+    const at = types.map(c=>extra.findIndex(p=>{
+      const {kind}=identities.get(p)
+      return c==='accessory'?accessories.has(kind):kind===c
+    })).find(k=>k>=0)
     if(at===undefined)continue
-    slots[i]=extra.splice(at,1)[0]
-    packed.add(i)
+    const [p]=extra.splice(at,1)
+    slots[i]=p
+    displays.set(i,identities.get(p).kind)
   }
-  const tags = slots.map(p=>p && [clip(String(p.model||short(p)),14),format(p.stock),color(p)])
+  const tags = slots.map(p=>{
+    if(!p)return null
+    const info=identities.get(p)
+    return [info.title,format(p.stock),color(p),info.subtitle,info.pin]
+  })
   tags.push(['Disponibles',format(items.reduce((sum,p)=>sum+p.stock,0)),mint],
     ['Stock bajo',format(items.filter(p=>p.stock>0 && p.low).length),orange],
     ['Sin stock',format(items.filter(p=>p.stock<=0).length),rose])
@@ -60,7 +72,7 @@ function layout(items) {
     const i=group.find(v=>slots[v]?.stock>0&&!pins.includes(v))??group.find(v=>slots[v]&&!pins.includes(v))
     if(i!==undefined && pins.length<3) pins.push(i)
   }
-  return {slots,tags,pins,packed}
+  return {slots,tags,pins,displays}
 }
 function paint(canvas,tags){
   const g=canvas.getContext('2d')
@@ -68,14 +80,22 @@ function paint(canvas,tags){
   g.fillRect(0,0,1536,896)
   tags.forEach((tag,i)=>{
     if(!tag)return
-    const [name,n,c]=tag
+    const [name,n,c,subtitle]=tag
     g.save()
     g.translate((i%3)*512,Math.floor(i/3)*128)
-    g.textBaseline='middle';g.fillStyle='#f4fbff';g.font='600 55px system-ui'
-    g.fillText(name,21,65,318)
-    g.fillStyle=c;g.fillRect(356,12,142,104)
-    g.fillStyle='#091b29';g.font='700 83px system-ui';g.textAlign='center'
-    g.fillText(n,427,65,124)
+    g.textBaseline='middle';g.fillStyle='#f4fbff'
+    if(subtitle){
+      g.font='700 54px system-ui';g.fillText(name,15,36,364)
+      g.fillStyle='#a1eaff';g.font='600 46px system-ui';g.fillText(subtitle,15,92,364)
+      g.fillStyle=c;g.fillRect(390,12,108,104)
+      g.fillStyle='#091b29';g.font='700 77px system-ui';g.textAlign='center'
+      g.fillText(n,444,65,96)
+    }else{
+      g.font='600 55px system-ui';g.fillText(name,21,65,318)
+      g.fillStyle=c;g.fillRect(356,12,142,104)
+      g.fillStyle='#091b29';g.font='700 83px system-ui';g.textAlign='center'
+      g.fillText(n,427,65,124)
+    }
     g.restore()
   })
 }
@@ -141,13 +161,50 @@ function studio(T,scene,renderer,root){
   scene.environment=t;scene.environmentIntensity=.72
 }
 
-// Spare display bays use closed packages, not invented product geometry.
-const parcels={
-  10:[1.02,.64,.62,1.93],11:[1.06,.90,.62,3.41],17:[1.0,.94,.64,3.41],
-  12:[.99,1.48,.94,1.33],15:[.94,.75,.66,2.18],16:[1.65,.96,.67,2.18]
+// Available width, height, depth and shelf surface in the authored scene.
+const bays={
+  10:[1.37,1.08,1.04,1.927],11:[1.30,1.28,.96,3.406],17:[1.30,1.28,.96,3.406],
+  12:[1.28,1.83,1.32,1.325],15:[1.44,1.30,1.45,2.172],16:[1.70,1.44,1.45,2.172]
 }
-function packageLabel(p){return clip(String(p.brand || categoryName(p.category)),12)}
-// The WebGL shop and Quick Look export share every SKU, package and stock plate.
+
+function newDisplay(T,i,kind){
+  const [x,,z]=anchors[i], [w,h,d,base]=bays[i]
+  const item=displayModel(T,kind)
+  if(!item)return null // Unidentified articles retain a selectable nameplate.
+  const size=new T.Box3().setFromObject(item).getSize(new T.Vector3())
+  item.scale.setScalar(Math.min(w/size.x,h/size.y,d/size.z))
+  item.position.set(x,base,z)
+  item.traverse(child=>{
+    child.userData.slot=i
+    if(child.isMesh)child.castShadow=child.receiveShadow=true
+  })
+  return item
+}
+
+// Widen each two-line sign within the distance to its nearest neighbour.
+// The original label meshes use absolute model coordinates, so pin the lower edge.
+function plateWidth(i){
+  if([0,3,7].includes(i))return 1.6
+  if([12,13,14].includes(i))return 1.16
+  return 1.38
+}
+function fitPlate(T,card,i,expanded){
+  const active=!!expanded
+  if(!!card.userData.expanded===active)return
+  if(!card.userData.pivot){
+    card.updateWorldMatrix(true,true)
+    const bounds=new T.Box3().setFromObject(card,true)
+    const center=bounds.getCenter(new T.Vector3())
+    center.y=bounds.min.y
+    card.userData.pivot=card.worldToLocal(center)
+  }
+  const pivot=card.userData.pivot
+  card.scale.set(active?plateWidth(i):1,active?1.55:1,1)
+  card.position.copy(pivot).multiply(card.scale).negate().add(pivot)
+  card.userData.expanded=active
+}
+
+// WebGL and Quick Look share the very same models, counts and shelf labels.
 function configureShop(T,model,renderer){
   const labels=document.createElement('canvas');labels.width=1536;labels.height=896
   const tex=new T.CanvasTexture(labels)
@@ -181,39 +238,29 @@ function configureShop(T,model,renderer){
     }
     if(o.material.map)o.material.map.anisotropy=tex.anisotropy
   })
-  const packages=new Map()
-  return {bins,cards,packages,
-    stock({slots,tags,packed}){
+  const models=new Map()
+  return {bins,cards,models,
+    stock({slots,tags,displays}){
       paint(labels,tags);tex.needsUpdate=true
       slots.forEach((p,i)=>{
-        bins[i].visible=!!p && p.stock>0 && !packed.has(i)
-        if(packed.has(i)) {
-          if(!packages.has(i)){
-            const [x,,z]=anchors[i],[w,h,d,base]=parcels[i]
-            const cv=document.createElement('canvas')
-            cv.width=384;cv.height=320
-            const tex=new T.CanvasTexture(cv)
-            tex.colorSpace=T.SRGBColorSpace
-            const item=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({map:tex,roughness:.78}))
-            item.position.set(x,base+h/2,z)
-            item.userData.slot=i
-            item.castShadow=item.receiveShadow=true
-            model.add(item)
-            packages.set(i,item)
-          }
-          const carton=packages.get(i),label=carton.material.map
-          const g=label.image.getContext('2d')
-          g.fillStyle='#b38a62';g.fillRect(0,0,384,320)
-          g.fillStyle='#dbb990';g.fillRect(165,0,54,320)
-          g.fillStyle='#132d43';g.fillRect(0,84,384,153)
-          g.fillStyle='#5ee3ee';g.fillRect(0,229,384,8)
-          g.fillStyle='#edfaff';g.textAlign='center';g.font='600 49px system-ui'
-          g.fillText(packageLabel(p),192,151,350)
-          g.font='500 33px system-ui';g.fillText(categoryName(p.category),192,205,345)
-          label.needsUpdate=true
+        const kind=displays.get(i)
+        bins[i].visible=!!p && p.stock>0 && !kind
+        const previous=models.get(i)
+        if(previous && previous.userData.kind!==kind){
+          model.remove(previous)
+          release(previous)
+          models.delete(i)
         }
-        if(packages.has(i))packages.get(i).visible=packed.has(i)
+        if(kind && !models.has(i)){
+          const item=newDisplay(T,i,kind)
+          if(item){
+            item.userData.kind=kind
+            model.add(item)
+            models.set(i,item)
+          }
+        }
         cards[i].visible=!!p
+        fitPlate(T,cards[i],i,tags[i]?.[3])
       })
       if(renderer)renderer.shadowMap.needsUpdate=true
     }
@@ -253,7 +300,7 @@ function stage(T,canvas,model){
   group.updateMatrixWorld(true)
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
   renderer.setClearColor(0,0)
-  const {stock,bins,cards,packages}=configureShop(T,model,renderer)
+  const {stock,bins,cards,models}=configureShop(T,model,renderer)
   studio(T,scene,renderer,model)
   const ray=new T.Raycaster()
   const visit=new T.PerspectiveCamera(57,1,.013,90)
@@ -317,7 +364,7 @@ function stage(T,canvas,model){
     },
     pick(x,y){
       ray.setFromCamera({x:x*2-1,y:1-y*2},activeCamera)
-      const hits=ray.intersectObjects([...cards,...bins,...packages.values()].filter(n=>n.visible),true)
+      const hits=ray.intersectObjects([...cards,...bins,...models.values()].filter(n=>n.visible),true)
       return hits[0]?.object.userData.slot
     },
     dispose(){release(scene);renderer.dispose()}
@@ -370,7 +417,7 @@ function controller(host,canvas,poster,pins,initial,events){
       events.current.setImmersive(false)
     }
   }
-  let moved=false,gap=0,nextStep=0
+  let moved=false,tap=false,gap=0,nextStep=0
   function draw(){
     if(!frame && !signal.aborted)frame=requestAnimationFrame(tick)
   }
@@ -506,6 +553,7 @@ function controller(host,canvas,poster,pins,initial,events){
   }
   on(canvas,'pointerdown',e=>{
     if(e.button!==0)return
+    tap=false
     changeMode('idle');anim=null;delete view.blend
     canvas.setPointerCapture(e.pointerId)
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -530,11 +578,27 @@ function controller(host,canvas,poster,pins,initial,events){
     draw()
   })
   on(canvas,'pointerup',e=>{
-    if(!touches.delete(e.pointerId)||moved)return
+    tap=touches.delete(e.pointerId)&&!moved&&touches.size===0
+  })
+  // Opening on pointerup lets the browser's subsequent touch click land on
+  // an action inside the newly opened sheet. Consume the activation here.
+  on(canvas,'click',e=>{
+    if(!tap)return
+    tap=false
     const rect=(gl?canvas:poster).getBoundingClientRect()
     const x=e.clientX-rect.left,y=e.clientY-rect.top,w=rect.width,h=rect.height
     const k=Math.min(w/1620,h/857),px=810+(x-w/2)/k,py=428.5+(y-h/2)/k
-    const i=gl?gl.pick(x/w,y/h):boxes.findIndex(([a,b,c,d],j)=>plan.slots[j]&&px>=a&&px<=a+c&&py>=b&&py<=b+d+24)
+    // Signs extend beyond some product bounds. Test the actual SVG transforms first.
+    let i
+    if(gl)i=gl.pick(x/w,y/h)
+    else{
+      const point=new DOMPoint(e.clientX,e.clientY)
+      const card=Array.from(poster.querySelectorAll('[data-plate]')).reverse().find(el=>{
+        const matrix=el.getScreenCTM()
+        return matrix && el.isPointInFill(point.matrixTransform(matrix.inverse()))
+      })
+      i=card?Number(card.dataset.plate):boxes.findIndex(([a,b,c,d],j)=>plan.slots[j]&&px>=a&&px<=a+c&&py>=b&&py<=b+d+24)
+    }
     if(plan.slots[i]){
       if(walker)walker.halt()
       else focus(i)
@@ -585,6 +649,7 @@ const styles = `
 .p146-stage .p146-pin[hidden]{display:none}
 .p146-stage .p146-pin span{position:absolute;top:50%;left:50%;border:1px solid #bbe6ff4d;background:linear-gradient(145deg,#24445beb,#112536ed);box-shadow:inset 0 1px #ffffff2e,0 5px 14px #00131970;backdrop-filter:blur(12px);border-radius:24px;display:flex;align-items:center;white-space:nowrap;gap:clamp(4px,1cqw,10px);padding:4px 5px 4px 10px;font-size:clamp(11px,1.44cqw,15px);font-family:inherit;line-height:1.32;font-weight:550;letter-spacing:-.015em;z-index:2}
 .p146-stage .p146-pin span em{font-style:normal;max-width:min(27cqw,168px);text-overflow:ellipsis;overflow:hidden}
+.p146-stage .p146-pin span em.p146-name{max-width:min(65cqw,305px)}
 .p146-stage .p146-pin b{font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:20px;background:color-mix(in srgb,var(--c) 17%,transparent);font-weight:620;color:var(--c)}
 .p146-stage .p146-pin i{width:11px;height:11px;border-radius:50%;border:2px solid #edffff;background:var(--c);box-shadow:0 0 0 5px #09ccec35,0 1px 8px #041d2d}
 .p146-stage .p146-pin s{position:absolute;left:50%;width:1px;margin-top:19px;background:#c7f5ffbf;pointer-events:none}
@@ -637,21 +702,21 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange,w
         {boxes.map(([x,y,w,h],i)=>{
           const p=plan.slots[i]
           if(!p||p.stock<=0)return null
-          if(!plan.packed.has(i))return <image key={i} x={x} y={y} width={w} height={h} href={layers['Sku'+i]}/>
-          const [wide,tall]=parcels[i],a=wide*53,b=tall*47
-          return <g key={i} transform={'translate('+(x+w/2-a/2)+' '+(y+h-b-7)+') skewY(8)'}>
-            <path d={'M0 0l13 -15h'+a+'l-13 15Z'} fill="#d1b494"/>
-            <path d={'M'+a+' 0l13 -15v'+b+'l-13 15Z'} fill="#947052"/>
-            <rect width={a} height={b} fill="#bb9067"/><rect width={a*.16} height={b} x={a*.42} fill="#d8b992"/>
-            <rect y={b*.25} width={a} height={b*.5} fill="#142e43"/>
-            <text x={a/2} y={b*.56} textAnchor="middle" fill="#f1fbff" fontSize={10} textLength={a*.89} lengthAdjust="spacingAndGlyphs">{packageLabel(p)}</text>
-          </g>
+          const kind=plan.displays.get(i)
+          if(kind)return <DisplaySilhouette key={i} kind={kind} box={boxes[i]}/>
+          return <image key={i} x={x} y={y} width={w} height={h} href={layers['Sku'+i]}/>
         })}
         {plates.map((matrix,i)=>{
           const tag=plan.tags[i]
-          return <g key={i} transform={'matrix('+matrix.join(' ')+')'} fontFamily="system-ui" fontWeight={650}>
-            <rect x={-12} y={-9} width={528} height={139} rx={8} fill="#0a192d"/>
-            {tag&&<>
+          const expand=tag?.[3]?' translate(252 130) scale('+plateWidth(i)+' 1.55) translate(-252 -130)':''
+          return <g key={i} transform={'matrix('+matrix.join(' ')+')'+expand} fontFamily="system-ui" fontWeight={650}>
+            <rect data-plate={plan.slots[i]?i:undefined} x={-12} y={-9} width={528} height={139} rx={8} fill="#0a192d"/>
+            {tag?.[3]?<>
+              <text x={14} y={54} fontSize={54} fontWeight={700} textLength={Math.min(364,tag[0].length*30)} lengthAdjust="spacingAndGlyphs" fill="#f5fbff">{tag[0]}</text>
+              <text x={14} y={106} fontSize={46} textLength={Math.min(364,tag[3].length*25)} lengthAdjust="spacingAndGlyphs" fill="#a1eaff">{tag[3]}</text>
+              <rect x={390} y={8} width={108} height={104} rx={10} fill={tag[2]}/>
+              <text x={444} y={88} textAnchor="middle" fontSize={77} textLength={Math.min(96,tag[1].length*46)} lengthAdjust="spacingAndGlyphs" fill="#091a2c">{tag[1]}</text>
+            </>:tag&&<>
               <text x={18} y={80} fontSize={55} textLength={Math.min(307,tag[0].length*32)} lengthAdjust="spacingAndGlyphs" fill="#f5fbff">{tag[0]}</text>
               <rect x={348} y={8} width={148} height={104} rx={12} fill={tag[2]}/>
               <text x={422} y={88} textAnchor="middle" fontSize={79} textLength={Math.min(133,tag[1].length*47)} lengthAdjust="spacingAndGlyphs" fill="#091a2c">{tag[1]}</text>
@@ -671,13 +736,13 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange,w
       {plan.pins.map(i=>{
         const p=plan.slots[i]
         return <button key={i} type="button" className="p146-pin" data-slot={i} style={{'--c':color(p)}} onClick={()=>select(p,i)}
-          aria-label={short(p)+' · '+format(p.stock)+' disponibles'} title={short(p)}>
-          <span><em>{short(p)}</em><b>{format(p.stock)}</b></span><i/><s/>
+          aria-label={accessLabel(p,plan.tags[i])} title={short(p)}>
+          <span><em className={plan.tags[i][3]?'p146-name':undefined}>{plan.tags[i][4]}</em><b>{format(p.stock)}</b></span><i/><s/>
         </button>
       })}
     </div>
     <div className="p146-access">
-      {plan.slots.map((p,i)=>p&&!plan.pins.includes(i)&&<button key={i} type="button" onClick={()=>select(p,i)}>{short(p)} · {format(p.stock)} disponibles</button>)}
+      {plan.slots.map((p,i)=>p&&!plan.pins.includes(i)&&<button key={i} type="button" onClick={()=>select(p,i)}>{accessLabel(p,plan.tags[i])}</button>)}
     </div>
   </div>
 }
