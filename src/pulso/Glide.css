@@ -1,0 +1,76 @@
+.pi-glide {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.pi-track {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x pinch-zoom;
+  scrollbar-width: none;
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+.pi-track::-webkit-scrollbar { display: none; }
+.pi-track:focus-visible { outline: 2px solid var(--ice); }
+.pi-slide {
+  box-sizing: border-box;
+  display: grid;
+  min-width: 0;
+  flex: 0 0 100%;
+  gap: clamp(8px, 1.1vw, 18px);
+  padding: 5px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pi-track[data-dragging] { scroll-snap-type: none; }
+.pi-track[data-dragging], .pi-track[data-dragging] * { cursor: grabbing; }
+.pi-slide img { -webkit-user-drag: none; }
+.pi-pagination, .pi-pagination > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pi-pagination { gap: 12px; padding-top: 2px; }
+.pi-pagination > span { gap: 7px; min-width: 50px; }
+.pi-pagination i {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--mist);
+  opacity: .44;
+}
+.pi-pagination i.pi-here {
+  width: 20px;
+  opacity: 1;
+  background: var(--ice);
+  box-shadow: 0 0 10px #43d8ff55;
+}
+.pi-pagination b { color: var(--mist); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl146 .pi-pagination button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: #a1dfff10;
+  border-radius: 50%;
+  color: var(--ice);
+}
+.pl146 .pi-pagination button:disabled { opacity: .36; color: var(--mist); }
+.pl146 .pi-pagination button:enabled:is(:focus-visible, :hover) { background: #65d5ff26; }
+.pl146 .pi-pagination button:enabled:active { scale: .91; }
+@media (prefers-reduced-motion: no-preference) {
+  .pi-pagination i { transition: width .23s, opacity .23s, background-color .23s; }
+  .pi-pagination button { transition: scale .16s, background-color .18s; }
+}
+@media (pointer: coarse) {
+  .pl146 .pi-pagination button { width: 42px; height: 42px; }
+}

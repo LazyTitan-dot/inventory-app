@@ -14,6 +14,7 @@ import { canReadOrders, listOrders, storeItems } from './data';
 import { createPulsoSounds } from './uiSound';
 import './Pulso.css';
 import './Foundation.css';
+import Parcel from './Parcel';
 import { ARPanel, Explore, Guide, guideSteps } from './Explore';
 import Intelligence, { Ring, SalesCard } from './Charts';
 
@@ -165,6 +166,8 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   const {pathname,search}=useLocation();
   const inModule=!!foundation && pathname!=='/';
   const currentPath=pathname.toLowerCase().replace(/\/+$/,'');
+  const inventory=inModule&&currentPath==='/inventario';
+  const [keepScene,setKeepScene]=useState(!inModule);
   const currentDock=currentPath==='/tienda-online'&&new URLSearchParams(search).get('vista')==='pedidos'?WEB:currentPath;
   const {data,lastUpdated,refresh,refreshing,notify}=useRetail();
   const profile=data.profile, p=data.permissions;
@@ -283,6 +286,21 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     window.addEventListener('keydown',dismiss);
     return ()=>window.removeEventListener('keydown',dismiss);
   },[wide]);
+  // Prime the inventory chunks off the critical path. The first tap should animate immediately.
+  useEffect(()=>{
+    if(!foundation||inModule||navigator.connection?.saveData)return;
+    const id=setTimeout(()=>{
+      void import('../pages/Catalog').then(m=>m.CatalogPage.preloadPulso()).catch(()=>{});
+    },650);
+    return ()=>clearTimeout(id);
+  },[!!foundation,inModule]);
+  // Let the live shop recede in the same grid, then release its WebGL resources.
+  useEffect(()=>{
+    if(!inModule){setKeepScene(true);return;}
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches){setKeepScene(false);return;}
+    const id=setTimeout(()=>setKeepScene(false),420);
+    return ()=>clearTimeout(id);
+  },[inModule]);
   // Keep one sound engine and the dashboard preferences alive across module changes.
   useEffect(()=>{
     if(!inModule)return;
@@ -291,7 +309,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     setWalking(false);
     setGuide(null);
     setMode('idle');
-    window.scrollTo(0,0);
+    if(window.scrollY)window.scrollTo(0,0);
   },[inModule,pathname]);
   const metricProps={data,lastUpdated,open,cue,metric,setMetric,days,setDays,hidden,setHidden,
     onExpand:()=>page(2),onInspect:(day,index)=>show('day',['Ventas netas','Movimientos de inventario','Entregas completadas'][index],{day,index})};
@@ -303,18 +321,18 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   const product=panel?.key==='product'&&items.find(i=>i.id===panel.id);
   const stamp=lastUpdated.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santo_Domingo'});
   const loading=<div className="pl-wait" role="status">Cargando vista…</div>;
-  const dock=<nav className="pl-dock ice14" aria-label="Accesos rápidos">
+  const dock=<nav key="dock" className="pl-dock ice14" aria-label="Accesos rápidos">
     {links.map(([title,path,img])=>{
       const active=inModule&&currentDock===path;
       return <button key={title} data-cue="panel" className="pl-tool" aria-current={active?'page':undefined}
-        onClick={()=>active?window.scrollTo(0,0):open(path)}>
-        <img alt="" src={'/assets/pulso/'+img+'.webp'}/>{title}
+        onClick={()=>active&&!inventory?document.querySelector('.pf-shell .pf-page')?.scrollTo(0,0):open(path)}>
+        {foundation&&img==='box'?<Parcel open={active}/>:<img alt="" src={'/assets/pulso/'+img+'.webp'}/>}{title}
       </button>;
     })}
     <button data-cue="panel" className="pl-more" aria-current={inModule&&!links.some(([,path])=>path===currentDock)?'page':undefined} onClick={()=>show('more','Más opciones')}><LayoutGrid/>Más</button>
     {p.sell&&<><i/><button data-cue="panel" className="pl-sale" aria-label="Nueva venta" onClick={()=>open('/ventas?nuevo=1')}><Plus/><span>Nueva venta</span></button></>}
   </nav>;
-  return <div className={'pl146'+(foundation?' pf-shell':'')+(inModule?' pf-module':'')+(light?' pl-light':'')+(wide?' pl-wide':'')}
+  return <div className={'pl146'+(foundation?' pf-shell':'')+(foundation&&(inModule||tab===0)&&!wide?' pf-desk':'')+(inventory?' pf-stock':inModule?' pf-module':'')+(light?' pl-light':'')+(wide?' pl-wide':'')}
     style={{'--pl-extra':cfg.width*8+'px','--pl-tall':cfg.size*12+'px'}}
     onClickCapture={buttonCue}>
     {palette}
@@ -332,8 +350,8 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
         <button data-cue="panel" className="pl-account" aria-label="Mi cuenta" onClick={()=>show('profile','Mi cuenta')}><b>{initials}</b><ChevronDown size={16}/></button>
       </div>
     </header>
-    {inModule?<>{children}{dock}</>:tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
-      <section className="pl-floor" aria-label="Tienda principal">
+    {inModule||tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
+      {(!inModule||keepScene)&&<section className="pl-floor" aria-label="Tienda principal" inert={inModule}>
         <div className="pl-title">
           <div className="pl-wide-title"><h1>{walking?'Recorrer tienda':'Tienda principal'}</h1><button className="pl-status" title={dateTime(lastUpdated.toISOString())} disabled={refreshing} onClick={update}><MapPin/>Santo Domingo<i/>{refreshing?'Actualizando…':stamp}</button></div>
           {!walking&&<Explore controls={controls} wide={wide} choose={choose}/>}
@@ -344,9 +362,10 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
             walking={walking} spotlight={guide?.steps[guide.index].ids}/></Suspense>
           {!walking&&mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
         </div>
-      </section>
+      </section>}
       {dock}
-      <div className="pl-boards">{cfg.shop.map(k=>cards[k])}</div>
+      {(!inModule||keepScene)&&<div className="pl-boards" inert={inModule}>{cfg.shop.map(k=>cards[k])}</div>}
+      {inModule&&children}
     </div>:tab===2?<Intelligence {...metricProps} order={cfg.intel}/>:<Suspense fallback={loading}>
       <Operations cue={cue} data={data} open={open} hidden={hidden} selectedId={selectedId} setSelectedId={setSelectedId} {...orderState}/>
     </Suspense>}

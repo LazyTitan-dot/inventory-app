@@ -23,7 +23,9 @@ import './inventory-visual-v1.css';
 import './inventory-sales-glass-v2.css';
 import './apple-spacing-v2-1.css';
 
-const PulsoInventory = lazy(() => import('../pulso/Inventory'));
+const loadPulsoInventory = () => import('../pulso/Inventory');
+const PulsoInventory = lazy(loadPulsoInventory);
+CatalogPage.preloadPulso = loadPulsoInventory;
 
 function CatalogThumbnail({ product, onOpen }: { product: Product; onOpen: () => void }) {
   const source = product.images[0];
@@ -113,7 +115,8 @@ export function CatalogPage({ pulso = false }: { pulso?: boolean } = {}) {
   const { run, busy, error } = useOperation();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
+  const [classicCategory, setCategory] = useState('');
+  const category = pulso ? params.get('categoria') ?? '' : classicCategory;
   const [sort, setSort] = useState('name');
   const [scanner, setScanner] = useState(false);
   const [initialBarcode, setInitialBarcode] = useState('');
@@ -286,14 +289,14 @@ export function CatalogPage({ pulso = false }: { pulso?: boolean } = {}) {
         <Suspense fallback={<p role="status">Cargando inventario…</p>}>
           <PulsoInventory
             visible={visible}
-            categories={Array.from(new Set(rows.map(({ product }) => product.category))).sort()}
+            activeRows={activeRows}
             counts={{
               active: activeRows.length, available: availableRows.length, low_stock: positiveLowRows.length,
               out: outRows.length, low: lowRows.length, units,
               reserved: activeRows.reduce((sum, row) => sum + (row.stock?.reserved_web ?? 0), 0),
             }}
             financials={data.permissions.view_costs ? { value, revenue, potentialProfit, unpriced } : null}
-            filters={{ query, category, status, sort, setQuery, setCategory, selectStatus, setSort }}
+            filters={{ query, category, status, sort, setQuery, setSort }}
             actions={{
               scan: () => setScanner(true), exportRows, openDetail, setPhoto, setEditor, setAdjustment,
               setIdentifiers: data.features?.includes('serial_barcode_management_v1') ? setIdentifiers : undefined,

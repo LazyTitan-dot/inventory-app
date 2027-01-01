@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Modal } from '../components/ui';
+import Glide from './Glide';
 import {
-  AirVent, ArrowDownToLine, Blender, Boxes, ChartNoAxesCombined, ChevronDown, CookingPot,
-  LayoutGrid, List, Microwave, Package, Plus, Refrigerator, ScanLine, Search, SearchX,
+  AirVent, ArrowDownToLine, Blender, Boxes, ChartNoAxesCombined, CookingPot,
+  LayoutGrid, List, Microwave, Package, Plus, Refrigerator, ScanLine, Search, SearchX, SlidersHorizontal, Ellipsis,
   Smartphone, Snowflake, Tv, WashingMachine, Wind, X, ZoomIn, type LucideIcon,
 } from 'lucide-react';
 import { NavigationChevron } from '../components/NavigationChevron';
@@ -22,14 +25,12 @@ type Row = { product: Product; variant: Variant; stock?: RetailData['stocks'][nu
 
 interface InventoryProps {
   visible: Row[];
-  categories: string[];
+  activeRows: Row[];
   counts: Record<'active' | 'available' | 'low_stock' | 'out' | 'low' | 'units' | 'reserved', number>;
   financials: { value: number; revenue: number; potentialProfit: number; unpriced: number } | null;
   filters: {
     query: string; category: string; status: string; sort: string;
     setQuery: (query: string) => void;
-    setCategory: (category: string) => void;
-    selectStatus: (status: string) => void;
     setSort: (sort: string) => void;
   };
   actions: {
@@ -64,7 +65,7 @@ const compactStatuses: Record<string, string> = {
 function ProductPhoto({ product, onOpen }: { product: Product; onOpen: (product: Product) => void }) {
   const source = product.images.find((image) => parseProductImageSource(image));
   if (!source) {
-    const Icon = categoryIcons[product.category] ?? Package;
+    const Icon = Object.hasOwn(categoryIcons, product.category) ? categoryIcons[product.category]! : Package;
     return (
       <div className="pi-photo pi-placeholder" aria-label="Sin fotografía" role="img">
         <Icon aria-hidden="true" strokeWidth={1.25} />
@@ -108,8 +109,8 @@ function InventoryItem({ row, actions }: { row: Row; actions: InventoryProps['ac
         <small className="pi-sku" title={variant.sku}>{variant.sku}</small>
         {pending > 0 && <small className="pi-pending">Costo pendiente ({integer(pending)})</small>}
       </button>
-      <div className="pi-stock">
-        <span><i aria-hidden="true" />{label}</span>
+      <div className="pi-stock" title={label} aria-label={label + " · " + integer(available) + " disponibles"}>
+        <span><i aria-hidden="true" /><span>{label}</span></span>
         <strong>{integer(available)} <small>disp.</small></strong>
         <StockMeter available={available} minimum={variant.min_stock} target={variant.reorder_target} />
       </div>
@@ -154,141 +155,186 @@ function Finance({ value, revenue, potentialProfit, unpriced }: NonNullable<Inve
   );
 }
 
-export default function Inventory({ visible, categories, counts, financials, filters, actions }: InventoryProps) {
-  const { data } = useRetail();
-  const { query, category, status, sort, setQuery, setCategory, selectStatus, setSort } = filters;
-  const [list, setList] = useState(false);
-  const [financeOpen, setFinanceOpen] = useState(false);
-  const products = data.products.filter((product) => product.active).length;
-  const filtered = Boolean(query || category || status !== 'active');
-  const clear = () => {
-    setQuery('');
-    setCategory('');
-    setSort('name');
-    selectStatus('active');
-  };
+const models = new Set(['tv', 'phone', 'refrigerator', 'washing_machine', 'dryer', 'blender',
+  'small_appliance', 'air_conditioner', 'stove', 'freezer', 'dishwasher', 'microwave']);
+const art = (category: string) => '/assets/pulso/categories/' + (models.has(category) ? category : 'other') + '.webp';
 
+function Categories({ rows, onPick }: { rows: Row[]; onPick: (key: string) => void }) {
+  const totals = new Map<string, number>();
+  for (const { product } of rows) totals.set(product.category, (totals.get(product.category) ?? 0) + 1);
+  const groups = [...totals].sort(([a, x], [b, y]) => y - x || categoryName(a).localeCompare(categoryName(b), 'es'));
+  return (
+    <Glide kind="categories" label="Categorías">
+      {groups.map(([key, total]) => (
+        <button key={key} type="button" className="pi-category" data-cue="focus"
+          aria-label={categoryName(key)} aria-description={integer(total) + (total === 1 ? ' variante' : ' variantes')}
+          onClick={() => onPick(key)}>
+          <span className="pi-object"><img src={art(key)} alt="" draggable={false} /></span>
+          <span className="pi-caption"><strong>{categoryName(key)}</strong><b>{integer(total)}</b></span>
+        </button>
+      ))}
+    </Glide>
+  );
+}
+
+function Scan({ scan }: { scan: () => void }) {
+  return (
+    <button type="button" className="pi-scanner ice14 board14" aria-label="Escanear código" onClick={scan} data-cue="panel">
+      <span className="pi-barcode" aria-hidden="true"><i /><b /><i /></span>
+      <strong>Escanear código <NavigationChevron size={17} /></strong>
+    </button>
+  );
+}
+
+export default function Inventory({ visible, activeRows, counts, financials, filters, actions }: InventoryProps) {
+  const { data } = useRetail();
+  const { query, category, status, sort, setQuery, setSort } = filters;
+  const [params, setParams] = useSearchParams();
+  const [list, setList] = useState(false);
+  const [panel, setPanel] = useState<'finance' | 'filter' | 'tools' | null>(null);
+  const categories = useMemo(() => Array.from(new Set(data.products.map(p => p.category)))
+    .sort((a, b) => categoryName(a).localeCompare(categoryName(b), 'es')), [data.products]);
+  const filtered = Boolean(query || category || status !== 'active');
+  const browsing = !filtered && params.get('vista') !== 'productos' && counts.active > 1;
+  const categoryCount = new Set(activeRows.map(row => row.product.category)).size;
+  const title = category ? categoryName(category) : browsing ? 'Inventario' : 'Productos';
+  const close = () => setPanel(null);
+  function browse(key = '', state = 'active', showAll = false, push = false) {
+    const next = new URLSearchParams(params);
+    for (const name of ['categoria', 'estado', 'vista', 'variante', 'etiqueta']) next.delete(name);
+    if (key) next.set('categoria', key);
+    if (state !== 'active') next.set('estado', state);
+    if (showAll && !key && state === 'active' && counts.active > 1) next.set('vista', 'productos');
+    setParams(next, { replace: !push });
+  }
+  function home() {
+    setQuery('');
+    setSort('name');
+    browse();
+  }
+  function byStock(state: string) {
+    close();
+    setQuery('');
+    browse('', state, true, browsing);
+  }
+  const segments = groups.map(g => ({ ...g, value: counts[g.status] }));
+  const chart = (
+    <section className="pi-summary ice14 board14" aria-label="Existencias">
+      <header className="pl-head"><h2>Existencias</h2>
+        <button className="pi-all" type="button" aria-label="Todos" aria-pressed={status === 'active' && !category}
+          onClick={() => byStock('active')} data-cue="step">Todos</button>
+      </header>
+      <Ring stock total={counts.active} selectedIndex={groups.findIndex(g => g.status === status)}
+        segments={segments} onSelect={index => byStock(groups[index]!.status)} />
+      <div className="pl-inv-foot"><span>{integer(counts.units)} disponibles</span><span>{integer(counts.reserved)} reservadas</span></div>
+    </section>
+  );
+  const tools = (
+    <section className="pi-tools ice14 board14" aria-label="Gestión del inventario">
+      {data.permissions.manage_catalog && (
+        <button type="button" className="pl-save" data-cue="panel" onClick={() => { close(); actions.setEditor('new'); }}>
+          <Plus size={20} />Agregar producto
+        </button>
+      )}
+      {financials && (
+        <button type="button" data-cue="panel" aria-label="Resumen financiero del inventario" onClick={() => setPanel('finance')}>
+          <ChartNoAxesCombined />Finanzas<NavigationChevron />
+        </button>
+      )}
+      <button type="button" aria-label="Exportar" onClick={() => { close(); actions.exportRows(); }} disabled={!visible.length}>
+        <ArrowDownToLine />Exportar CSV<small>{integer(visible.length)}</small>
+      </button>
+    </section>
+  );
   return (
     <div className="pi-inventory">
-      <header className="pi-title">
-        <div>
-          <h1>Inventario</h1>
-          <p>
-            <span>{integer(products)} {products === 1 ? 'producto' : 'productos'}<span>{products === 1 ? ' activo' : ' activos'}</span></span>
-            <span>{integer(counts.units)} {counts.units === 1 ? 'disponible' : 'disponibles'}</span>
-            <span>{integer(counts.reserved)} {counts.reserved === 1 ? 'reservada' : 'reservadas'}</span>
-          </p>
-        </div>
-        <div className="pi-tools">
-          {financials && (
-            <button type="button" className="ice14" aria-label="Resumen financiero del inventario"
-              title="Resumen financiero del inventario" aria-expanded={financeOpen}
-              aria-controls={financeOpen ? 'pi-finance' : undefined}
-              data-cue={financeOpen ? 'close' : 'panel'} onClick={() => setFinanceOpen(!financeOpen)}>
-              <ChartNoAxesCombined size={18} aria-hidden="true" /><span>Finanzas</span>
+      <section className="pi-stage" aria-label="Catálogo de productos">
+        <header className="pi-title">
+          {!browsing && counts.active > 1 && (
+            <button type="button" className="pl-round" aria-label="Volver a categorías" onClick={home} data-cue="close">
+              <NavigationChevron direction="back" />
             </button>
           )}
-          <button type="button" className="ice14" aria-label="Exportar" title="Exportar resultados a CSV"
-            onClick={actions.exportRows} disabled={!visible.length}>
-            <ArrowDownToLine size={18} aria-hidden="true" /><span>Exportar</span>
-          </button>
-          <button type="button" className="ice14" aria-label="Escanear código" title="Escanear código"
-            data-cue="panel" onClick={actions.scan}>
-            <ScanLine size={19} aria-hidden="true" /><span>Escanear código</span>
-          </button>
-          {data.permissions.manage_catalog && (
-            <button type="button" className="pl-save" aria-label="Agregar producto" title="Agregar producto"
-              data-cue="panel" onClick={() => actions.setEditor('new')}>
-              <Plus size={19} aria-hidden="true" /><span>Agregar producto</span>
-            </button>
-          )}
-        </div>
-      </header>
-      {financials && financeOpen && <Finance {...financials} />}
-      <section aria-label="Catálogo de productos">
-        <div className="pi-controls ice14">
-          <div className="pi-summary" role="group" aria-label="Filtrar inventario">
-            <button type="button" className="pi-all" aria-label="Todos" aria-pressed={status === 'active'}
-              data-cue="step" onClick={() => selectStatus('active')}>
-              <Boxes size={15} aria-hidden="true" />Todos<b>{integer(counts.active)}</b>
-            </button>
-            <Ring stock total={counts.active} selectedIndex={groups.findIndex((g) => g.status === status)}
-              segments={groups.map((g) => ({ ...g, value: counts[g.status] }))}
-              onSelect={(index) => selectStatus(groups[index]!.status)} />
+          <div className="pi-heading">
+            <h1 title={title}>{title}</h1>
+            <small role="status">{browsing && <>{integer(categoryCount)} categorías · </>}
+              {integer(visible.length)} {visible.length === 1 ? 'variante' : 'variantes'}
+              {status !== 'active' && <> · {compactStatuses[status]}</>}
+            </small>
           </div>
-          <div className="pi-filters">
-            <label className="pi-search">
-              <Search size={18} aria-hidden="true" />
-              <input type="search" aria-label="Buscar por marca, modelo, SKU o código"
-                placeholder="Buscar por marca, modelo, SKU o código…" value={query}
-                onChange={(event) => setQuery(event.target.value)} />
-              <span aria-hidden="true">Buscar producto</span>
+          <button type="button" className="pi-mobile pl-round" aria-label="Escanear código" data-cue="panel" onClick={actions.scan}><ScanLine /></button>
+          <button type="button" className="pi-mobile pl-round" aria-label="Gestión y existencias" data-cue="panel" onClick={() => setPanel('tools')}><Ellipsis /></button>
+          <div className="pi-controls">
+            <label className="pi-search ice14"><Search aria-hidden="true" size={18} />
+              <input type="search" aria-label="Buscar por marca, modelo, SKU o código" placeholder="Buscar producto"
+                value={query} onChange={event => setQuery(event.target.value)} />
             </label>
-            <div className="pi-view" role="group" aria-label="Vista de inventario">
-              <button type="button" title="Vista de cuadrícula" aria-label="Vista de cuadrícula"
-                aria-pressed={!list} onClick={() => setList(false)} data-cue="step">
-                <LayoutGrid size={18} aria-hidden="true" />
+            <button type="button" className="pl-round" data-cue="panel" aria-label="Filtrar y ordenar"
+              onClick={() => setPanel('filter')}><SlidersHorizontal />{(status !== 'active' || sort !== 'name') && <i />}</button>
+            {browsing ? (
+              <button type="button" className="pi-see ice14" data-cue="panel" onClick={() => browse('', 'active', true, true)}>
+                <Boxes size={17} />Ver todo
               </button>
-              <button type="button" title="Vista de lista" aria-label="Vista de lista"
-                aria-pressed={list} onClick={() => setList(true)} data-cue="step">
-                <List size={19} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="pi-selects">
-              <label>
-                <select aria-label="Filtrar por categoría" value={category} onChange={(event) => setCategory(event.target.value)}>
-                  <option value="">Todas las categorías</option>
-                  {categories.map((item) => <option key={item} value={item}>{categoryName(item)}</option>)}
-                </select>
-                <span aria-hidden="true">{category ? categoryName(category) : 'Categoría'}</span>
-                <ChevronDown size={16} aria-hidden="true" />
-              </label>
-              <label>
-                <select aria-label="Filtrar por estado del catálogo" value={status} onChange={(event) => selectStatus(event.target.value)}>
-                  <option value="active">Productos activos</option>
-                  <option value="low">Necesitan reposición ({integer(counts.low)})</option>
-                  <option value="low_stock">Stock bajo</option>
-                  <option value="available">En stock</option>
-                  <option value="out">Sin stock</option>
-                  <option value="unpriced">Precio pendiente</option>
-                  <option value="archived">Archivados</option>
-                </select>
-                <span aria-hidden="true">{compactStatuses[status] ?? 'Activos'}</span>
-                <ChevronDown size={16} aria-hidden="true" />
-              </label>
-              <label>
-                <select aria-label="Ordenar inventario" value={sort} onChange={(event) => setSort(event.target.value)}>
-                  <option value="name">Nombre A–Z</option>
-                  <option value="stock">Menor stock</option>
-                  <option value="price">Mayor precio</option>
-                </select>
-                <span aria-hidden="true">{sort === 'name' ? 'A–Z' : sort === 'stock' ? 'Stock ↑' : 'Precio ↓'}</span>
-                <ChevronDown size={16} aria-hidden="true" />
-              </label>
-            </div>
+            ) : (
+              <button type="button" className="pl-round" data-cue="step" aria-label={list ? 'Vista de cuadrícula' : 'Vista de lista'}
+                onClick={() => setList(!list)}>{list ? <LayoutGrid /> : <List />}</button>
+            )}
+            {!browsing && (query || status !== 'active' || sort !== 'name') &&
+              <button type="button" className="pl-round" data-cue="close" aria-label="Limpiar filtros"
+                onClick={() => { setQuery(''); setSort('name'); browse(category, 'active', true); }}><X /></button>}
           </div>
+        </header>
+        <div className={'pi-stage-body' + (list ? ' pi-list' : ' pi-grid')}>
+          {browsing ? <Categories rows={activeRows} onPick={key => browse(key, 'active', false, true)} /> :
+            visible.length ? (
+              <Glide key={JSON.stringify([category, status, sort, query])} kind="products" label={title}>
+                {visible.map(row => <InventoryItem key={row.variant.id} row={row} actions={actions} />)}
+              </Glide>
+            ) : (
+              <div className="pi-empty ice14">
+                <SearchX size={32} />
+                <h2>{filtered ? 'No encontramos productos' : 'Tu inventario empieza aquí'}</h2>
+                {filtered ? <button type="button" onClick={home}>Volver al inventario</button> :
+                  data.permissions.manage_catalog && <button type="button" onClick={() => actions.setEditor('new')}>Agregar el primer producto</button>}
+              </div>
+            )}
         </div>
-        <div className="pi-meta">
-          <span role="status">{integer(visible.length)} {visible.length === 1 ? 'variante' : 'variantes'}</span>
-          {(filtered || sort !== 'name') && (
-            <button type="button" data-cue="close" onClick={clear}><X size={14} aria-hidden="true" /> Limpiar filtros</button>
-          )}
-          <span>ITBIS incluido · {taxRateLabel(data.settings.tax_rate)}</span>
-        </div>
-        {visible.length ? (
-          <div className={list ? 'pi-items pi-list' : 'pi-items pi-grid'}>
-            {visible.map((row) => <InventoryItem key={row.variant.id} row={row} actions={actions} />)}
-          </div>
-        ) : (
-          <div className="pi-empty ice14">
-            <SearchX size={32} aria-hidden="true" />
-            <h2>{filtered ? 'No encontramos productos' : 'Tu inventario empieza aquí'}</h2>
-            <p>{filtered ? 'Prueba otra búsqueda o cambia los filtros.' : data.permissions.manage_catalog
-              ? 'Agrega tu primer producto y registra sus existencias iniciales.'
-              : 'Todavía no hay productos activos.'}</p>
-          </div>
-        )}
       </section>
+      <aside className="pi-rail pl-boards" aria-label="Paneles de inventario">
+        <Scan scan={actions.scan} />{chart}{tools}
+      </aside>
+      {panel === 'tools' && <Modal title="Gestión y existencias" onClose={close} className="pi-pop"><div className="pi-stack">{chart}{tools}</div></Modal>}
+      {panel === 'finance' && financials && <Modal title="Finanzas" onClose={close} className="pi-pop"><Finance {...financials} /></Modal>}
+      {panel === 'filter' && (
+        <Modal title="Filtrar y ordenar" onClose={close} className="pi-pop">
+          <div className="pi-stack">
+            <label>Categoría
+              <select aria-label="Filtrar por categoría" value={category} onChange={event => browse(event.target.value, status, true)}>
+                <option value="">Todas las categorías</option>
+                {categories.map(item => <option key={item} value={item}>{categoryName(item)}</option>)}
+              </select>
+            </label>
+            <label>Estado
+              <select aria-label="Filtrar por estado del catálogo" value={status} onChange={event => browse(category, event.target.value, true)}>
+                <option value="active">Productos activos</option>
+                <option value="low">Necesitan reposición ({integer(counts.low)})</option>
+                <option value="low_stock">Stock bajo</option>
+                <option value="available">En stock</option>
+                <option value="out">Sin stock</option>
+                <option value="unpriced">Precio pendiente</option>
+                <option value="archived">Archivados</option>
+              </select>
+            </label>
+            <label>Orden
+              <select aria-label="Ordenar inventario" value={sort} onChange={event => { setSort(event.target.value); if (browsing) browse('', 'active', true); }}>
+                <option value="name">Nombre A–Z</option><option value="stock">Menor stock</option><option value="price">Mayor precio</option>
+              </select>
+            </label>
+            <small>Precios finales con ITBIS · {taxRateLabel(data.settings.tax_rate)}</small>
+            <button type="button" className="pl-save" onClick={close}>Ver resultados ({integer(visible.length)})</button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

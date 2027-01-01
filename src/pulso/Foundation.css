@@ -1,60 +1,205 @@
-/* Only the opt-in workspace owns a floating module dock. Home keeps the 14.6 grid. */
-.pf-shell.pf-module {
-  --pf-clearance: calc(118px + env(safe-area-inset-bottom));
-  padding-bottom: var(--pf-clearance);
+/* A single coordinate system for Tienda, Inventario and the module dock. */
+@media screen {
+  .pl146.pf-shell .pl-haze {
+    background:
+      radial-gradient(ellipse 88% 94% at 5% -21%, #205682 0%, transparent 64%),
+      radial-gradient(ellipse 59% 66% at 89% 98%, #133858, transparent 76%),
+      linear-gradient(135deg, #071f35, #07172e 59%, #080f23);
+  }
+  .pl146.pf-shell .pl-haze::before {
+    inset: -14%;
+    background:
+      radial-gradient(ellipse 41% 39% at 20% 70%, #00eace4d, transparent 89%),
+      radial-gradient(ellipse 30% 42% at 54% 7%, #079cec62, transparent 90%),
+      radial-gradient(ellipse 35% 45% at 81% 46%, #765bfe54, transparent 92%),
+      radial-gradient(ellipse 36% 25% at 58% 90%, #2275f255, transparent);
+  }
+  .pl146.pf-shell .pl-haze div {
+    inset: -20% -30%;
+    background:
+      radial-gradient(ellipse 60% 80% at 52% -9%, transparent 56%, #56edff36 65%, transparent 70%),
+      radial-gradient(ellipse 87% 74% at 64% 109%, transparent 62%, #618bff26 72%, transparent 79%),
+      radial-gradient(ellipse 60% 70% at 47% 103%, transparent 64%, #24f5dc24 74%, transparent 85%);
+    transform: rotate(-21deg);
+    mask-image: none;
+    filter: blur(18px);
+  }
+  .pf-shell .pl-haze::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: .68;
+    background: radial-gradient(ellipse 63% 104% at 22% -47%, transparent 96%, #9ef3ff26 99.8%, transparent 100%),
+      radial-gradient(ellipse 74% 77% at 86% 134%, transparent 96%, #9ba7ff35 99.8%, transparent 100%);
+    mask-image: linear-gradient(90deg,transparent,#000a 42%,#000 72%,transparent);
+  }
+  .pl146.pf-shell.pl-light .pl-haze {
+    background: linear-gradient(137deg,#eefcff,#c5e2fa 54%,#dfebfc);
+  }
+  .pl146.pf-shell.pl-light .pl-haze::before { opacity: .68; }
+  .pl146.pf-shell.pl-light .pl-haze div { filter: brightness(1.43) blur(10px); }
+  .pl146.pf-shell.pl-light .pl-haze::after { filter: brightness(1.7); }
+  .pf-shell .pl-haze i { opacity: .44; }
+  .pf-shell .pl-haze b { opacity: .035; }
+  .pf-shell.pf-desk {
+    --pad: max(19px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    padding-bottom: var(--pad);
+    overflow: clip;
+  }
+  .pf-desk > .pl-top { flex: none; }
+  .pf-desk > .pl-shop {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: 1240px;
+    width: 100%;
+    margin: auto;
+  }
+  .pf-desk .pl-shop .pl-boards { margin: 0; }
+  @media (min-width:851px) and (min-height:721px) {
+    .pf-desk .pl-shop .pl-boards { gap: clamp(8px,calc(1.92dvh - var(--pl-tall) * .45),36px); }
+  }
+  .pf-desk .pl-shop > .pl-dock { z-index: 5; position: relative; align-self: end; }
+  .pf-shell .pl-dock [aria-current="page"] {
+    color: var(--ice);
+    background-color: #55d6ff1c;
+    box-shadow: inset 0 0 0 1px #55d6ff28;
+  }
+  .pf-module .pf-page.page-content {
+    grid-area: 1/1/2/-1;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 auto 12px;
+    padding: 2px 5px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
+    background: transparent;
+  }
+  .pf-stock .pf-page, .pf-stock .pi-workspace, .pf-stock .pi-inventory { display: contents; }
+  .pf-stock .pf-page > [role=status], .pf-stock .pi-workspace > [role=status] {
+    grid-area: 1/1;
+    align-self: center;
+    justify-self: center;
+    color: var(--mist);
+  }
+  .pf-desk :is(.pl-floor,.pl-boards)[inert] { pointer-events: none; opacity: 0; }
+  .pf-desk .pl-dock button:not(:disabled), .pf-desk .pl-top button {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
-.pf-shell .pf-page {
-  min-width: 0;
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 0;
+@media screen and (max-height:690px) and (min-width:851px) {
+  .pf-shell.pf-desk { --top: 65px; --pad: max(9px,env(safe-area-inset-bottom)); }
+  .pf-desk .pl-shop > .pl-dock { padding-block: 4px; }
+  .pf-desk .pl-tool, .pf-desk .pl-more { min-height: 56px; }
+  .pf-desk .pl-tool img, .pf-desk .pl-more svg { width: 35px; height:35px; }
+  .pf-desk .pl-shop .pl-boards { gap: 8px; }
+  .pf-desk .pl-shop .board14 { padding: 9px 14px; }
 }
-.pf-shell .pf-page :focus-visible { scroll-margin-block-end: var(--pf-clearance); }
-.pf-shell.pf-module > .pl-dock {
-  position: fixed;
-  z-index: 12;
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(914px, calc(100% - var(--edge) * 2));
-  background-color: #091d30ed;
-  -webkit-backdrop-filter: blur(30px) saturate(144%);
-  backdrop-filter: blur(30px) saturate(144%);
-  box-shadow: inset 0 1px 0 #fcffff16, 0 12px 42px #000b1940;
+@media screen and (max-width:850px), screen and (max-height:600px) {
+  .pf-shell.pf-desk { --pad: max(9px,env(safe-area-inset-bottom)); }
+  .pf-shell.pf-desk .pl-shop {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) clamp(168px,calc(25dvh + var(--pl-tall)),240px) auto;
+    gap: 10px;
+  }
+  .pf-desk .pl-shop > .pl-floor { grid-area: 1/1; margin: 0; }
+  .pf-desk .pl-shop .pl-stage { flex: 1; height: auto; }
+  .pf-desk .pl-shop > .pl-dock { grid-area: 3/1; }
+  .pf-desk .pl-shop > .pl-boards {
+    grid-area: 2/1;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    gap: 10px;
+    border-radius: 20px;
+  }
+  .pf-desk .pl-shop > .pl-boards > .board14 {
+    flex: 0 0 min(94%,398px);
+    scroll-snap-align: center;
+    padding: 12px 16px;
+  }
+  .pf-desk.pf-module .pf-page.page-content { grid-area: 1/1/3/2; margin: 0; }
+  .pf-desk :is(.pl-inv-foot,.pl-map) { padding-top: 5px; }
+  .pf-desk .pl-top { margin-bottom: 10px; }
 }
-.pf-shell.pl-light.pf-module > .pl-dock { background-color: #eaf6fff0; }
-.pf-shell .pl-dock [aria-current="page"] {
-  color: var(--ice);
-  background-color: #55d6ff1c;
-  box-shadow: inset 0 0 0 1px #55d6ff28;
+@media screen and (max-height:720px) and (max-width:850px) {
+  .pf-desk .pl-top { padding-top: 6px; gap: 6px; margin-bottom: 7px; }
+  .pf-desk .pl-tabs button { height: 32px; }
+  .pf-desk .pl-shop > .pl-boards > .board14 { padding: 6px 13px; }
+  .pf-desk .pl-head h2 { font-size: 16px; }
+  .pf-desk .pl-title .pl-status { display: none; }
 }
-@media(max-width:630px) {
-  .pf-shell.pf-module { --pf-clearance: calc(94px + env(safe-area-inset-bottom)); }
-  .pf-shell.pf-module > .pl-dock { bottom: calc(8px + env(safe-area-inset-bottom)); }
+@media screen and (max-height:540px) {
+  .pf-desk .pl-top { margin-bottom: 4px; }
+
+  .pf-shell.pf-desk .pl-shop { grid-template-rows: minmax(0,1fr) 0 auto; gap: 2px; }
+  .pf-desk:not(.pf-stock,.pf-module) .pl-shop {
+    grid-template-rows: minmax(205px,1fr) 180px auto;
+    overflow-y: auto;
+  }
+  .pf-desk .pl-tool img, .pf-desk .pl-more svg { width: 26px; height: 26px; }
+  .pf-desk .pl-dock :is(.pl-tool,.pl-more) { min-height: 43px; }
+  .pf-desk .pl-shop > .pl-dock { padding-block: 3px; }
 }
-@media(prefers-reduced-motion:no-preference) {
-  .pf-shell .pf-page { animation: pf-appear .22s ease-out; }
-  @keyframes pf-appear { from { opacity: .35; } }
+/* Keep the store and its cards side by side on a phone held horizontally. */
+@media screen and (min-width:540px) and (max-height:600px) {
+  .pf-desk .pl-top { flex-wrap: nowrap; height: 50px; gap: 6px; padding: 0; margin-bottom: 4px; }
+  .pf-desk .pl-logo img { width: 93px; }
+  .pf-desk .pl-logo span { display: none; }
+  .pf-desk .pl-top .pl-tabs { position: static; transform: none; flex: 0 1 335px; order: 0; padding: 3px; }
+  .pf-desk .pl-top .pl-tabs button { height: 32px; font-size: 12px; padding: 0 4px; gap: 4px; flex: 1; }
+  .pf-desk .pl-top .pl-tools { gap: 4px; }
+  .pf-desk .pl-top .pl-round, .pf-desk .pl-top .pl-account b { width: 32px; height: 32px; }
+  .pf-shell.pf-desk .pl-shop, .pf-shell.pf-desk:not(.pf-stock,.pf-module) .pl-shop {
+    grid-template-columns: minmax(0,1fr) clamp(224px,36vw,350px);
+    grid-template-rows: minmax(0,1fr) auto;
+    column-gap: 10px;
+    overflow: visible;
+  }
+  .pf-desk .pl-shop .pl-title h1 { font-size: clamp(16px,2.4vw,23px); }
+  .pf-desk .pl-shop .pl-lens, .pf-desk .pl-shop .pl-status { display: none; }
+  .pf-desk .pl-shop .pl-explore { height: 34px; padding-inline: 9px; gap: 4px; font-size: 12px; }
+  .pf-desk .pl-shop > .pl-boards { grid-area: 1/2; scrollbar-width: none; }
+  .pf-desk .pl-shop > .pl-boards > .board14 { padding: 8px 11px; flex-basis: 96%; }
+  .pf-desk .pl-shop > .pl-dock { grid-area: 2/1/3/-1; }
+  .pf-desk.pf-module .pf-page.page-content, .pf-desk.pf-stock .pl-shop .pi-stage { grid-area: 1/1/2/-1; }
+  .pf-desk .pl-shop .pl-head h2 { font-size: 16px; }
+}
+@media screen and (min-width:540px) and (max-width:715px) and (max-height:600px) {
+  .pf-desk .pl-top .pl-tabs { flex-basis: 140px; }
+  .pf-desk .pl-top .pl-tabs button { font-size: 0; gap: 0; }
+  .pf-desk .pl-top .pl-tabs svg { width: 18px; height: 18px; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .pf-shell .pl-haze::before { animation: pf-light 18s ease-in-out alternate infinite; }
+  .pf-shell .pl-haze div { animation: pf-current 23s ease-in-out alternate infinite; }
+  @keyframes pf-light { from { transform: translate3d(-3%,1%,0); } to { transform: translate3d(6%,-4%,0) scale(1.08); } }
+  @keyframes pf-current { to { transform: translate3d(6%,10%,0) rotate(-9deg) scale(1.1); } }
+  .pf-desk .pl-shop > .pl-floor:not([inert]), .pf-desk .pl-shop > .pl-boards:not([inert]) .board14,
+  .pf-desk .pf-page.page-content { animation: pf-arrive .42s cubic-bezier(.2,.74,.23,1) backwards; }
+  .pf-desk .pl-shop .pl-floor[inert], .pf-desk .pl-shop > .pl-boards[inert] {
+    animation: pf-recede .32s cubic-bezier(.45,0,.3,1) both;
+  }
+  @keyframes pf-recede { from { opacity: 1; } to { opacity: 0; transform: translateY(12px) scale(.91); filter: blur(5px); } }
+  @keyframes pf-arrive { from { opacity: 0; transform: translateY(10px) scale(.965); } }
+  .pf-shell :is(.pl-tools,.pl-tabs,.pl-dock) button { transition: scale .24s cubic-bezier(.22,.9,.32,1.45), background-color .2s; }
+  .pf-shell :is(.pl-tools,.pl-tabs,.pl-dock) button:active { scale: .91; transition-duration: .08s; }
 }
 @media print {
-  .pf-shell > :is(.pl-top,.pl-haze,.pl-dock) { display: none !important; }
-  .pf-shell.pf-module { padding: 0; }
+  .pf-shell > :is(.pl-top,.pl-haze), .pf-shell .pl-shop > .pl-dock { display:none !important; }
+  .pf-shell.pf-desk, .pf-desk .pl-shop, .pf-desk .pf-page { display:block; height:auto; padding:0; overflow:visible; }
 }
-
-/* Keep the sky continuous around modules with their own work surfaces. */
-.pf-shell .pf-page.page-content { background: transparent; min-height: 0; }
-.pf-shell.pf-module::after {
-  content: '';
-  position: fixed;
-  inset: auto 0 0;
-  height: var(--pf-clearance);
-  background: linear-gradient(transparent, #06111f9c);
-  pointer-events: none;
-  z-index: 11;
-}
-.pf-shell.pf-module.pl-light::after { background: linear-gradient(transparent, #cfdfedb8); }
-@media print { .pf-shell.pf-module::after { display: none; } }
-
 /* A shared search surface follows the workspace theme, including from the dock. */
 @media screen {
   .pf-shell > .modal:has(.sl-command-search) {

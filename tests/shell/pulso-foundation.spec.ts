@@ -190,3 +190,53 @@ test.describe('signed-out deep link', () => {
     await expect(page.getByRole('button', { name: 'En stock', exact: true, pressed: true })).toBeVisible();
   });
 });
+
+test('the same dock opens 3D categories and two-row pages without moving the document', async ({ page, role }) => {
+  const data = retailFixture(role);
+  const original = data.products[0]!;
+  const phone = { ...original, id: original.id.slice(0, -1) + '8', model: 'Teléfono de prueba', category: 'phone' };
+  data.products.push(phone);
+  data.variants = Array.from({ length: 13 }, (_, i) => ({
+    ...data.variants[0]!, id: original.id.slice(0, -3) + String(201 + i),
+    product_id: i === 12 ? phone.id : original.id, sku: 'PRUEBA-' + (100 + i),
+  }));
+  data.stocks = data.variants.map(v => ({ ...data.stocks[0]!, variant_id: v.id }));
+  await page.route(rpc + 'retail_bootstrap', route => route.fulfill({ headers, json: data }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/pulso');
+  const dock = page.locator('.pl-dock');
+  await expect(dock).toBeVisible();
+  const node = await dock.elementHandle();
+  const bounds = await dock.boundingBox();
+  await dock.getByRole('button', { name: 'Inventario', exact: true }).click();
+  const tile = page.getByRole('button', { name: 'Neveras', exact: true });
+  await expect(tile).toBeVisible();
+  await expect(tile.locator('img')).toHaveAttribute('src', '/assets/pulso/categories/refrigerator.webp');
+  await expect(dock.locator('.pl-parcel')).toHaveAttribute('data-open', 'true');
+  expect(await node!.evaluate(el => el.isConnected)).toBe(true);
+  expect(await dock.boundingBox()).toEqual(bounds);
+  await tile.click();
+  await expect(page).toHaveURL(inventory + '?categoria=refrigerator');
+  const items = page.locator('.pi-item');
+  await expect(items).toHaveCount(12);
+  const slide = page.locator('.pi-slide').first();
+  await expect(slide.locator('.pi-item')).toHaveCount(8);
+  expect(await slide.evaluate(el => new Set(Array.from(el.children).map(c => (c as HTMLElement).offsetTop)).size)).toBe(2);
+  await page.getByRole('button', { name: 'Página siguiente' }).click();
+  await expect(items.last()).toBeInViewport();
+  await page.locator('.pi-track').press('ArrowLeft');
+  await expect(items.first()).toBeInViewport();
+  await page.reload();
+  await expect(items).toHaveCount(12);
+  for (const width of [1440, 1024, 430, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
+    await expect(page.locator('.pl-dock')).toBeInViewport({ ratio: .99 });
+    await expect(page.locator('.pi-pagination')).toBeInViewport({ ratio: .99 });
+    expect(await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
+  }
+  await page.getByRole('button', { name: 'Volver a categorías' }).click();
+  await expect(tile).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Escanear código', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Gestión y existencias' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Agregar producto' })).toBeVisible();
+});
