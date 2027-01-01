@@ -184,7 +184,11 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   const stopGuide=useCallback(()=>setGuide(null),[]);
   const [localLight,setLocalLight]=useState(()=>read('pulso-light',false)===true);
   const light=foundation?.light??localLight, setLight=foundation?.setLight??setLocalLight;
-  const [sound,setSound]=useState(false);
+  const soundKey='pulso-sound-146-'+profile.id;
+  const [sound,setSound]=useState(()=>read(soundKey,true)!==false);
+  // Keep the pin-selection callback stable so muting never recreates the map.
+  const soundEnabled=useRef(sound);
+  useEffect(()=>{soundEnabled.current=sound;},[sound]);
   const audio=useRef(null), controls=useRef(null);
   const [metric,setMetric]=useState(0), [days,setDays]=useState(7), [hidden,setHidden]=useState(false);
   const items=useMemo(()=>storeItems(data),[data]);
@@ -218,7 +222,23 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   }
   function select(id){setSelectedId(id);page(1);}
   function update(){refresh().catch(()=>notify('No se pudieron actualizar los datos.'));}
-  const cue=useCallback((tag,pan)=>audio.current?.play(tag,pan),[]);
+  const startSound=useCallback((tag,pan)=>{
+    const failed=()=>{
+      audio.current?.dispose();
+      audio.current=null;
+      setSound(false);
+      notify('El navegador no pudo activar el sonido.');
+    };
+    try{
+      audio.current??=createPulsoSounds(failed);
+      audio.current.enable(tag,pan);
+    }catch{failed();}
+  },[notify]);
+  const cue=useCallback((tag,pan)=>{
+    if(!soundEnabled.current)return;
+    if(audio.current)audio.current.play(tag,pan);
+    else startSound(tag,pan);
+  },[startSound]);
   function endWide(){
     setWalking(false);
     setWide(false);
@@ -245,18 +265,10 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     if(key==='tour')visit(guideSteps(data,items,pending,lastUpdated),0);
   }
   function toggleSound(){
-    if(sound){audio.current?.mute();setSound(false);return;}
-    const failed=()=>{
-      audio.current?.dispose();
-      audio.current=null;
-      setSound(false);
-      notify('El navegador no pudo activar el sonido.');
-    };
-    try{
-      audio.current??=createPulsoSounds(failed);
-      setSound(true);
-      audio.current.enable();
-    }catch{failed();}
+    save(soundKey,!sound);
+    setSound(!sound);
+    if(sound)audio.current?.mute();
+    else startSound('arrival');
   }
   function buttonCue(e){
     if(!sound)return;

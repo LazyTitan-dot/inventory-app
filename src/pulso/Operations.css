@@ -2,7 +2,7 @@
 .pl146 .po-main{
  --po-ink:#f4faff;--po-note:#bdcfdf;--po-link:#85ecff;--po-well:#b8e2ff0e;--po-rule:#cff2ff1d;
  display:grid;grid-template-columns:minmax(0,1fr) clamp(324px,26.4vw,470px);
- height:100%;min-height:0;gap:clamp(16px,1.8vw,36px);color:var(--po-ink);
+ min-height:0;gap:clamp(16px,1.8vw,36px);color:var(--po-ink);
  font-family:var(--ui146);font-size:14px;letter-spacing:-.012em;line-height:1.36;
 }
 .pl146.pl-light .po-main{--po-ink:#0b2639;--po-note:#475f74;--po-link:#006575;--po-rule:#15395124;--po-well:#167d9b0b}
@@ -48,7 +48,7 @@
 .pl146 .po-located{right:var(--po-edge);pointer-events:none;font-size:13px}
 .pl146 .po-filter{left:50%;transform:translateX(-50%);padding:4px;gap:1px;width:max-content;max-width:calc(100% - 2 * var(--po-edge))}
 .pl146 .po-filter button{min-height:38px;padding:0 clamp(10px,1.1vw,20px);border-radius:28px;white-space:nowrap;color:#d4e7f8;font-size:13px}
-.pl146 .po-filter button[aria-pressed=true]{border:0}
+.pl146 .po-filter button[aria-pressed=true]{border:0;font-weight:530;-webkit-text-stroke:.25px currentColor}
 .pl146 .po-loading{display:grid;place-items:center;width:100%;height:100%;padding:22%;text-align:center}
 .pl146 .po-about{position:absolute;top:92px;left:var(--po-edge);max-width:min(344px,calc(100% - 2 * var(--po-edge)));max-height:calc(100% - 167px);border:1px solid #cbf1ff55;box-shadow:0 6px 24px #061325aa;background:#0d2338f7;z-index:4;padding:18px;line-height:1.56;font-size:13px;overflow:auto;border-radius:16px}
 .pl146 .po-about p{margin:6px 0 12px;color:#deecfa}
@@ -118,6 +118,14 @@
  .pl146 .po-filter button{padding:0 3px;font-size:10.5px}
  .pl146 .po-tools>button,.pl146 .po-tools>div button{width:33px}
  .pl146 .po-city .po-mode,.pl146 .po-city .po-located{padding:0 8px;font-size:11px}
+}
+/* The viewport determines the map height. Only the order panes scroll. */
+@media(min-width:851px){
+ .pl146 .po-main{
+  height:clamp(380px,99.4svh - var(--top) - env(safe-area-inset-top) - max(26px,env(safe-area-inset-bottom)),1110px);
+  grid-template-rows:minmax(0,1fr);
+ }
+ .pl146 .po-side .ice14,.pl146 .po-rows{overscroll-behavior-y:contain}
 }
 @media(max-width:1100px){
  .pl146 .po-main{grid-template-columns:minmax(0,1fr) 300px}

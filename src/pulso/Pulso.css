@@ -198,7 +198,6 @@ html body .app-layout[data-pulso]{display:block;margin:0;padding:0;min-height:10
 @media(max-width:460px){.pl146.pl-wide h1{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.pl146 .pl-tool img{transition:none}}
 @media(min-width:851px){
- .pl146 .po-main{height:clamp(646px,99.4svh - var(--top) - 26px,1110px)}
  .pl146 .pl-boards{max-height:none;margin-bottom:min(max(0px,var(--pl-tall)*-3),max(0px,100svh - 750px))}
 }
 @media(max-width:375px){

@@ -5,6 +5,7 @@ test('Pulso rail retains accessible navigation and search focus, including after
   await page.goto('/');
   const rail = page.getByRole('navigation', {name:'Navegación principal'});
   const links = rail.getByRole('link');
+  await expect(links.first()).toBeVisible();
   const names = await links.allTextContents();
   const collapse = page.getByRole('button', {name:'Contraer navegación'});
   await collapse.press('Enter');
@@ -122,26 +123,33 @@ test.describe('Pulso 14.6 sounds', () => {
         if (width === 390) await button.tap();
         else await button.click();
       };
-      await page.goto('/?panel=pulso');
-      await press('Tienda');
+      await page.goto(width === 390 ? '/pulso' : '/?panel=pulso');
+      await expect(page.getByRole('button', { name: 'Silenciar', pressed: true })).toBeVisible();
       expect(await frames()).toEqual([]);
+      await press('Tienda');
+      expect(await frames()).toEqual([26881]);
+      await press('Silenciar');
       await press('Activar sonido');
       await expect(page.getByRole('button', { name: 'Silenciar', pressed: true })).toBeVisible();
       // 14.6 arrival = 1.86 s + 0.29 s of reflections. No generic click underneath.
-      expect(await frames()).toEqual([68800]);
+      expect(await frames()).toEqual([26881, 68800]);
       await press('Explorar');
       await press('Ver en RA');
       await press('Cerrar');
       await press('Operaciones');
       await press('Inteligencia');
       await press('Tienda');
-      const sequence = [68800, 7680, 26881, 12960, 40000, 45121, 26881];
+      const sequence = [26881, 68800, 7680, 26881, 12960, 40000, 45121, 26881];
       expect(await frames()).toEqual(sequence);
       await press('Silenciar');
       await press('Operaciones');
       expect(await frames()).toEqual(sequence);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Activar sonido', pressed: false })).toBeVisible();
+      await press('Tienda');
+      expect(await frames()).toEqual([]);
       await press('Activar sonido');
-      expect(await frames()).toEqual([...sequence, 68800]);
+      expect(await frames()).toEqual([68800]);
     });
   }
 });
@@ -176,6 +184,52 @@ test('Explorar is a four-action disclosure, and inventory hover works in both di
   await expect(label).toHaveClass(/selected/);
 });
 
+test('Operaciones keeps its map and filters in place between empty results and a long history', async ({ page }) => {
+  test.setTimeout(150000);
+  const orders = Array.from({ length: 22 }, (_, i) => ({
+    id: `${String(i + 1).padStart(8, '0')}-cb69-49d9-a747-cb027af86776`,
+    status: 'cancelled', created_at: new Date(Date.UTC(2026, 11, 22 - i)).toISOString(),
+    customer_name: `Cliente de prueba ${i + 1}`, total_minor: 10000, items: [],
+  }));
+  await page.route(ordersRpc, route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: orders,
+  }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1880, height: 970 });
+  await page.goto('/pulso');
+  await page.getByRole('button', { name: 'Operaciones', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ver historial (22)' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const filters = page.getByRole('group', { name: 'Filtrar operaciones' });
+  const layout = () => page.locator('.po-map').evaluate(map => {
+    const { x, y, width, height } = map.getBoundingClientRect();
+    const bar = map.querySelector('.po-filter')!.getBoundingClientRect();
+    const buttons = Array.from(map.querySelectorAll('.po-filter button'), el => el.getBoundingClientRect().x);
+    return { x, y, width, height, filterX: bar.x, filterY: bar.y, buttons, scrollY: window.scrollY };
+  });
+  for (const width of [1880, 390]) {
+    if (width === 390) await page.setViewportSize({ width, height: 844 });
+    const before = await layout();
+    for (const name of ['Pendientes', 'Reservados', 'En ruta', 'Historial', 'Activos']) {
+      const button = filters.getByRole('button', { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      if (width === 1880) {
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(970);
+      }
+      if (name === 'Historial' && width === 1880) {
+        const rows = page.locator('.po-rows button');
+        await expect(rows).toHaveCount(orders.length);
+        await rows.last().click();
+        await expect(page.locator('.po-detail')).toContainText('Cliente de prueba 22');
+      }
+      expect(await layout(), `${name} at ${width}px`).toEqual(before);
+    }
+  }
+});
+
 for (const width of [390,1440]) {
   test('Pulso estimates an address from another pin for the same building, with an adjustable store at '+width,async({page})=>{
     await page.setViewportSize({width,height:860});
@@ -199,6 +253,11 @@ for (const width of [390,1440]) {
     await expect(tag).toContainText('Julieta Morales');
     await expect(page.locator('.po-address')).toContainText('Ubicación estimada');
     await expect(page.locator('.po-located')).toHaveText('1 de 1 en mapa');
+    const canvas = await page.locator('.po-canvas').elementHandle();
+    await button('Silenciar').click();
+    await button('Activar sonido').click();
+    await expect(tag).toBeVisible();
+    expect(await canvas!.evaluate(el => el.isConnected)).toBe(true);
     await store.click();
     await expect(page.locator('.po-store-card')).toContainText('Viriato Fiallo 18');
     await button('Ajustar ubicación').click();

@@ -97,8 +97,8 @@ function resonance14(c,kind){
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
-// One audio graph per mounted Pulso. Construct it on the sound button's
-// user gesture, including on Safari, and never start a sound on page load.
+// Create one graph on the first user gesture, including on Safari.
+// Play that control's own cue and stay silent on page load.
 export function createPulsoSounds(onError) {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
   const c = new Audio();
@@ -175,9 +175,9 @@ export function createPulsoSounds(onError) {
     } catch { failure(); }
   }
 
-  function enable() {
+  function enable(tag, pan) {
     enabled = true;
-    play('arrival');
+    play(tag, pan);
   }
 
   function dispose() {

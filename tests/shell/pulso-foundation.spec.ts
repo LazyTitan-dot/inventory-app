@@ -32,7 +32,7 @@ test('admin keeps sound and theme across Pulso routes without changing the class
   await page.goto('/pulso');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const shell = page.locator('[data-foundation] .pf-shell');
-  await button('Activar sonido').click();
+  await expect(button('Silenciar')).toHaveAttribute('aria-pressed', 'true');
   await button('Mi cuenta').click();
   await button('Usar tema claro').click();
   await expect(shell).toHaveClass(/pl-light/);
@@ -223,8 +223,10 @@ test('the same dock opens 3D categories and two-row pages without moving the doc
   await expect(slide.locator('.pi-item')).toHaveCount(8);
   expect(await slide.evaluate(el => new Set(Array.from(el.children).map(c => (c as HTMLElement).offsetTop)).size)).toBe(2);
   await page.getByRole('button', { name: 'Página siguiente' }).click();
+  await expect(page.locator('.pi-pagination')).toContainText('Página 2 de 2');
   await expect(items.last()).toBeInViewport();
   await page.locator('.pi-track').press('ArrowLeft');
+  await expect(page.locator('.pi-pagination')).toContainText('Página 1 de 2');
   await expect(items.first()).toBeInViewport();
   await page.reload();
   await expect(items).toHaveCount(12);
