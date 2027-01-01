@@ -340,8 +340,36 @@ function ringSlice(from, to) {
     'L' + at(to, 63) + 'A63,39.06 0 ' + flag + ' 0 ' + at(from, 63) + 'Z';
 }
 
-export function Ring({ segments, total, onSelect, cue, unit = 'uds.' }) {
-  const [active, setActive] = useState(null);
+export function Ring({ segments, total, onSelect, stock = false }) {
+  const [hovered, setHovered] = useState(null);
+  const [focused, setFocused] = useState(null);
+  const active = hovered ?? focused;
+  const interaction = (index) => ({
+    onPointerEnter: () => setHovered(index),
+    onPointerLeave: () => setHovered(null),
+    onPointerCancel: () => setHovered(null),
+    onFocus: () => { setHovered(null); setFocused(index); },
+    onBlur: () => setFocused(null),
+    onClick: () => onSelect(index),
+  });
+  return <div className={stock ? 'pl-level' : 'inSplit'}>
+    <div className={stock ? 'pl-pie' : 'inRings'}>
+      <Donut segments={segments} total={total} active={active} stock={stock} interaction={interaction} onSelect={onSelect} />
+    </div>
+    <div className={stock ? 'pl-legend' : 'inLegend'}>
+      {!segments.length && <span className="inHint">Sin existencias disponibles</span>}
+      {segments.map(({ label, color, value }, i) =>
+        <button type="button" key={label} className={i === active ? 'selected' : undefined}
+          data-cue={stock ? 'shop' : undefined} title={stock ? undefined : label} {...interaction(i)}>
+          <i style={{ background: color }} />
+          {stock ? <>{label}<b>{integer(value)}</b></> :
+            <><span>{label}</span><strong>{integer(value)}</strong><ChevronRight className="i" /></>}
+        </button>)}
+    </div>
+  </div>;
+}
+
+function Donut({ segments, total, active, stock, interaction, onSelect }) {
   const shine = useId(), shade = useId();
   const slices = segments.map(({ value, color, label }, i) => {
     const start = segments.slice(0, i).reduce((sum, s) => sum + s.value, 0) / (total || 1) * Math.PI * 2;
@@ -349,7 +377,9 @@ export function Ring({ segments, total, onSelect, cue, unit = 'uds.' }) {
     const gap = Math.min(.013, width / 8);
     return { index: i, label, value, color, path: ringSlice(start + gap, start + width - gap) };
   }).filter((slice) => slice.value > 0);
-  const selected = segments[active];
+  // Tienda keeps the overall count visible. Inteligencia drills into units by category.
+  const selected = stock ? null : segments[active];
+  const unit = stock ? (total === 1 ? 'variante' : 'variantes') : 'uds.';
   const amount = selected?.value ?? total;
   return <div className="pl-ring">
     <svg viewBox="0 0 200 154" width="200" height="154" aria-label={'Total · ' + total + ' ' + unit}>
@@ -364,19 +394,23 @@ export function Ring({ segments, total, onSelect, cue, unit = 'uds.' }) {
         </linearGradient>
       </defs>
       {!slices.length && <ellipse cx="100" cy="68" rx="78" ry="49" fill="none" stroke="#7eacc434" strokeWidth="17" />}
-      {slices.map(({ path, index, color, label, value }) => <g key={label} className={'pl-wedge' + (index === active ? ' selected' : '')}
-        fill={color} data-cue={cue} tabIndex={0} role="button" aria-label={label + ' · ' + integer(value)}
-        onFocus={() => setActive(index)} onBlur={() => setActive(null)}
-        onPointerEnter={() => setActive(index)} onPointerLeave={() => setActive(null)}
-        onClick={() => onSelect?.(index)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect?.(index); } }}>
+      {slices.map(({ path, index, color, label, value }) => <g key={label}
+        className={'pl-wedge' + (index === active ? ' selected' : segments[active]?.value ? ' dimmed' : '')}
+        fill={color} data-cue={stock ? 'panel' : undefined} tabIndex={0} role="button" aria-label={label + ' · ' + integer(value)}
+        {...interaction(index)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(index); } }}>
         <title>{label + ' · ' + integer(value)}</title>
-        <g transform="translate(0 16)">
-          {Array.from({ length: 9 }, (_, i) => <path key={i} d={path} transform={'translate(0 ' + (-2 * i) + ')'} />)}
-          <path d={path} fill={'url(#' + shade + ')'} />
+        {/* Keep the hit area stationary as the polished face lifts, including at its lower edge. */}
+        <path d={path} fill="transparent" />
+        <path d={path} fill="transparent" transform="translate(0 16)" />
+        <g className="pl-slice">
+          <g transform="translate(0 16)">
+            {Array.from({ length: 9 }, (_, i) => <path key={i} d={path} transform={'translate(0 ' + (-2 * i) + ')'} />)}
+            <path d={path} fill={'url(#' + shade + ')'} />
+          </g>
+          <path d={path} stroke="#dbfbff88" strokeWidth=".8" />
+          <path d={path} fill={'url(#' + shine + ')'} />
         </g>
-        <path d={path} stroke="#dbfbff88" strokeWidth=".8" />
-        <path d={path} fill={'url(#' + shine + ')'} />
       </g>)}
     </svg>
     <span className="inQuantity"><strong style={{ fontSize: integer(amount).length > 4 ? '1rem' : undefined }}>{integer(amount)}</strong>
@@ -418,15 +452,7 @@ function Holdings({ data, hidden, open }) {
       <button type="button" key={variant.id} onClick={() => open('/inventario?variante=' + encodeURIComponent(variant.id))}>
         <span>{product.brand} {product.model} · {variant.name}</span><strong>{integer(available)}</strong><ChevronRight className="i" />
       </button>)}</div> :
-      <div className="inSplit">
-        <div className="inRings"><Ring total={total} segments={segments} onSelect={show} /></div>
-        <div className="inLegend">
-          {segments.length === 0 && <span className="inHint">Sin existencias disponibles</span>}
-          {segments.map(({ label, color, value }, i) => <button type="button" key={label} onClick={() => show(i)} title={label}>
-            <i style={{ background: color }} /><span>{label}</span><strong>{integer(value)}</strong><ChevronRight className="i" />
-          </button>)}
-        </div>
-      </div>}
+      <Ring total={total} segments={segments} onSelect={show} />}
     <div className="inValue">
       {focused || value == null ? <><span className="inHint">Unidades disponibles</span><strong>{integer(focused?.value ?? total)}</strong></> :
         <><span className="inHint">Valor a precio de venta</span><Price amount={value} hidden={hidden} /></>}

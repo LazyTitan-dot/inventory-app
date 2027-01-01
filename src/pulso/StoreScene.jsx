@@ -1,3 +1,4 @@
+import { StoreWalk } from './StoreWalk'
 import { categoryName } from '../lib/format'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -84,8 +85,9 @@ async function fetchAsset(file,signal){
   if(!res.ok) throw new Error('No se pudo cargar la maqueta')
   return res
 }
-async function geometry(signal){
-  const blocks=await Promise.all(Array.from({length:parts},(_,i)=>fetchAsset('store-146-'+i+'.bin',signal).then(r=>r.arrayBuffer())))
+async function geometry(signal,interior=false){
+  const files=interior?['interior-146.bin']:Array.from({length:parts},(_,i)=>'store-146-'+i+'.bin')
+  const blocks=await Promise.all(files.map(file=>fetchAsset(file,signal).then(r=>r.arrayBuffer())))
   const stream=new Blob(blocks).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Response(stream).arrayBuffer()
 }
@@ -145,20 +147,12 @@ const parcels={
   12:[.99,1.48,.94,1.33],15:[.94,.75,.66,2.18],16:[1.65,.96,.67,2.18]
 }
 function packageLabel(p){return clip(String(p.brand || categoryName(p.category)),12)}
-function stage(T,canvas,model){
-  const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.02,50)
-  const V=T.Vector3, box=new T.Box3().setFromObject(model,true),size=box.getSize(new V())
-  const group=new T.Group()
-  model.position.sub(box.getCenter(new V()))
-  group.add(model);scene.add(group);group.scale.setScalar(10/size.length())
-  size.multiplyScalar(group.scale.x)
-  group.updateMatrixWorld(true)
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-  renderer.setClearColor(0,0)
+// The WebGL shop and Quick Look export share every SKU, package and stock plate.
+function configureShop(T,model,renderer){
   const labels=document.createElement('canvas');labels.width=1536;labels.height=896
   const tex=new T.CanvasTexture(labels)
   tex.colorSpace=T.SRGBColorSpace;tex.flipY=false
-  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+  tex.anisotropy=renderer?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1
   const bins=[],cards=[],plain=new Map()
   model.traverse(o=>{
     const tag=/^(Sku|Labels)(\d+)$/.exec(o.name)
@@ -170,6 +164,10 @@ function stage(T,canvas,model){
     if(!o.isMesh)return
     const m=o.material
     const label=m.name==='Stock',brand=m.name==='Brand'
+    if(!renderer){
+      if(label){m.map=tex;m.emissiveMap=tex}
+      return
+    }
     if(label||brand||m.name==='TV Panel'||m.name.startsWith('Tech Panel ')){
       if(!plain.has(m)){
         const mat=new T.MeshBasicMaterial({map:label?tex:m.map,toneMapped:false,transparent:brand,depthWrite:!brand,alphaTest:brand ? .022 : 0,side:m.side})
@@ -183,11 +181,8 @@ function stage(T,canvas,model){
     }
     if(o.material.map)o.material.map.anisotropy=tex.anisotropy
   })
-  studio(T,scene,renderer,model)
   const packages=new Map()
-  const ray=new T.Raycaster()
-  let lastW,lastH
-  return {
+  return {bins,cards,packages,
     stock({slots,tags,packed}){
       paint(labels,tags);tex.needsUpdate=true
       slots.forEach((p,i)=>{
@@ -220,15 +215,79 @@ function stage(T,canvas,model){
         if(packages.has(i))packages.get(i).visible=packed.has(i)
         cards[i].visible=!!p
       })
-      renderer.shadowMap.needsUpdate=true
+      if(renderer)renderer.shadowMap.needsUpdate=true
+    }
+  }
+}
+
+export async function createTableSnapshot(items,signal){
+  const [T,{GLTFLoader},{USDZExporter},raw]=await Promise.all([
+    import('three'),import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/exporters/USDZExporter.js'),geometry(signal)
+  ])
+  signal.throwIfAborted()
+  const {scene:model}=await new GLTFLoader().parseAsync(raw,assetRoot)
+  try{
+    signal.throwIfAborted()
+    const bounds=new T.Box3().setFromObject(model,true)
+    const center=bounds.getCenter(new T.Vector3())
+    const scale=.42/bounds.getSize(new T.Vector3()).x
+    model.scale.setScalar(scale)
+    model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
+    configureShop(T,model).stock(layout(items))
+    const scene=new T.Scene()
+    scene.add(model)
+    scene.updateMatrixWorld(true)
+    const bytes=await new USDZExporter().parseAsync(scene,{quickLookCompatible:true,maxTextureSize:1536})
+    return new Blob([bytes],{type:'model/vnd.usdz+zip'})
+  }finally{release(model)}
+}
+
+function stage(T,canvas,model){
+  const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.02,50)
+  const V=T.Vector3, box=new T.Box3().setFromObject(model,true),size=box.getSize(new V())
+  const group=new T.Group()
+  model.position.sub(box.getCenter(new V()))
+  group.add(model);scene.add(group);group.scale.setScalar(10/size.length())
+  size.multiplyScalar(group.scale.x)
+  group.updateMatrixWorld(true)
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+  renderer.setClearColor(0,0)
+  const {stock,bins,cards,packages}=configureShop(T,model,renderer)
+  studio(T,scene,renderer,model)
+  const ray=new T.Raycaster()
+  const visit=new T.PerspectiveCamera(57,1,.013,90)
+  let lastW,lastH,activeCamera=camera,room
+  return {
+    stock,
+    room(interior){
+      room=interior
+      room.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
+      model.add(room)
     },
-    draw({yaw,pitch,z,index,blend},w,h){
+    draw({yaw,pitch,z,index,blend},w,h,pose){
       if(lastW!==w || lastH!==h){
         lastW=w;lastH=h
         renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1,Math.sqrt(1900000/(w*h))))
         renderer.setSize(w,h,false)
       }
       const aspect=w/h
+      if(room)room.visible=!!pose
+      if(pose){
+        const {x,y,z,yaw,pitch}=pose
+        activeCamera=visit
+        visit.aspect=aspect
+        visit.fov=Math.max(57,Math.atan(Math.tan(39*Math.PI/180)/aspect)*360/Math.PI)
+        visit.position.copy(model.localToWorld(new V(x,y,z)))
+        visit.lookAt(visit.position.clone().add(new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))))
+        visit.updateProjectionMatrix()
+        renderer.render(scene,visit)
+        return i=>{
+          const v=model.localToWorld(new V(...anchors[i])).project(visit)
+          return v.z>1||v.z< -1?[-1,-1]:[(1+v.x)*w/2,(1-v.y)*h/2]
+        }
+      }
+      activeCamera=camera
       const f=new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
       const right=new V(Math.cos(yaw),0,-Math.sin(yaw)), up=new V().crossVectors(f,right)
       const extent=a=>(size.x*Math.abs(a.x)+size.y*Math.abs(a.y)+size.z*Math.abs(a.z))*.5
@@ -248,8 +307,16 @@ function stage(T,canvas,model){
         return [(1+v.x)*w/2,(1-v.y)*h/2]
       }
     },
+    floor(x,y){
+      ray.setFromCamera({x:x*2-1,y:1-y*2},activeCamera)
+      const normal=new V(0,1,0)
+      const hit=ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(normal,model.localToWorld(new V(0,.52,0))),new V())
+      if(!hit)return null
+      const local=model.worldToLocal(hit)
+      return [local.x,local.z]
+    },
     pick(x,y){
-      ray.setFromCamera({x:x*2-1,y:1-y*2},camera)
+      ray.setFromCamera({x:x*2-1,y:1-y*2},activeCamera)
       const hits=ray.intersectObjects([...cards,...bins,...packages.values()].filter(n=>n.visible),true)
       return hits[0]?.object.userData.slot
     },
@@ -260,13 +327,49 @@ function stage(T,canvas,model){
 
 // The camera runs only while moving or when the scene/data change. The layered
 // fallback uses the exact same stock labels, selection and camera transitions.
+const zones=[['General',[]],['Hogar',[13,14,12,2]],['TV',[3,0,7]],['Cocina',[4,10,11,17]],['Móviles',[1,5,6,8,9]],['Escritorio',[15,16]]]
 function controller(host,canvas,poster,pins,initial,events){
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const lifetime=new AbortController()
   const {signal}=lifetime
   const home={yaw:15.5*Math.PI/180,pitch:Math.PI/6,z:1.085,index:-1}
   let plan=initial,view={...home},gl=null,anim=null,frame=0,mode='idle',last=0,stopAt=0,step=-1
+  let walker=null,walking=false,zone=0,roomRequested=false
   const touches=new Map()
+  async function enter(){
+    if(!walking||!gl||walker||signal.aborted)return
+    walker=StoreWalk({canvas,redraw:draw,calm:motion.matches})
+    walker.jump(zone);events.current.setImmersive(true)
+    draw()
+    if(roomRequested)return
+    roomRequested=true
+    try{
+      const [{GLTFLoader},raw]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),geometry(signal,true)])
+      if(signal.aborted)return
+      const {scene}=await new GLTFLoader().parseAsync(raw,assetRoot)
+      if(signal.aborted||!gl){release(scene);return}
+      gl.room(scene);draw()
+    }catch{roomRequested=false} // The main shelves still work without the rear wall.
+  }
+  function jump(i){
+    zone=i
+    if(walker)walker.jump(i)
+    else focus(zones[i][1].find(slot=>plan.slots[slot])??zones[i][1][0]??-1)
+    canvas.focus({preventScroll:true})
+  }
+  function setWalk(active){
+    if(active===walking)return
+    walking=active
+    reset()
+    if(active){
+      zone=0;last=0
+      canvas.focus({preventScroll:true})
+      void enter()
+    }else{
+      walker?.dispose();walker=null
+      events.current.setImmersive(false)
+    }
+  }
   let moved=false,gap=0,nextStep=0
   function draw(){
     if(!frame && !signal.aborted)frame=requestAnimationFrame(tick)
@@ -302,7 +405,7 @@ function controller(host,canvas,poster,pins,initial,events){
       }
       return
     }
-    if(!plan.slots.some(Boolean) && (next==='walk'||!gl))return
+    if(!plan.slots.some(Boolean) && !gl)return
     changeMode(next);step=-1;stopAt=0;last=0
     if(next==='orbit')move({...home,z:.99})
     draw()
@@ -347,7 +450,7 @@ function controller(host,canvas,poster,pins,initial,events){
     frame=0
     const w=host.clientWidth,h=host.clientHeight
     if(!w||!h||signal.aborted||document.hidden)return
-    if((mode==='walk'||(mode==='orbit'&&!gl))&&now>=stopAt){
+    if(mode==='orbit'&&!gl&&now>=stopAt){
       const aisle=[13,14,2,12,3,0,7,11,4,17,10,16,15,9,8,6,5,1].filter(i=>plan.slots[i])
       if(!aisle.length || ++step>=aisle.length)reset()
       else{focus(aisle[step]);stopAt=now+3200}
@@ -360,19 +463,22 @@ function controller(host,canvas,poster,pins,initial,events){
       view.blend={from:anim.from.index,to:anim.to.index,ease}
       if(t===1){anim=null;delete view.blend}
     }else if(mode==='orbit'&&gl)view.yaw+=Math.min(now-last,60)*.00023
+    if(walker?.advance(last?(now-last)/1000:1/60))draw()
     last=now
     try{
-      const project=gl?gl.draw(view,w,h):fallback(w,h)
+      const project=gl?gl.draw(view,w,h,walker?.pose):fallback(w,h)
       position(project,w,h)
       if(gl){canvas.style.opacity=1;poster.style.visibility='hidden'}
     }catch{lose()}
     if(anim||(mode==='orbit'&&gl))draw()
-    else if(mode==='walk'||mode==='orbit'){
+    else if(mode==='orbit'){
       clearTimeout(nextStep)
       nextStep=setTimeout(draw,Math.max(0,stopAt-now))
     }
   }
   function lose(){
+    walker?.dispose();walker=null
+    if(!signal.aborted)events.current.setImmersive(false)
     gl?.dispose();gl=null;canvas.style.opacity=0;poster.style.visibility='visible'
     draw()
   }
@@ -387,12 +493,12 @@ function controller(host,canvas,poster,pins,initial,events){
     if(signal.aborted)return
     const {scene}=await new GLTFLoader().parseAsync(raw,assetRoot)
     if(signal.aborted){release(scene);return}
-    gl=stage(T,canvas,scene);gl.stock(plan);draw()
+    gl=stage(T,canvas,scene);gl.stock(plan);draw();void enter()
   }
   const on=(obj,type,fn,options={})=>obj.addEventListener(type,fn,{signal,...options})
   const observer=new ResizeObserver(draw)
   observer.observe(host)
-  on(document,'visibilitychange',draw)
+  on(document,'visibilitychange',()=>{walker?.suspend(document.hidden);draw()})
   on(canvas,'webglcontextlost',lose)
   const separation=()=>{
     const [a,b]=touches.values()
@@ -412,7 +518,9 @@ function controller(host,canvas,poster,pins,initial,events){
     const dx=e.clientX-p.x,dy=e.clientY-p.y
     if(!moved && Math.hypot(dx,dy)<5)return
     moved=true;p.x=e.clientX;p.y=e.clientY
-    if(touches.size>1){
+    if(walker){
+      walker.look(-dx*2.1/host.clientWidth,dy*1.66/host.clientHeight)
+    }else if(touches.size>1){
       const n=separation()
       if(gap>0)view.z=clamp(view.z*n/gap,.84,4.8)
       gap=n
@@ -427,15 +535,22 @@ function controller(host,canvas,poster,pins,initial,events){
     const x=e.clientX-rect.left,y=e.clientY-rect.top,w=rect.width,h=rect.height
     const k=Math.min(w/1620,h/857),px=810+(x-w/2)/k,py=428.5+(y-h/2)/k
     const i=gl?gl.pick(x/w,y/h):boxes.findIndex(([a,b,c,d],j)=>plan.slots[j]&&px>=a&&px<=a+c&&py>=b&&py<=b+d+24)
-    if(plan.slots[i]){focus(i);events.current.onSelect?.(plan.slots[i],anchors[i][0]/11)}
+    if(plan.slots[i]){
+      if(walker)walker.halt()
+      else focus(i)
+      events.current.onSelect?.(plan.slots[i],anchors[i][0]/11)
+    }else if(walker){
+      const floor=gl.floor(x/w,y/h)
+      if(floor)walker.walkTo(...floor)
+    }
   })
   for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,e=>touches.delete(e.pointerId))
   on(canvas,'wheel',e=>{
-    if(e.ctrlKey||e.metaKey)return
+    if(walker||e.ctrlKey||e.metaKey)return
     e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-155,155)*.002))
   },{passive:false})
   on(canvas,'keydown',e=>{
-    if(e.metaKey || e.altKey || e.ctrlKey)return
+    if(walker||e.metaKey||e.altKey||e.ctrlKey)return
     if(e.key==='Home'||e.key==='0'||e.key==='Escape')reset()
     else if(['+','=','-'].includes(e.key))zoom(e.key==='-' ? .8 : 1.25)
     else if(e.key.startsWith('Arrow')){
@@ -448,9 +563,13 @@ function controller(host,canvas,poster,pins,initial,events){
   draw()
   init().catch(()=>{if(!signal.aborted)lose()})
   return {
-    api:{reset,zoom,orbit:()=>run('orbit'),walk:()=>run('walk'),focus:id=>{changeMode('idle');focus(plan.slots.findIndex(p=>p&&p.id===id))}},
+    api:{reset,zoom,orbit:()=>run('orbit'),setWalk,jump,focus:id=>{
+      changeMode('idle')
+      if(walker)walker.halt()
+      else focus(plan.slots.findIndex(p=>p&&p.id===id))
+    }},
     update(next){plan=next;gl?.stock(plan);draw()},
-    dispose(){lifetime.abort();clearTimeout(nextStep);observer.disconnect();cancelAnimationFrame(frame);gl?.dispose()}
+    dispose(){lifetime.abort();walker?.dispose();clearTimeout(nextStep);observer.disconnect();cancelAnimationFrame(frame);gl?.dispose()}
   }
 }
 
@@ -475,13 +594,20 @@ const styles = `
 .p146-stage .p146-access button:focus{padding:10px;border-radius:15px;color:#fff;background:#10253c;outline:2px solid #7ceaff}
 @media(pointer:fine){.p146-stage>canvas{touch-action:none}}
 `
-export default function StoreScene({items=[],onSelect,controlsRef,onModeChange}) {
-  const plan=useMemo(()=>layout(items),[items])
+export default function StoreScene({items=[],onSelect,controlsRef,onModeChange,walking=false,spotlight}) {
+  const plan=useMemo(()=>{
+    const result=layout(items)
+    if(spotlight){
+      result.pins=result.slots.flatMap((p,i)=>p&&spotlight.includes(p.id)?[i]:[])
+    }
+    return result
+  },[items,spotlight])
+  const [immersive,setImmersive]=useState(false)
   const host=useRef(null),canvas=useRef(null),poster=useRef(null),pins=useRef(null)
-  const scene=useRef(null),events=useRef({onSelect,onModeChange})
+  const scene=useRef(null),events=useRef({onSelect,onModeChange,setImmersive})
   const first=useRef(plan)
   const [layers,setLayers]=useState(null)
-  useEffect(()=>{events.current={onSelect,onModeChange}},[onSelect,onModeChange])
+  useEffect(()=>{events.current={onSelect,onModeChange,setImmersive}},[onSelect,onModeChange])
   useEffect(()=>{
     const abort=new AbortController()
     fetchAsset('store-146-layers.json',abort.signal).then(r=>r.json()).then(data=>{
@@ -496,8 +622,14 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange})
     }
   },[controlsRef])
   useEffect(()=>scene.current?.update(plan),[plan])
+  useEffect(()=>scene.current?.api.setWalk(walking),[walking])
+  useEffect(()=>{
+    if(!spotlight) return
+    if(spotlight.length===1)scene.current?.api.focus(spotlight[0])
+    else scene.current?.api.reset()
+  },[spotlight])
   function select(p,i){scene.current?.api.focus(p.id);onSelect?.(p,anchors[i][0]/11)}
-  return <div ref={host} className="p146-stage">
+  return <div ref={host} className="p146-stage" data-walk={walking?(immersive?'3d':'plan'):undefined}>
     <style>{styles}</style>
     <svg viewBox="0 0 1620 857" aria-hidden="true" ref={poster}>
       {layers&&<>
@@ -528,7 +660,13 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange})
         })}
       </>}
     </svg>
-    <canvas ref={canvas} tabIndex={0} aria-label="Tienda en miniatura. Flechas para explorar, más y menos para ampliar, Inicio para restablecer."/>
+    <canvas ref={canvas} tabIndex={0} aria-label={immersive?'Recorrer tienda. Toca el suelo para caminar o usa W A S D. Arrastra para mirar.':'Tienda en miniatura. Flechas para explorar, más y menos para ampliar, Inicio para restablecer.'}/>
+    {walking&&<div className="pl-walk-bar">
+      <small>{immersive?'Toca el suelo para caminar · Arrastra para mirar':'Vista por zonas · Elige una sección para acercarte'}</small>
+      <nav className="ice14" aria-label="Zonas de la tienda">
+        {zones.map(([label],i)=><button key={label} type="button" data-cue="slide" onClick={()=>scene.current?.api.jump(i)}>{label}</button>)}
+      </nav>
+    </div>}
     <div className="p146-pins" ref={pins}>
       {plan.pins.map(i=>{
         const p=plan.slots[i]

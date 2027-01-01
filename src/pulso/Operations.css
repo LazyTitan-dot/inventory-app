@@ -135,3 +135,22 @@
  .pl146 .po-map{--po-edge:10px}
  .pl146 .po-stock span{font-size:11px}
 }
+
+/* Pin labels and in-place corrections stay in the same cartographic view. */
+.pl146 .po-hud button{max-width:min(248px,68cqw);font-size:13px;gap:6px;min-height:35px;backdrop-filter:blur(14px)}
+.pl146 .po-hud svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+.pl146 .po-hud span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl146 .po-hud small{color:inherit;font-size:11px;font-weight:500;opacity:.85}
+.pl146 .po-hud button.po-store{color:#8df5ff;border-color:#80f0ffa6;background:linear-gradient(140deg,#12475af0,#062439ef)}
+.pl146 .po-store-card small{display:block;color:#a0e9fc}
+.pl146 .po-store-card button:first-child,.pl146 .po-address button.po-adjust-link{color:var(--po-link);font-size:13px;align-self:flex-start;font-weight:580;min-height:32px;padding-left:0}
+.pl146 .po-store-card button:first-child{color:#a0e9fc}
+.pl146 .po-adjust{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:grid;text-align:center;gap:4px;padding:10px 16px;width:max-content;max-width:calc(100% - 12px);font-weight:570;font-size:14px;border:1px solid #cbf1ff55;border-radius:22px;color:#fff;background:#0c253ceb;backdrop-filter:blur(18px);box-shadow:0 6px 24px #061325aa}
+.pl146 .po-adjust small{font-size:12px;font-weight:420}
+.pl146 .po-adjust div{display:flex;gap:10px;justify-content:center}
+.pl146 .po-adjust button{min-height:38px;border-radius:40px;padding:0 14px}
+@container opMap (max-width:575px){
+ .pl146 .po-hud button{font-size:12px;gap:4px;padding:6px 9px;min-height:33px;max-width:min(216px,73cqw)}
+ .pl146 .po-hud small{font-size:10px}
+ .pl146 .po-adjust{padding:8px 12px;font-size:13px}
+}

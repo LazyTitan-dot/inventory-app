@@ -524,13 +524,18 @@ font-size:.64em;color:#c6d8e8;letter-spacing:-.022em;font-weight:500;vertical-al
 .pl146 .pl-chart-empty{display:grid;place-content:center;text-align:center;color:var(--mist);font-size:14px;line-height:1.42}
 .pl146 .pl-ring{width:100%;position:relative;text-align:center;container-type:inline-size}
 .pl146 .pl-ring>svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 10px 9px #000d1977)}
-.pl146 .pl-ring .pl-wedge{cursor:pointer;transition:transform .16s,filter .16s}
-.pl146 .pl-ring .pl-wedge.selected{filter:brightness(1.14);transform:translateY(-4px)}
-.pl146 .pl-ring .pl-wedge:focus-visible{outline:none;stroke:currentColor;stroke-width:1px}
+.pl146 .pl-ring .pl-wedge{cursor:pointer;touch-action:manipulation}
+.pl146 .pl-ring .pl-slice{pointer-events:none;transition:transform .16s,filter .16s}
+.pl146 .pl-wedge.selected .pl-slice{filter:brightness(1.14);transform:translateY(-4px)}
+.pl146 .pl-wedge.dimmed .pl-slice{filter:brightness(.6)}
+.pl146 .pl-ring .pl-wedge:focus-visible{outline:none}
+.pl146 .pl-wedge:focus-visible .pl-slice>path:last-child{stroke:currentColor;stroke-width:2px}
+.pl146 :is(.pl-legend,.inLegend) button.selected{background-color:#89cfff1c}
+.pl146.pl-light :is(.pl-legend,.inLegend) button.selected{background-color:#24587d1a}
 .pl146 .pl-ring .inQuantity{top:45%;line-height:1.15;max-width:55%;width:max-content;gap:1px;font-size:clamp(10px,7.1cqw,13px)}
 .pl146 .pl-ring .inQuantity strong{font-size:clamp(17px,15.25cqw,30px)}
 .pl146 .pl-ring .inQuantity span{white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden}
-@media(prefers-reduced-motion:reduce){.pl146 .pl-wedge{transition:none}}
+@media(prefers-reduced-motion:reduce){.pl146 .pl-ring .pl-slice{transition:none}}
 @container metric144 (max-width:594px){
  .pl146 #intel14 .inRevenue .inTotal{gap:6px}
  .pl146 #intel14 .inRevenue .inDetail .inShop{padding-inline:10px}

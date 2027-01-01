@@ -2,9 +2,9 @@ import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, use
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity, Bell, Boxes, ChartNoAxesCombined, Check, ChevronDown, ChevronRight,
-  CircleCheck, ChevronUp, LayoutGrid, LogOut, Map, MapPin, Maximize2, Minus,
-  Moon, PanelLeft, Plus, RefreshCw, RotateCw, Rotate3D, Scan, Search, ShoppingBag,
-  SlidersHorizontal, Store, Sun, Truck, View, Volume2, VolumeX, X,
+  CircleCheck, ChevronUp, LayoutGrid, LogOut, Map, MapPin,
+  Moon, PanelLeft, Plus, RefreshCw, RotateCw, Rotate3D, Search, ShoppingBag,
+  SlidersHorizontal, Store, Sun, Truck, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useRetail } from '../state/useRetail';
 import { ProductImage } from '../components/ProductImage';
@@ -13,6 +13,7 @@ import { businessDate, categoryName, dateTime, matches, documentNumber, integer,
 import { canReadOrders, listOrders, storeItems } from './data';
 import { createPulsoSounds } from './uiSound';
 import './Pulso.css';
+import { ARPanel, Explore, Guide, guideSteps } from './Explore';
 import Intelligence, { Ring, SalesCard } from './Charts';
 
 const Operations = lazy(() => import('./Operations'));
@@ -78,10 +79,7 @@ function Stock({items,open}) {
   const select=i=>open('/inventario?estado='+['available','low_stock','out'][i]);
   return <section className="ice14 board14 pl-stocks" data-pane="stock">
     <header className="pl-head"><h2>Inventario</h2><Icon label="Ver inventario" data-cue="panel" onClick={()=>open('/inventario')}><ChevronRight/></Icon></header>
-    <div className="pl-level">
-      <div className="pl-pie"><Ring cue="panel" segments={segments} total={items.length} onSelect={select} unit="variantes"/></div>
-      <div className="pl-legend">{segments.map((s,i)=><button key={s.label} data-cue="shop" onClick={()=>select(i)}><i style={{background:s.color}}/>{s.label}<b>{integer(s.value)}</b></button>)}</div>
-    </div>
+    <Ring stock segments={segments} total={items.length} onSelect={select}/>
     <button data-cue="panel" className="pl-inv-foot" onClick={()=>open('/inventario')}>
       <span>{integer(items.reduce((n,p)=>n+p.stock,0))} disponibles</span><span>{integer(items.reduce((n,p)=>n+p.reserved,0))} reservadas</span>
     </button>
@@ -173,6 +171,9 @@ function Workspace({onLogout,loggingOut}) {
   const [selectedId,setSelectedId]=useState(null);
   const [mode,setMode]=useState('idle');
   const [wide,setWide]=useState(false);
+  const [walking,setWalking]=useState(false);
+  const [guide,setGuide]=useState(null);
+  const stopGuide=useCallback(()=>setGuide(null),[]);
   const [light,setLight]=useState(()=>read('pulso-light',false)===true);
   const [sound,setSound]=useState(false);
   const audio=useRef(null), controls=useRef(null);
@@ -196,10 +197,35 @@ function Workspace({onLogout,loggingOut}) {
   function show(key,title,props={}){setPanel({key,title,...props});}
   function pick(item,pan=0){cue('focus',pan);show('product','Detalle del producto',{id:item.id});}
   function open(path){if(/^\/(?![\/\\])/.test(path))navigate(path);}
-  function page(index){close();setWide(false);setTab(index);setMode('idle');window.scrollTo(0,0);}
+  function page(index){close();setWide(false);setWalking(false);setTab(index);setMode('idle');window.scrollTo(0,0);}
   function select(id){setSelectedId(id);page(1);}
   function update(){refresh().catch(()=>notify('No se pudieron actualizar los datos.'));}
   const cue=useCallback((tag,pan)=>audio.current?.play(tag,pan),[]);
+  function endWide(){
+    setWalking(false);
+    setWide(false);
+    controls.current?.reset();
+    requestAnimationFrame(()=>document.querySelector('.pl146 .pl-explore')?.focus({preventScroll:true}));
+  }
+  function visit(steps,index){
+    const step=steps[index];
+    cue(step?.sound||'end');
+    if(!step){stopGuide();page(0);controls.current?.reset();return;}
+    if(step.tab===1)setSelectedId(step.orderId??null);
+    if(step.tab===2)setMetric(0);
+    if(index===0)controls.current?.reset();
+    page(step.tab);
+    setGuide({index,steps});
+  }
+  function choose(key){
+    if(key==='walk'){setWide(true);setWalking(true);window.scrollTo(0,0);}
+    if(key==='ar')show('ar','Ver en RA');
+    if(key==='wide'){
+      if(wide)endWide();
+      else{setWide(true);window.scrollTo(0,0);}
+    }
+    if(key==='tour')visit(guideSteps(data,items,pending,lastUpdated),0);
+  }
   function toggleSound(){
     if(sound){audio.current?.mute();setSound(false);return;}
     const failed=()=>{
@@ -220,7 +246,7 @@ function Workspace({onLogout,loggingOut}) {
     if(!button || button.disabled)return;
     const tag=button.dataset.cue || 'touch';
     // The toggle, map pins and product selection handle their own sounds.
-    if(tag==='handled'||button.closest('.po-hud, .p146-stage'))return;
+    if(tag==='handled'||button.closest('.po-hud, .p146-pins, .p146-access'))return;
     if(tag==='shop')return cue('slide',-.36);
     if(tag==='map')return cue('map');
     if(tag==='rise')return cue('rise',.36);
@@ -238,7 +264,7 @@ function Workspace({onLogout,loggingOut}) {
   },[]);
   useEffect(()=>{
     if(!wide)return;
-    const dismiss=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))setWide(false);};
+    const dismiss=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))endWide();};
     window.addEventListener('keydown',dismiss);
     return ()=>window.removeEventListener('keydown',dismiss);
   },[wide]);
@@ -264,7 +290,7 @@ function Workspace({onLogout,loggingOut}) {
       <div className="pl-tools">
         {tab!==1&&<Icon label="Editar paneles" onClick={()=>show('edit','Editar paneles')}><SlidersHorizontal/></Icon>}
         <Icon label="Buscar" data-cue="panel" onClick={()=>window.dispatchEvent(new Event('smartliving:search'))}><Search/></Icon>
-        <Icon label={sound?'Silenciar':'Activar sonido'} data-cue="handled" aria-pressed={sound} onClick={toggleSound}>{sound?<Volume2/>:<VolumeX/>}</Icon>
+        <Icon data-pulso-sound="" label={sound?'Silenciar':'Activar sonido'} data-cue="handled" aria-pressed={sound} onClick={toggleSound}>{sound?<Volume2/>:<VolumeX/>}</Icon>
         <Icon label="Notificaciones" data-cue="panel" onClick={()=>show('tasks','Notificaciones')}><Bell/>{!!(tasks.length+pending.length)&&<i/>}</Icon>
         <button data-cue="panel" className="pl-account" aria-label="Mi cuenta" onClick={()=>show('profile','Mi cuenta')}><b>{initials}</b><ChevronDown size={16}/></button>
       </div>
@@ -272,18 +298,14 @@ function Workspace({onLogout,loggingOut}) {
     {tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
       <section className="pl-floor" aria-label="Tienda principal">
         <div className="pl-title">
-          <div><h1>Tienda principal</h1><button className="pl-status" title={dateTime(lastUpdated.toISOString())} disabled={refreshing} onClick={update}><MapPin/>Santo Domingo<i/>{refreshing?'Actualizando…':stamp}</button></div>
-          <div className="pl-lens ice14">
-            <Icon label="Alejar" data-cue="step" onClick={()=>controls.current?.zoom(.8)}><Minus/></Icon>
-            <Icon label="Centrar tienda" data-cue="slide" onClick={()=>controls.current?.reset()}><Scan/></Icon>
-            <Icon label="Acercar" data-cue="step" onClick={()=>controls.current?.zoom(1.25)}><Plus/></Icon>
-          </div>
-          <button className="pl-explore ice14" onClick={()=>show('explore','Explorar tienda')}><View/>Explorar<ChevronDown size={15}/></button>
-          {wide&&<Icon label="Salir de pantalla completa" data-cue="close" onClick={()=>setWide(false)}><X/></Icon>}
+          <div className="pl-wide-title"><h1>{walking?'Recorrer tienda':'Tienda principal'}</h1><button className="pl-status" title={dateTime(lastUpdated.toISOString())} disabled={refreshing} onClick={update}><MapPin/>Santo Domingo<i/>{refreshing?'Actualizando…':stamp}</button></div>
+          {!walking&&<Explore controls={controls} wide={wide} choose={choose}/>}
+          {wide&&<Icon label={walking?'Finalizar recorrido':'Salir de pantalla completa'} data-cue="close" onClick={endWide}><X/></Icon>}
         </div>
         <div className="pl-stage">
-          <Suspense fallback={loading}><Scene items={items} onSelect={pick} controlsRef={controls} onModeChange={setMode}/></Suspense>
-          {mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
+          <Suspense fallback={loading}><Scene items={items} onSelect={pick} controlsRef={controls} onModeChange={setMode}
+            walking={walking} spotlight={guide?.steps[guide.index].ids}/></Suspense>
+          {!walking&&mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
         </div>
       </section>
       <nav className="pl-dock ice14" aria-label="Accesos rápidos">
@@ -295,6 +317,7 @@ function Workspace({onLogout,loggingOut}) {
     </div>:tab===2?<Intelligence {...metricProps} order={cfg.intel}/>:<Suspense fallback={loading}>
       <Operations cue={cue} data={data} open={open} hidden={hidden} selectedId={selectedId} setSelectedId={setSelectedId} {...orderState}/>
     </Suspense>}
+    {guide&&<Guide {...guide} advance={i=>visit(guide.steps,i)} stop={stopGuide}/>}
     {panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
       {panel.key==='edit'&&<Editor tab={tab} layout={cfg} apply={v=>{save(layoutKey,v);setCfg(v);close();}}/>}
       {panel.key==='profile'&&<>
@@ -309,15 +332,14 @@ function Workspace({onLogout,loggingOut}) {
         {pending.map(o=><Row cue="map" key={o.id} title={o.customer_name} detail={o.status==='pending'?'Pedido pendiente':'Pedido reservado'} onClick={()=>select(o.id)}/>)}
         {tasks.map(t=><Row key={t.id} title={t.title} detail={t.detail+' · '+t.context} onClick={()=>open(t.to)}/>)}
       </>}
-      {panel.key==='more'&&modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
-      {panel.key==='explore'&&<>
+      {panel.key==='more'&&<>
         <Row title="Todos los productos" icon={<Boxes/>} detail={items.length+' variantes activas'} onClick={()=>show('products','Productos')}/>
         <Row cue="slide" title="Girar tienda" icon={<Rotate3D/>} onClick={()=>{close();controls.current?.orbit();}}/>
-        <Row cue="slide" title="Recorrido guiado" icon={<View/>} onClick={()=>{close();controls.current?.walk();}}/>
-        <Row cue="slide" title={wide?'Salir de pantalla completa':'Pantalla completa'} icon={<Maximize2/>} onClick={()=>{close();setWide(!wide);window.scrollTo(0,0);}}/>
-        <Row cue="slide" title="Restablecer vista" icon={<RotateCw/>} onClick={()=>{close();controls.current?.reset();}}/>
-        <p>La maqueta muestra una selección del catálogo. Toca un producto para ver su modelo y sus existencias.</p>
+        {modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
       </>}
+      {panel.key==='ar'&&<ARPanel items={items}>
+        <Suspense fallback={null}><Scene items={items} onSelect={pick}/></Suspense>
+      </ARPanel>}
       {panel.key==='products'&&<CatalogList items={items} pick={pick}/>}
       {panel.key==='product'&&(!product?<p>Esta variante ya no está activa.</p>:<>
         <div className="pl-detail">

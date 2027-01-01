@@ -78,7 +78,7 @@ test('admin can explore inventory, orders and analytics via the separate Pulso U
   await page.goto('/?panel=pulso');
   const tabs = page.getByRole('navigation', { name: 'Vistas de Pulso' });
   await expect(tabs.getByRole('button', { name: 'Tienda', pressed: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await page.getByRole('button', { name: 'Más', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: /Todos los productos/ }).click();
   await dialog.getByRole('button', { name: /FIXTURE-001/ }).click();
@@ -130,11 +130,12 @@ test.describe('Pulso 14.6 sounds', () => {
       // 14.6 arrival = 1.86 s + 0.29 s of reflections. No generic click underneath.
       expect(await frames()).toEqual([68800]);
       await press('Explorar');
+      await press('Ver en RA');
       await press('Cerrar');
       await press('Operaciones');
       await press('Inteligencia');
       await press('Tienda');
-      const sequence = [68800, 7680, 12960, 40000, 45121, 26881];
+      const sequence = [68800, 7680, 26881, 12960, 40000, 45121, 26881];
       expect(await frames()).toEqual(sequence);
       await press('Silenciar');
       await press('Operaciones');
@@ -144,3 +145,72 @@ test.describe('Pulso 14.6 sounds', () => {
     });
   }
 });
+
+test('Explorar is a four-action disclosure, and inventory hover works in both directions', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.route(ordersRpc, route => route.fulfill({headers:{'access-control-allow-origin':'*'},json:[]}));
+  await page.goto('/?panel=pulso');
+  const toggle = page.getByRole('button',{ name:'Explorar',exact:true });
+  await toggle.click();
+  const menu = page.locator('.pl-explore-menu');
+  await expect(menu.getByRole('button')).toHaveText(['Recorrer tienda','Ver en RA','Pantalla completa','Visita guiada']);
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(toggle).toBeFocused();
+  const stock = page.locator('.pl-stocks');
+  const label = stock.locator('.pl-legend button').first();
+  const segment = stock.locator('.pl-wedge').first();
+  await label.hover();
+  await expect(segment).toHaveClass(/selected/);
+  await toggle.hover();
+  await expect(segment).not.toHaveClass(/selected/);
+  const box = await stock.locator('.pl-ring svg').first().boundingBox();
+  await page.mouse.move(box!.x+box!.width*.89,box!.y+box!.height*.44);
+  await expect(label).toHaveClass(/selected/);
+  await toggle.hover();
+  await expect(label).not.toHaveClass(/selected/);
+  await label.focus();
+  await expect(segment).toHaveClass(/selected/);
+  await segment.focus();
+  await expect(label).toHaveClass(/selected/);
+});
+
+for (const width of [390,1440]) {
+  test('Pulso estimates an address from another pin for the same building, with an adjustable store at '+width,async({page})=>{
+    await page.setViewportSize({width,height:860});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const sample = {customer_name:'Prueba',total_minor:10000,items:[]};
+    await page.route(ordersRpc, route => route.fulfill({headers:{'access-control-allow-origin':'*'},json:[
+      {...sample,id:'a7200985-cb69-49d9-a747-cb027af86776',status:'pending',created_at:'2026-11-21T12:00:00Z',
+        address:'Entrega en Santo Domingo: Jardines Verdes #15, Edificio Los Tres Arcos APT 20, Julieta Morales, Santo Domingo, Distrito Nacional'},
+      {...sample,id:'cd6aeb18-1d47-4b73-841a-b96c6641259f',status:'cancelled',created_at:'2026-10-01T12:00:00Z',
+        address:'Calle Jardines Verdes 15, Apto 7 Los Tres Arcos Otro Sector, Santo Domingo de Guzmán, Distrito Nacional\nUbicación de entrega: 18.473, -69.948'},
+    ]}));
+    const button = (name:string) => page.getByRole('button',{ name,exact:true });
+    await page.goto('/?panel=pulso');
+    await button('Operaciones').click();
+    const hud = page.locator('.po-hud');
+    const store = hud.locator('.po-store');
+    await expect(store).toBeVisible({timeout:30000});
+    await expect(hud).toHaveAttribute('data-path','streets');
+    const tag = hud.locator('button[aria-pressed=true]');
+    await expect(tag).toBeVisible();
+    await expect(tag).toContainText('Julieta Morales');
+    await expect(page.locator('.po-address')).toContainText('Ubicación estimada');
+    await expect(page.locator('.po-located')).toHaveText('1 de 1 en mapa');
+    await store.click();
+    await expect(page.locator('.po-store-card')).toContainText('Viriato Fiallo 18');
+    await button('Ajustar ubicación').click();
+    await expect(page.locator('.po-adjust')).toBeVisible();
+    await page.locator('.po-canvas').press('ArrowRight');
+    await button('Fijar aquí').click();
+    await expect(page.locator('.po-store-card')).toContainText('Pin ajustado en este dispositivo');
+    await button('Restablecer').click();
+    await button('Cerrar').click();
+    await button('Ajustar punto').click();
+    await button('Cancelar').click();
+    await expect(page.locator('.po-address')).toContainText('Ubicación estimada');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

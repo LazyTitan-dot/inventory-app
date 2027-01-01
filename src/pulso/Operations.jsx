@@ -2,38 +2,40 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clipboard, Crosshair, Layers, MapPin, Minus, Package, Plus, Truck } from 'lucide-react';
 import { dateTime, money, statusLabels } from '../lib/format';
 import { canReadOrders } from './data';
+import { CENTER, SHOP_ADDRESS, SHOP_BLOCK, destination, sectorLabel, resolveAddresses, projectLocation, coordinates } from './locations';
+import { streetPath } from './streetPath';
 import './Operations.css';
 
 const MAP_URL = '/assets/pulso/map-sd146.bin';
-const CENTER = [-69.927978515625, 18.46658376764727];
 const ORDER_URL = '/tienda-online?vista=pedidos';
-const MERCATOR_RADIUS = 6378137;
+const STORE = 'shop';
 
-// Only accept the checkout's explicit coordinate footer. An address alone cannot
-// establish a location, and a pickup or approximate city name is never a pin.
-function destination(text) {
-  const raw = String(text || '').trim();
-  const footer = raw.match(/(?:^|\r?\n)Ubicación de entrega:[ \t]*([^\r\n]*)$/i);
-  const address = footer ? raw.slice(0, footer.index).trim() : raw;
-  const pickup = /^(?:retiro\b|pasar a retirar\b|recoger\b)/i.test(address);
-  const point = footer?.[1].match(/^(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
-  if (pickup || !point) return {address, pickup, pos:null};
-  const lat = Number(point[1]), lng = Number(point[2]);
-  if (Math.abs(lat) >= 85 || Math.abs(lng) > 180) return {address, pickup, pos:null};
-  const rad = Math.PI / 180;
-  const south = v => Math.asinh(Math.tan(v * rad));
-  const k = MERCATOR_RADIUS * Math.cos(CENTER[1] * rad);
-  const x = (lng - CENTER[0]) * k * rad;
-  const y = (south(CENTER[1]) - south(lat)) * k;
-  if (Math.abs(x)>9800 || Math.abs(y)>7700) return {address, pickup, pos:null, outside:true};
-  return {address, pickup, pos:[x/800, y/800]};
+// Pin labels use only the area and short reference. All dynamic text is inserted as text.
+function pinLabel(el,record) {
+  const ns='http://www.w3.org/2000/svg';
+  const icon=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  icon.setAttribute('aria-hidden','true');
+  icon.setAttribute('viewBox','0 0 24 24');
+  path.setAttribute('d',record.shop
+    ? 'M3 10l2-6h14l2 6q-2 5-6 1-3 4-6 0-4 4-6-1M5 13v7h14v-7M10 20v-5h4v5'
+    :record.web?'M4 8h16l1 12H3L4 8Zm4 0V6a4 4 0 0 1 8 0v2m-8 4q4 6 8 0'
+    : 'M3 7l9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5M12 12v10M8 4l9 5');
+  icon.append(path);
+  const label=document.createElement('span');
+  label.textContent=record.shop?'S-Mart':record.zone||record.kind;
+  el.append(icon,label);
+  if(!record.shop){
+    const ref=document.createElement('small');
+    ref.textContent=record.ref;
+    el.append(ref);
+  }
 }
 
-// Adapted from the approved Pulso 14.6 local Santo Domingo WebGL scene.
-// Only geographic and architectural layers are loaded. There are no example
-// travel paths, driver locations or hardcoded commercial markers.
-function createMap(root, map, onSelect, onPlan) {
- let dead=false, animation=0, pins=[], currentId=null;
+// Local Santo Domingo WebGL scene from the approved 14.6 Lab.
+function createMap(root, map, onSelect, onPlan, onStore) {
+ let dead=false, animation=0, pins=[], currentId=null, adjusting=false;
+ let route=[], routeKey='', shop=SHOP_BLOCK;
+ const selectPin=p=>p.shop?onStore():onSelect(p.id);
  let base=document.createElement('canvas');
  const spark=document.createElement('canvas');
  const hud=document.createElement('div');
@@ -531,6 +533,7 @@ function createMap(root, map, onSelect, onPlan) {
  let tween=null,press=null
  let saved=homePose.slice()
  const cap=(x,z)=>{
+   if(adjusting)return [limits(x,-12.25,12.25),limits(z,-9.62,9.62)];
    const mx=limits(11.1-width/(2*ppu),2.2,8.7),mz=limits(8.5-height*.43/ppu,1.7,6.25)
    return [limits(x,-mx,mx),limits(z,-mz,Math.min(4.18,mz))]
  }
@@ -543,7 +546,7 @@ function createMap(root, map, onSelect, onPlan) {
    ;[yaw,tilt,zoom,east,south,relief]=tween.end
    ppu=dimensions()[0]*zoom;tween=null;invalidate()
  }
- function home(){saved=homePose.slice();plan=false;caption();moveTo(homePose.slice())}
+ function home(){if(adjusting)return;saved=homePose.slice();plan=false;caption();moveTo(homePose.slice())}
  function groundPos(x,y){
    const py=(y-dy)/ppu,px=(x-dx)/ppu
    const Z=py/Math.max(.21,Math.sin(tilt)+py*Math.cos(tilt)/16),X=px*(1-Z*Math.cos(tilt)/16)
@@ -553,7 +556,7 @@ function createMap(root, map, onSelect, onPlan) {
  function change(z,fromX=dx,fromY=dy,toX=fromX,toY=fromY){
    stop()
    const [X,Z]=groundPos(fromX,fromY)
-   zoom=limits(z,.79,4.8);ppu=dimensions()[0]*zoom
+   zoom=limits(z,.79,adjusting?22:6);ppu=dimensions()[0]*zoom
    const [u,v]=groundPos(toX,toY)
    ;[east,south]=cap(east+X-u,south+Z-v)
    invalidate()
@@ -595,12 +598,17 @@ function createMap(root, map, onSelect, onPlan) {
    const [X,Y]=point(e)
    if(!press||Math.hypot(X-press[0],Y-press[1])>6)return
    press=null
+   if(adjusting){
+     const pos=groundPos(X,Y);
+     if(valid(pos))moveTo([0,Math.PI/2,zoom,...pos,0]);
+     return;
+   }
    let nearest,dist=e.pointerType==='touch'?22:14
    for(const p of pins){
      const d=Math.hypot(X-p.x,Y-p.y)
      if(d<dist){nearest=p;dist=d}
    }
-   if(nearest)onSelect(nearest.id)
+   if(nearest)selectPin(nearest)
  }
  base.tabIndex=0
  base.onkeydown=e=>{
@@ -638,54 +646,133 @@ function createMap(root, map, onSelect, onPlan) {
  }
  function measure(){
    dots();
+   // Reference trace along the local street geometry. Never draw a guessed straight road.
+   if(route.length && !adjusting){
+     lum.save();
+     lum.beginPath();
+     route.forEach(([e,s],i)=>{
+       const [x,y]=project(e,.003,s);
+       if(i)lum.lineTo(x,y);else lum.moveTo(x,y);
+     });
+     lum.lineJoin=lum.lineCap='round';
+     lum.shadowColor='#03d6ff';lum.shadowBlur=9;
+     for(const [w,color] of [[7,'#002344c9'],[4.4,'#00dcfe'],[1.9,'#ccfbff']]){
+       lum.strokeStyle=color;lum.lineWidth=w;lum.stroke();
+     }
+     lum.restore();
+   }
    const used=[];
    const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
    let shown=0;
+   const bottom=width<=960?113:75;
+   // Keep the labels clear of both pin heads, even on the same block.
+   for(const p of pins.slice(0,2)){
+     const [x,y]=project(p.pos[0],.003,p.pos[1]);
+     used.push([x-10,y-11,x+10,y+11]);
+   }
    for(const p of pins){
-     const [x,y]=project(p.pos[0],.018,p.pos[1]);
+     const [x,y]=project(p.pos[0],.003,p.pos[1]);
      p.x=x;p.y=y;
-     if(!inside(x,y,-3)){p.el.hidden=true;continue}
+     if(adjusting||!inside(x,y,-3)){p.el.hidden=true;continue}
+     if(p.shop||p.active){
+       lum.beginPath();lum.arc(x,y,p.active?11:9,0,Math.PI*2);
+       lum.strokeStyle='#6bedffaf';lum.lineWidth=1.2;lum.stroke();
+     }
      lum.beginPath();lum.arc(x,y,p.active?6:4,0,Math.PI*2);
-     lum.fillStyle=p.active?'#77edff':'#ffba70';lum.fill();
+     lum.fillStyle=p.active||p.shop?'#77edff':'#ffba70';lum.fill();
      lum.strokeStyle='#fff';lum.lineWidth=1.5;lum.stroke();
      if(shown>=(width<560?4:12)||y<77||y>height-68){p.el.hidden=true;continue}
      p.el.hidden=false;
      const w=p.el.offsetWidth,h=p.el.offsetHeight;
      const left=limits(x-w/2,8,width-w-8);
-     const candidates=[y-h-24,y+19,y-h-67,y+59];
-     const top=candidates.find(t=>t>79&&t+h<height-75&&!used.some(r=>overlap([left,t,left+w,t+h],r)));
+     // Place the two endpoint badges on opposite sides of the trace.
+     const other=p.active?pins[1]:p.shop&&pins[0]?.active?pins[0]:null;
+     const below=other&&y>=project(other.pos[0],.003,other.pos[1])[1];
+     const candidates=[...(below?[y+19,y-h-24]:[y-h-24,y+19]),y-h-67,y+59,Math.max(83,height-bottom-h-4),83];
+     const top=candidates.find(t=>t>79&&t+h<height-bottom&&!used.some(r=>overlap([left,t,left+w,t+h],r)));
      if(top===undefined){p.el.hidden=true;continue}
      used.push([left-5,top-4,left+w+5,top+h+4]);
      p.el.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)';
      lum.beginPath();lum.moveTo(x,y);lum.lineTo(limits(x,left+14,left+w-14),top+h/2);
-     lum.strokeStyle=p.active?'#83f2ff':'#d3eaff90';lum.lineWidth=1;lum.stroke();
+     lum.strokeStyle=p.active||p.shop?'#83f2ff':'#d3eaff90';lum.lineWidth=1;lum.stroke();
      shown++;
    }
    annotate(used,overlap);
+   if(adjusting){
+     // The texture blurs at street scale. Redraw the local centerlines as vectors.
+     lum.save();
+     if(zoom>6 && tilt>1.5){
+       lum.beginPath();
+       const radius=800*Math.hypot(width,height)/ppu;
+       for(const layer of map.roads)for(const line of layer){
+         if(Math.abs(line[0]-east*800)>radius+650||Math.abs(line[1]-south*800)>radius+650)continue;
+         for(let i=0;i<line.length;i+=2){
+           const [x,y]=project(line[i]*unit,0,line[i+1]*unit);
+           if(!i)lum.moveTo(x,y);else lum.lineTo(x,y);
+         }
+       }
+       lum.lineWidth=1.25;lum.strokeStyle='#8fbce860';lum.stroke();
+     }
+     lum.beginPath();lum.arc(dx,dy,10,0,2*Math.PI);
+     lum.strokeStyle='#03293f';lum.lineWidth=6;lum.stroke();
+     lum.strokeStyle='#77f7ff';lum.lineWidth=3;lum.stroke();
+     lum.beginPath();lum.arc(dx,dy,3,0,2*Math.PI);lum.fillStyle='#fff';lum.fill();lum.restore();
+   }
  }
  function focus(){
    const selected=pins.find(p=>p.active);
    if(!selected){home();return}
-   moveTo([yaw,tilt,Math.max(zoom,1.16),...selected.pos,relief]);
+   const [x,z]=selected.pos;
+   const span=Math.hypot(shop[0]-x,shop[1]-z);
+   const available=Math.max(125,Math.min(width-96,height-214));
+   const fit=available/(dimensions()[0]*Math.max(.08,span));
+   const both=fit>=.79;
+   const target=both?[(shop[0]+x)/2,(shop[1]+z)/2]:[x,z];
+   moveTo([yaw,tilt,both?Math.min(width<575?6:4.7,fit):1.16,...target,relief]);
  }
- function update(list,id){
+ function valid(pos){return !!projectLocation(...coordinates(pos))}
+ function edit(point) {
+   stop();adjusting=true;plan=true;caption();
+   base.focus({preventScroll:true});
+   moveTo([0,Math.PI/2,12,...(point||shop),0]);
+ }
+ function finish(){
+   stop();adjusting=false;plan=false;caption();
+   yaw=saved[0];tilt=saved[1];relief=1;
+   focus();
+   return valid([east,south])?[east,south]:null;
+ }
+ function update(list,id,storePos,customShop){
    const focused=hud.contains(document.activeElement)?document.activeElement.dataset.order:null;
    const selected=list.find(o=>o.id===id&&o.pos);
-   const shouldCenter=selected&&(id!==currentId||!pins.some(p=>p.active));
+   shop=storePos;
+   const key=[...shop,...(selected?.pos||[])].join(',');
+   const shouldCenter=selected&&(id!==currentId||routeKey!==key);
+   if(key!==routeKey){
+     routeKey=key;
+     route=selected?streetPath(map.roads,shop,selected.pos):[];
+     hud.dataset.path=route.length?'streets':'none';
+   }
    currentId=id;
-   const ordered=selected?[selected,...list.filter(o=>o.id!==id)]:list;
-   pins=ordered.filter(o=>o.pos).map(o=>{
+   const store={id:STORE,shop:true,pos:shop};
+   const ordered=[...(selected?[selected]:[]),store,...list.filter(o=>o.id!==id&&o.pos)];
+   pins=ordered.map(o=>{
      const el=document.createElement('button');
      el.type='button';el.dataset.order=o.id;
-     el.textContent=o.ref;
-     el.setAttribute('aria-label',o.kind+' '+o.ref+' · '+o.label);
-     el.setAttribute('aria-pressed',String(o.id===id));
-     el.onclick=()=>onSelect(o.id);
-     return {id:o.id,el,pos:o.pos,active:o.id===id};
+     pinLabel(el,o);
+     if(o.shop){
+       el.className='po-store';
+       el.title='S-Mart · '+SHOP_ADDRESS+(customShop?'':' · Ubicación aproximada');
+       el.setAttribute('aria-label',el.title);
+     }else{
+       el.setAttribute('aria-label',[o.kind+' '+o.ref,o.zone,o.label,o.estimated?'Ubicación estimada':''].filter(Boolean).join(' · '));
+       el.setAttribute('aria-pressed',String(o.id===id));
+     }
+     el.onclick=()=>selectPin(o);
+     return {id:o.id,shop:o.shop,el,pos:o.pos,active:o.id===id};
    });
    hud.replaceChildren(...pins.map(p=>p.el));
-   if(shouldCenter)focus();
-   else measure();
+   if(shouldCenter&&!adjusting)focus();else measure();
    if(focused)pins.find(p=>p.id===focused)?.el.focus({preventScroll:true});
  }
  function toggle(){
@@ -697,7 +784,7 @@ function createMap(root, map, onSelect, onPlan) {
  base.addEventListener('webglcontextrestored',()=>{if(!dead){renderer=gpu();render()}});
  const ro=new ResizeObserver(resize);
  ro.observe(root);resize();caption();
- return {update,focus,toggle,zoom:scale=>change(zoom*scale),dispose(){
+ return {update,focus,toggle,edit,finish,zoom:scale=>change(zoom*scale),dispose(){
    dead=true;cancelAnimationFrame(animation);ro.disconnect();renderer.dispose();
    base.width=spark.width=0;
    root.replaceChildren();
@@ -716,7 +803,20 @@ async function loadLocalMap(signal) {
   return json;
 }
 
-function City({list,selectedId,onSelect}) {
+function savedShop(key) {
+  try {
+    const pair=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(pair)&&pair.length===2)return projectLocation(...pair);
+  }catch{ /* The reference pin works when storage is unavailable. */ }
+  return null;
+}
+function City({list,selectedId,onSelect,profileId,editing,setEditing,place}) {
+  const shopKey='pulso-146-store-pin-'+profileId;
+  const [shop,setShop]=useState(()=>savedShop(shopKey));
+  const [storeOpen,setStoreOpen]=useState(false);
+  const [localOnly,setLocalOnly]=useState(false);
+  const [invalid,setInvalid]=useState(false);
+  const chooseStore=useCallback(()=>{setInfo(false);setStoreOpen(v=>!v)},[]);
   const host = useRef(null);
   const api = useRef(null);
   const [state,setState] = useState('loading');
@@ -727,27 +827,69 @@ function City({list,selectedId,onSelect}) {
     const {signal}=controller;
     loadLocalMap(signal).then(map=>{
       if (signal.aborted) return;
-      api.current=createMap(host.current,map,onSelect,setPlan);
+      api.current=createMap(host.current,map,onSelect,setPlan,chooseStore);
       setState('ready');
     }).catch(()=>{if(!signal.aborted)setState('failed')});
     return ()=>{controller.abort();api.current?.dispose();api.current=null};
-  },[onSelect]);
+  },[onSelect,chooseStore]);
   useEffect(()=>{
-    if(state==='ready')api.current?.update(list,selectedId);
-  },[state, list, selectedId]);
+    if(state==='ready')api.current?.update(list,selectedId,shop||SHOP_BLOCK,!!shop);
+  },[state,list,selectedId,shop]);
+  useEffect(()=>{
+    if(state!=='ready'||!editing)return;
+    setStoreOpen(false);
+    setInfo(false);
+    api.current?.edit(editing.pos);
+    host.current?.scrollIntoView({block:'nearest'});
+    function cancel(e){
+      if(e.key==='Escape'){api.current?.finish();setEditing(null);setInvalid(false);}
+    }
+    window.addEventListener('keydown',cancel);
+    return ()=>window.removeEventListener('keydown',cancel);
+  },[state,editing,setEditing]);
+  function changeStore(point){
+    setShop(point);
+    try{
+      if(point)localStorage.setItem(shopKey,JSON.stringify(coordinates(point)));
+      else localStorage.removeItem(shopKey);
+      setLocalOnly(false);
+    }catch{setLocalOnly(true);}
+  }
+  function finish(save){
+    const point=api.current?.finish();
+    if(save&&!point){setInvalid(true);api.current?.edit(editing.pos);return;}
+    if(save){
+      if(editing.shop)changeStore(point);
+      else place(editing,point);
+    }
+    setInvalid(false);
+    setEditing(null);
+    if(save&&editing.shop)setStoreOpen(true);
+  }
   const located=list.filter(record=>record.pos).length;
   return <div className="po-city">
     <div ref={host} className="po-host" />
     <div className="po-shade"/>
     <div className="po-title">
       <h1>Santo Domingo</h1>
-      <button type="button" className="po-credit" aria-expanded={info} onClick={()=>setInfo(!info)}>
+      <button type="button" className="po-credit" aria-expanded={info} disabled={!!editing} onClick={()=>{setStoreOpen(false);setInfo(!info)}}>
         <MapPin size={14}/> © OpenStreetMap
       </button>
     </div>
-    {info&&<div className="po-about" onKeyDown={e=>{if(e.key==='Escape')setInfo(false)}}>
+    {storeOpen&&!editing&&<div className="po-about po-store-card" role="region" aria-label="Ubicación de S-Mart"
+      onKeyDown={e=>{if(e.key==='Escape')setStoreOpen(false)}}>
+      <strong>S-Mart</strong>
+      <p><a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(SHOP_ADDRESS+', República Dominicana')} target="_blank" rel="noreferrer">{SHOP_ADDRESS}</a></p>
+      <small>{shop?(localOnly?'Pin guardado solo en esta vista':'Pin ajustado en este dispositivo'):'Ubicación aproximada de la cuadra'}</small>
+      <div>
+        <button type="button" onClick={()=>{setStoreOpen(false);setEditing({shop:true,pos:shop||SHOP_BLOCK})}}>Ajustar ubicación</button>
+        {shop&&<button type="button" onClick={()=>changeStore(null)}>Restablecer</button>}
+        <button type="button" onClick={()=>setStoreOpen(false)}>Cerrar</button>
+      </div>
+    </div>}
+    {info&&!editing&&<div className="po-about" onKeyDown={e=>{if(e.key==='Escape')setInfo(false)}}>
       <strong>Mapa local</strong>
-      <p>Los puntos corresponden a coordenadas registradas dentro del mapa. Los edificios son ilustrativos. Arrastra para girar la vista o cambia a 2D para desplazarla.</p>
+      <p>Los pines estimados usan ubicaciones anteriores de la misma dirección. El trazo sigue las calles como referencia, sin comprobar sentidos de circulación. Los edificios son ilustrativos. Arrastra para girar o cambia a 2D para desplazar el mapa.</p>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
       {' · '}<a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
       {' · '}<a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
@@ -757,14 +899,21 @@ function City({list,selectedId,onSelect}) {
     </div>}
     {state==='ready'?<>
       <div className="po-tools">
-        <button type="button" aria-label="Centrar mapa" data-cue="slide" onClick={()=>api.current?.focus()}><Crosshair size={17}/><span>Centrar</span></button>
+        {!editing&&<button type="button" aria-label="Centrar mapa" data-cue="slide" onClick={()=>api.current?.focus()}><Crosshair size={17}/><span>Centrar</span></button>}
         <div><button type="button" aria-label="Acercar mapa" data-cue="step" onClick={()=>api.current?.zoom(1.25)}><Plus size={18}/></button>
         <button type="button" aria-label="Alejar mapa" data-cue="step" onClick={()=>api.current?.zoom(.8)}><Minus size={18}/></button></div>
       </div>
+      {editing?<div className="po-adjust">
+        <span>{invalid?'Fuera del mapa. Elige otro punto.':editing.shop?'Ajustar S-Mart en este dispositivo':'Ajustar destino en esta vista'}</span>
+        <small>Arrastra el mapa o toca el punto exacto.</small>
+        <div><button type="button" onClick={()=>finish(false)}>Cancelar</button>
+          <button type="button" className="po-open" onClick={()=>finish(true)}>Fijar aquí</button></div>
+      </div>:<>
       <button type="button" className="po-mode" data-cue="slide" aria-label={plan?'Ver mapa en 3D':'Ver mapa en 2D'} onClick={()=>api.current?.toggle()}>
         <Layers size={17}/>{plan?'3D':'2D'}
       </button>
       {!!list.length&&<span className="po-located"><MapPin size={15}/>{located?located+' de '+list.length+' en mapa':'Sin ubicaciones en el mapa'}</span>}
+      </>}
     </>:<div className="po-loading" role="status">{state==='failed'?'El mapa no está disponible. Puedes seguir usando la lista.':'Cargando mapa…'}</div>}
   </div>;
 }
@@ -789,7 +938,7 @@ function recordsFor(data,orders,canShop) {
     if(order.sale_id && order.status==='converted')linked.set(order.sale_id,location);
     rows.push({
       id:order.id,web:true,kind:'Pedido',ref:'#'+order.id.slice(0,8).toUpperCase(),status:order.status,
-      label:webStates[order.status],...location,customer:order.customer_name,date:order.created_at,
+      label:webStates[order.status],...location,zone:sectorLabel(location.address),customer:order.customer_name,date:order.created_at,
       items:order.items||[],amount:Number.isFinite(order.total_minor)?order.total_minor/100:null,
     });
   }
@@ -804,7 +953,7 @@ function recordsFor(data,orders,canShop) {
     const location=destination(d.address);
     const source=linked.get(d.sale_id);
     // Reuse checkout coordinates only if the linked address is still identical.
-    if(!location.pos&&!location.pickup&&!location.outside&&source?.pos&&source.address&&source.address===location.address)location.pos=source.pos;
+    if(!location.pos&&!location.pickup&&!location.outside&&!location.explicit&&source?.pos&&source.address&&source.address===location.address)location.pos=source.pos;
     const items=(lines.get(d.id)||[]).map(item=>({
       variant_id:item.variant_id,
       label:[item.brand,item.model,item.name].filter(Boolean).join(' ')||item.sku,
@@ -812,18 +961,18 @@ function recordsFor(data,orders,canShop) {
     }));
     rows.push({
       id:d.id,kind:'Entrega',ref:sale?.number||'#'+d.id.slice(0,8).toUpperCase(),status:d.status,
-      label:statusLabels[d.status],...location,customer:d.contact_name,zone:d.address_snapshot?.sector,
+      label:statusLabels[d.status],...location,customer:d.contact_name,zone:d.address_snapshot?.sector||sectorLabel(location.address),
       date:d.status==='delivered'&&d.delivered_at?d.delivered_at:d.scheduled_at,
       items,amount:sale?.total,
     });
   }
-  return rows.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  return resolveAddresses(rows).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
 }
 
 function Status({row}) {
   return <span className={'po-state po-'+row.status}>{row.label}</span>;
 }
-function Detail({row,data,open,hidden}) {
+function Detail({row,data,open,hidden,adjust}) {
   const [feedback,setFeedback]=useState('');
   const item=row.items[0];
   const stock=item?.variant_id?data.stocks.find(s=>s.variant_id===item.variant_id):null;
@@ -841,7 +990,12 @@ function Detail({row,data,open,hidden}) {
     </div>
     {stage!==-1&&<div className="po-progress" aria-hidden="true">{steps.map((step,i)=><i key={step} className={i<=stage?'passed':''}/>)}</div>}
     <div className="po-address"><MapPin size={17}/><span>{row.address||'Dirección no registrada'}
-      {!row.pickup&&!row.pos&&<small>{row.outside?'Fuera de la zona del mapa':'Sin coordenadas registradas'}</small>}</span></div>
+      {row.estimated&&<small>Ubicación estimada · pin anterior del edificio</small>}
+      {row.manual&&<small>Pin ajustado en esta vista</small>}
+      {!row.pickup&&!row.pos&&<small>{row.outside?'Fuera de la zona del mapa':'Sin coordenadas registradas'}</small>}
+      {!row.pickup&&!row.outside&&(!row.pos||row.estimated||row.manual)&&adjust&&
+        <button type="button" className="po-adjust-link" onClick={()=>adjust(row)}>{row.pos?'Ajustar punto':'Ubicar en mapa'}</button>}
+    </span></div>
     {item&&<div className="po-item"><Package size={21}/><span>{item.label}{row.items.length>1?' +'+(row.items.length-1):''}</span></div>}
     <div className="po-between">
       <span>{item?(qty+' '+(qty===1?'unidad':'unidades')):row.web?'Pedido web':'Venta'}</span>
@@ -867,7 +1021,13 @@ export default function Operations({cue,data,orders,ordersError,ordersLoading,op
   const canShop=canReadOrders(data);
   const records=useMemo(()=>recordsFor(data,orders,canShop),[data,orders,canShop]);
   const [filter,setFilter]=useState(()=>records.some(o=>o.id===selectedId&&terminal.has(o.status))?'history':'active');
-  const list=useMemo(()=>records.filter(r=>matchesFilter(r,filter)),[records,filter]);
+  const [editing,setEditing]=useState(null);
+  const [adjusted,setAdjusted]=useState(()=>new Map());
+  const list=useMemo(()=>records.filter(r=>matchesFilter(r,filter)).map(r=>{
+    const fix=adjusted.get(r.id);
+    return fix&&fix.address===r.address&&!r.explicit ? {...r,pos:fix.pos,estimated:false,manual:true}:r;
+  }),[records,filter,adjusted]);
+  function place(row,pos){setAdjusted(old=>new Map(old).set(row.id,{address:row.address,pos}));}
   const selected=list.find(r=>r.id===selectedId)||list[0];
   const detail=useRef(null);
   const select=useCallback(id=>{
@@ -881,15 +1041,16 @@ export default function Operations({cue,data,orders,ordersError,ordersLoading,op
   const emptyTitle=filter==='active'?'Sin operaciones activas':filter==='history'?'Sin historial':'Sin coincidencias';
   return <section className="po-main" aria-label="Operaciones">
     <div className="po-map">
-      <City list={list} selectedId={selected?.id} onSelect={select}/>
-      <div className="po-filter" role="group" aria-label="Filtrar operaciones">
+      <City list={list} selectedId={selected?.id} onSelect={select} profileId={data.profile.id}
+        editing={editing} setEditing={setEditing} place={place}/>
+      {!editing&&<div className="po-filter" role="group" aria-label="Filtrar operaciones">
         {filters.filter(([k])=>canShop||k!=='confirmed').map(([k,label])=>
           <button type="button" key={k} aria-pressed={filter===k} onClick={()=>showFilter(k)}>{label}</button>)}
-      </div>
+      </div>}
     </div>
     <div className="po-side">
       <section ref={detail} className="ice14 po-detail" aria-label="Detalle de la operación">
-        {selected?<Detail key={selected.id} row={selected} data={data} open={open} hidden={hidden}/>:
+        {selected?<Detail key={selected.id} row={selected} adjust={editing?null:setEditing} data={data} open={open} hidden={hidden}/>:
           <div className="po-blank">
             <span className="po-empty-icon"><Package size={30}/></span>
             <h2>{ordersLoading?'Cargando pedidos…':ordersError?'Pedidos web no disponibles':emptyTitle}</h2>
@@ -908,7 +1069,7 @@ export default function Operations({cue,data,orders,ordersError,ordersLoading,op
         </div>
         {canShop&&ordersError&&<p role="status">No se pudieron actualizar los pedidos web.</p>}
         {canShop&&orders?.length>=150&&<small>La lista incluye los últimos 150 pedidos web.</small>}
-        {list.length?<div className="po-rows">
+        {list.length?<div className="po-rows" inert={!!editing}>
           {list.map(row=><button key={row.id} type="button" aria-pressed={selected?.id===row.id} data-cue="handled" onClick={()=>select(row.id)}>
             {row.web?<Package size={17}/>:<Truck size={17}/>}
             <span><b>{row.zone||row.customer||row.ref}</b><small>{row.ref} · {row.items[0]?.label||row.kind}</small></span>
