@@ -129,6 +129,15 @@ export function StoreWalk(opts={}){
   pose.pitch=clamp(pose.pitch+up,-1.29,1.08)
   wake()
  }
+ // Side-step with the same wall constraints as walking. Height follows
+ // the floor, so a vertical drag adjusts the sight line instead.
+ function pan(right,up){
+  if(disposed||paused||!finite(right)||!finite(up))return
+  halt();beginWalk()
+  move(Math.cos(pose.yaw)*right,Math.sin(pose.yaw)*right)
+  pose.y=eye(pose.z)
+  look(0,up)
+ }
  function jump(i){
   if(disposed||!Number.isInteger(+i)||!stops[i])return
   clearInputs()
@@ -224,5 +233,5 @@ export function StoreWalk(opts={}){
  events.addEventListener('keyup',keyup)
  events.addEventListener('blur',blur)
  globalThis.addEventListener('blur',blur)
- return {pose,halt,advance,axis,look,jump,walkTo,dispose,suspend(v){paused=v;clearInputs()}}
+ return {pose,halt,advance,axis,look,pan,jump,walkTo,dispose,suspend(v){paused=v;clearInputs()}}
 }

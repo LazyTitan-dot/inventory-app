@@ -1,4 +1,4 @@
-// One display identity for the shelf, the floating pin, the flat view and Quick Look.
+// One display identity for the shelf, its accessible name, the flat view and Quick Look.
 // Product descriptions can list several variants. Only read measurements attached
 // to this variant, or explicitly included in a single model name.
 type Item = {
@@ -106,6 +106,14 @@ function measurement(kind: Kind, text: string): string {
     (unit.startsWith('k') ? 'kg' : unit.startsWith('p') ? 'pzas.' : /^(lb|lib)/.test(unit) ? 'lb' : 'L');
 }
 
+// The authored device is Black Titanium. Don't assign it to a different finish.
+export function isDetailedPhone(p: Item) {
+  const text = normalize([p.model, p.variantName, p.name].filter(Boolean).join(' '));
+  return (p.category === 'phone' || p.category === 'other') &&
+    /\biphone\s*16\s*pro\s*max\b/.test(text) &&
+    /\b(?:black titanium|titanio negro|negro titanio)\b/.test(text);
+}
+
 export function storeDisplay(p: Item) {
   const brand = (p.brand || '').trim().replace(/^hisense$/i,'Hisense');
   const model = normalize(p.model || '');
@@ -115,7 +123,7 @@ export function storeDisplay(p: Item) {
   if (kind === 'phone') {
     const full = (p.name || p.model || p.category).replace(/\s+/g,' ').trim();
     const title = p.model || full;
-    return { kind, title: title.length <= 14 ? title : title.slice(0, 13).trim() + '…',
+    return { kind, title: isDetailedPhone(p) ? 'iPhone 16 Pro Max' : title.length <= 14 ? title : title.slice(0, 13).trim() + '…',
       subtitle: '', pin: full, size: '' };
   }
   const size = measurement(kind, variant) || measurement(kind, model) ||

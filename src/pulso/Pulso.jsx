@@ -11,6 +11,7 @@ import { ProductImage } from '../components/ProductImage';
 import { dashboardTasks } from '../lib/dashboard';
 import { businessDate, categoryName, dateTime, matches, documentNumber, integer, money, roleLabels, shortDate } from '../lib/format';
 import { canReadOrders, listOrders, storeItems } from './data';
+import { isDetailedPhone } from './storeDisplay';
 import { createPulsoSounds } from './uiSound';
 import './Pulso.css';
 import './Foundation.css';
@@ -19,6 +20,7 @@ import { ARPanel, Explore, Guide, guideSteps } from './Explore';
 import Intelligence, { Ring, SalesCard } from './Charts';
 
 const Operations = lazy(() => import('./Operations'));
+const PhoneInspector = lazy(() => import('./PhoneInspector'));
 const Scene = lazy(() => import('./StoreScene'));
 const tabs = [['Tienda', Store], ['Operaciones', Map], ['Inteligencia', ChartNoAxesCombined]];
 const labels = {sales:'Indicadores', stock:'Inventario', orders:'Pedidos web', revenue:'Indicadores', goal:'Comparativa', holdings:'Inventario', ranking:'Más vendidos', finance:'Finanzas'};
@@ -209,6 +211,12 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   function close(){setPanel(null);}
   function show(key,title,props={}){setPanel({key,title,...props});}
   function pick(item,pan=0){cue('focus',pan);show('product','Detalle del producto',{id:item.id});}
+  function inspect(item,pan=0){
+    if(!isDetailedPhone(item))return pick(item,pan);
+    cue('focus',pan);
+    show('inspect','Examinar iPhone',{id:item.id});
+  }
+  function sales(){cue('panel');open('/ventas');}
   function open(path){
     if(foundation){
       if(path==='/'){window.location.assign('/');return;}
@@ -276,7 +284,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     if(!button || button.disabled)return;
     const tag=button.dataset.cue || (foundation&&button.matches('.modal-heading button')?'close':'touch');
     // The toggle, map pins and product selection handle their own sounds.
-    if(tag==='handled'||button.closest('.po-hud, .p146-pins, .p146-access'))return;
+    if(tag==='handled'||button.closest('.po-hud, .p146-access'))return;
     if(tag==='shop')return cue('slide',-.36);
     if(tag==='map')return cue('map');
     if(tag==='rise')return cue('rise',.36);
@@ -330,7 +338,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     stock:<Stock key="stock" items={items} open={open}/>,
     orders:<Orders key="orders" {...orderState} pending={pending} allowed={allowed} items={items} select={select} open={open} refresh={update}/>,
   };
-  const product=panel?.key==='product'&&items.find(i=>i.id===panel.id);
+  const product=(panel?.key==='product'||panel?.key==='inspect')&&items.find(i=>i.id===panel.id);
   const stamp=lastUpdated.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santo_Domingo'});
   const loading=<div className="pl-wait" role="status">Cargando vista…</div>;
   const dock=<nav key="dock" className="pl-dock ice14" aria-label="Accesos rápidos">
@@ -370,7 +378,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
           {wide&&<Icon label={walking?'Finalizar recorrido':'Salir de pantalla completa'} data-cue="close" onClick={endWide}><X/></Icon>}
         </div>
         <div className="pl-stage">
-          <Suspense fallback={loading}><Scene items={items} onSelect={pick} controlsRef={controls} onModeChange={setMode}
+          <Suspense fallback={loading}><Scene items={items} onSelect={inspect} onSales={sales} controlsRef={controls} onModeChange={setMode}
             walking={walking} spotlight={guide?.steps[guide.index].ids}/></Suspense>
           {!walking&&mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
         </div>
@@ -382,7 +390,9 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
       <Operations cue={cue} data={data} open={open} hidden={hidden} selectedId={selectedId} setSelectedId={setSelectedId} {...orderState}/>
     </Suspense>}
     {guide&&<Guide {...guide} advance={i=>visit(guide.steps,i)} stop={stopGuide}/>}
-    {panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
+    {panel?.key==='inspect'&&product&&isDetailedPhone(product)?<Suspense fallback={loading}>
+      <PhoneInspector product={product} onClose={close} onDetails={()=>pick(product)}/>
+    </Suspense>:panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
       {panel.key==='edit'&&<Editor tab={tab} layout={cfg} apply={v=>{save(layoutKey,v);setCfg(v);close();}}/>}
       {panel.key==='profile'&&<>
         <p><b>{name}</b> · {roleLabels[profile.role]}</p>
@@ -402,16 +412,17 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
         {modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
       </>}
       {panel.key==='ar'&&<ARPanel items={items}>
-        <Suspense fallback={null}><Scene items={items} onSelect={pick}/></Suspense>
+        <Suspense fallback={null}><Scene items={items} onSelect={inspect} onSales={sales}/></Suspense>
       </ARPanel>}
       {panel.key==='products'&&<CatalogList items={items} pick={pick}/>}
-      {panel.key==='product'&&(!product?<p>Esta variante ya no está activa.</p>:<>
+      {(panel.key==='product'||panel.key==='inspect')&&(!product?<p>Esta variante ya no está activa.</p>:<>
         <div className="pl-detail">
           {product.image&&<ProductImage productId={product.productId} source={product.image} alt={product.name}/>}
           <div><h3>{product.name}</h3><small>{categoryName(product.category)} · {product.sku}</small></div>
         </div>
         <p>{integer(product.stock)} disponibles · {integer(product.reserved)} reservadas</p>
         {product.price!==null&&<h3>{hidden?'••••':money(product.price)}</h3>}
+        {isDetailedPhone(product)&&<Row icon={<Rotate3D/>} title="Examinar iPhone" onClick={()=>inspect(product)}/>}
         <Row icon={<Boxes/>} title="Abrir en inventario" onClick={()=>open('/inventario?variante='+product.id)}/>
         {p.purchase&&<Row title="Registrar compra" icon={<Truck/>} onClick={()=>open('/compras?nuevo=1&variante='+product.id)}/>}
         {p.sell&&product.stock>0&&<button className="pl-save" onClick={()=>open('/ventas?nuevo=1&variante='+product.id)}><Plus/>Nueva venta</button>}

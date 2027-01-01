@@ -1,0 +1,55 @@
+import { expect, retailFixture, test } from './fixtures';
+
+test('Pulso keeps the detailed phone with its inventory variant, pans and opens the front register', async ({ page }) => {
+  const data = retailFixture('admin');
+  const addPhone = (index: number, model: string, name: string) => {
+    const id = '11000000-0000-4000-8000-00000000000' + index;
+    const variant = '12000000-0000-4000-8000-00000000000' + index;
+    data.products.push({ ...data.products[0]!, id, brand: 'Apple', category: 'phone', model });
+    data.variants.push({ ...data.variants[0]!, id: variant, product_id: id, name, sku: 'PHONE-' + index });
+    data.stocks.push({ ...data.stocks[0]!, variant_id: variant, available: 1 });
+  };
+  // Even a variant beyond the first five phone IDs should occupy the original display.
+  for (let i = 0; i < 5; i++) addPhone(i, 'iPhone 14', '128 GB');
+  addPhone(5, 'iPhone 16 Pro Max', '256 GB · Black Titanium · Usado A+');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/rest/v1/rpc/storefront_list_orders_v1', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: [],
+  }));
+  await page.route('**/rest/v1/rpc/retail_bootstrap', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: data,
+  }));
+  // Exercise the stock-aware fallback without relying on a GPU in CI.
+  await page.addInitScript(() => Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined }));
+  await page.goto('/pulso');
+  const stage = page.locator('.p146-stage');
+  await expect(stage.locator('.p146-pin,.p146-pins')).toHaveCount(0);
+  await expect(stage.locator('svg')).toContainText('iPhone 16 Pro Max');
+  await expect(stage.locator('svg image')).toHaveCount(7);
+  const canvas = stage.locator('canvas');
+  const box = (await canvas.boundingBox())!;
+  const scale = Math.min(box.width / 1620, box.height / 857);
+  const x = (u: number) => box.x + box.width / 2 + (u - 810) * scale;
+  const y = (v: number) => box.y + box.height / 2 + (v - 428.5) * scale;
+  await page.mouse.click(x(261), y(425));
+  const inspector = page.getByRole('dialog', { name: 'iPhone 16 Pro Max' });
+  await expect(inspector).toBeVisible();
+  for (const name of ['Trasera', 'Pantalla', 'Cámaras', 'Titanio', 'USB-C']) {
+    await expect(inspector.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await inspector.getByRole('button', { name: 'Detalle del producto' }).click();
+  await expect(page.getByRole('dialog')).toContainText('PHONE-5');
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await canvas.press('Home');
+  const poster = stage.locator('svg');
+  await expect.poll(async () => (await poster.boundingBox())?.width).toBeCloseTo(box.width, 0);
+  await page.mouse.move(x(760), y(547));
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(x(760) + 72, y(547) - 36, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => (await poster.boundingBox())?.x).toBeCloseTo(box.x + 72, 0);
+  await expect(page).toHaveURL(/\/pulso$/);
+  await page.mouse.click(x(760) + 72, y(547) - 36);
+  await expect(page).toHaveURL(/\/ventas$/);
+});

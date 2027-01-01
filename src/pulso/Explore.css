@@ -53,6 +53,7 @@
  .pl146 .pl-title .pl-explore-box .pl-explore svg:first-child{display:none}
 }
 @media(prefers-reduced-motion:reduce){.pl146 .pl-guide>i,.pl146 .pl-explore-box .pl-explore svg:last-child{transition:none}}
+.pl146.pl-wide .p146-stage>canvas{touch-action:none}
 .pl146 .p146-stage[data-walk="3d"]>canvas{touch-action:none;filter:none}
 .pl146 .pl-walk-bar{position:absolute;z-index:4;inset:auto 0 max(14px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;padding-inline:10px;pointer-events:none}
 .pl146 .pl-walk-bar small{color:#f5fbff;padding:5px 11px;background:#0a2338d9;font-size:13px;border-radius:14px;text-align:center}

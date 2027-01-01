@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storeDisplay } from './storeDisplay';
+import { isDetailedPhone, storeDisplay } from './storeDisplay';
 
 function label(category: string, brand: string, model: string, variantName: string) {
   const name = [brand, model, variantName].join(' · ');
@@ -40,10 +40,20 @@ describe('Pulso shelf recognition', () => {
     expect(label('other','Marca','AX900','Repuesto').kind).toBe('other');
   });
 
-  it('keeps the phone plaque and full pin exactly as before', () => {
+  it('keeps other phone plaques and their full accessible names', () => {
     expect(label('phone','Apple','iPhone 14 Pro Max','128 GB')).toMatchObject({
       title: 'iPhone 14 Pro…', subtitle: '', pin: 'Apple · iPhone 14 Pro Max · 128 GB',
     });
+  });
+
+  it('reserves the detailed model only for the Black Titanium iPhone 16 Pro Max', () => {
+    const item = { category: 'phone', brand: 'Apple', model: 'iPhone 16 Pro Max', variantName: '256 GB · Black Titanium', name: '' };
+    expect(isDetailedPhone(item)).toBe(true);
+    expect(storeDisplay(item).title).toBe('iPhone 16 Pro Max');
+    expect(isDetailedPhone({ ...item, variantName: '512 GB · Titanio negro' })).toBe(true);
+    expect(isDetailedPhone({ ...item, variantName: '256 GB · Desert Titanium' })).toBe(false);
+    expect(isDetailedPhone({ ...item, model: 'iPhone 16 Pro' })).toBe(false);
+    expect(isDetailedPhone({ ...item, model: 'iPhone 14 Pro Max' })).toBe(false);
   });
 
   it('keeps the brand and measurement readable for long product names', () => {

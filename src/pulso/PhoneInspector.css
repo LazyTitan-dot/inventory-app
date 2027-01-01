@@ -1,0 +1,44 @@
+.pl146 dialog.pl-phone{width:min(94vw,1050px);height:min(92dvh,960px);max-width:none;max-height:none;padding:0;margin:auto;overflow:hidden;border-radius:28px;border:1px solid #b7e4ff40;background:#081524;color:#f4fbff;box-shadow:0 32px 110px #01091699;color-scheme:dark}
+.pl-phone::backdrop{background:#030c19bc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.pl-phone>section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;background:radial-gradient(ellipse 63% 58% at 50% 46%,#355573 0%,#1a354d 48%,transparent 96%),linear-gradient(155deg,#112941,#081421 63%)}
+.pl-phone header{display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;align-items:center;text-align:center;padding:18px 20px 5px}
+.pl-phone header h2{font-size:clamp(18px,2.2vw,26px);letter-spacing:-.035em;margin:0;line-height:1.24}
+.pl-phone header small{display:block;color:#b6cada;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px;margin-top:3px}
+.pl146 .pl-phone button{min-height:44px;min-width:44px;gap:5px;padding:0 12px;color:#e5f4ff;border-radius:16px;cursor:pointer}
+.pl146 .pl-phone button:hover{background:#a6d9ff15}
+.pl146 .pl-phone button[aria-pressed=true]{color:#94edff;background:#52ddfc26;box-shadow:inset 0 0 0 1px #70ddff40}
+.pl-phone header button{justify-self:start;font-size:14px}
+.pl-phone header button:last-child{justify-self:end}
+.pl-phone :is(button,label) svg{width:19px;height:19px}
+.pl-phone-art{position:relative;min-width:0;min-height:0}
+.pl-phone-art canvas{position:absolute;inset:0;width:100%;height:100%;outline-offset:-3px;touch-action:none;cursor:grab}
+.pl-phone-art canvas:active{cursor:grabbing}
+.pl-phone-art :is(p,[role=alert]){position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#e5f4ff}
+.pl-phone fieldset{border:0;margin:0;padding:0 12px 18px;min-width:0;display:grid;justify-items:center;gap:12px}
+.pl-phone fieldset>div{display:flex;align-items:center;max-width:100%;background:#04132496;border:1px solid #b3e1ff26;border-radius:21px;padding:4px;box-shadow:0 4px 20px #01091520}
+.pl-phone-tools label{display:flex;align-items:center;gap:11px;padding:0 14px;margin-left:4px;border-left:1px solid #c3dfff36}
+.pl-phone-tools input{width:clamp(70px,15vw,160px);margin:0;height:36px;accent-color:#67e3ff}
+.pl146 .pl-phone-poses button{padding:0 20px;font-size:14px;gap:8px}
+@media(max-width:660px){
+ .pl146 dialog.pl-phone{width:100vw;height:100dvh;border:0;border-radius:0}
+ .pl-phone>section{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ .pl-phone header{padding:14px 6px 0;grid-template-columns:68px minmax(0,1fr) 68px}
+ .pl-phone header small{font-size:11px}
+ .pl146 .pl-phone header button{font-size:12px;padding:0 4px;gap:0}
+ .pl-phone header button:first-child span{display:none}
+ .pl-phone fieldset{padding:0 6px 12px;gap:8px}
+ .pl-phone fieldset>div{width:100%;justify-content:center}
+ .pl146 .pl-phone-tools button{padding:0}
+ .pl-phone-tools label{min-width:0;flex:1;padding:0 8px;gap:7px}
+ .pl-phone-tools input{min-width:0;width:100%}
+ .pl146 .pl-phone-poses button{padding:6px 0;flex:1;gap:4px;font-size:11px;flex-direction:column}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .pl146 dialog.pl-phone{height:100dvh;width:100vw;border:0;border-radius:0}
+ .pl-phone>section{grid-template-columns:1fr 245px;grid-template-rows:auto 1fr;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+ .pl-phone header{grid-column:span 2;padding:2px 12px}
+ .pl-phone fieldset{align-content:center;padding:2px 8px 8px;gap:6px}
+ .pl-phone fieldset>div{flex-wrap:wrap;justify-content:center}
+ .pl146 .pl-phone-poses button{font-size:12px;gap:4px;padding:0 6px;min-height:38px}
+ .pl-phone-tools label{border:none}
+}
