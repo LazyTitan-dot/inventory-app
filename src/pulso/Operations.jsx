@@ -757,11 +757,11 @@ function City({list,selectedId,onSelect}) {
     </div>}
     {state==='ready'?<>
       <div className="po-tools">
-        <button type="button" aria-label="Centrar mapa" onClick={()=>api.current?.focus()}><Crosshair size={17}/><span>Centrar</span></button>
-        <div><button type="button" aria-label="Acercar mapa" onClick={()=>api.current?.zoom(1.25)}><Plus size={18}/></button>
-        <button type="button" aria-label="Alejar mapa" onClick={()=>api.current?.zoom(.8)}><Minus size={18}/></button></div>
+        <button type="button" aria-label="Centrar mapa" data-cue="slide" onClick={()=>api.current?.focus()}><Crosshair size={17}/><span>Centrar</span></button>
+        <div><button type="button" aria-label="Acercar mapa" data-cue="step" onClick={()=>api.current?.zoom(1.25)}><Plus size={18}/></button>
+        <button type="button" aria-label="Alejar mapa" data-cue="step" onClick={()=>api.current?.zoom(.8)}><Minus size={18}/></button></div>
       </div>
-      <button type="button" className="po-mode" aria-label={plan?'Ver mapa en 3D':'Ver mapa en 2D'} onClick={()=>api.current?.toggle()}>
+      <button type="button" className="po-mode" data-cue="slide" aria-label={plan?'Ver mapa en 3D':'Ver mapa en 2D'} onClick={()=>api.current?.toggle()}>
         <Layers size={17}/>{plan?'3D':'2D'}
       </button>
       {!!list.length&&<span className="po-located"><MapPin size={15}/>{located?located+' de '+list.length+' en mapa':'Sin ubicaciones en el mapa'}</span>}
@@ -863,7 +863,7 @@ function Detail({row,data,open,hidden}) {
   </div>;
 }
 
-export default function Operations({data,orders,ordersError,ordersLoading,open,hidden,selectedId,setSelectedId}) {
+export default function Operations({cue,data,orders,ordersError,ordersLoading,open,hidden,selectedId,setSelectedId}) {
   const canShop=canReadOrders(data);
   const records=useMemo(()=>recordsFor(data,orders,canShop),[data,orders,canShop]);
   const [filter,setFilter]=useState(()=>records.some(o=>o.id===selectedId&&terminal.has(o.status))?'history':'active');
@@ -872,8 +872,9 @@ export default function Operations({data,orders,ordersError,ordersLoading,open,h
   const detail=useRef(null);
   const select=useCallback(id=>{
     setSelectedId(id);
+    cue?.('pin');
     if(window.matchMedia('(max-width:850px)').matches)detail.current?.scrollIntoView({block:'nearest'});
-  },[setSelectedId]);
+  },[cue,setSelectedId]);
   const showFilter=key=>{setFilter(key);setSelectedId(null)};
   const history=records.filter(o=>terminal.has(o.status));
   const current=records.length-history.length;
@@ -908,7 +909,7 @@ export default function Operations({data,orders,ordersError,ordersLoading,open,h
         {canShop&&ordersError&&<p role="status">No se pudieron actualizar los pedidos web.</p>}
         {canShop&&orders?.length>=150&&<small>La lista incluye los últimos 150 pedidos web.</small>}
         {list.length?<div className="po-rows">
-          {list.map(row=><button key={row.id} type="button" aria-pressed={selected?.id===row.id} onClick={()=>select(row.id)}>
+          {list.map(row=><button key={row.id} type="button" aria-pressed={selected?.id===row.id} data-cue="handled" onClick={()=>select(row.id)}>
             {row.web?<Package size={17}/>:<Truck size={17}/>}
             <span><b>{row.zone||row.customer||row.ref}</b><small>{row.ref} · {row.items[0]?.label||row.kind}</small></span>
             <Status row={row}/>

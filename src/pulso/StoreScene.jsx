@@ -427,7 +427,7 @@ function controller(host,canvas,poster,pins,initial,events){
     const x=e.clientX-rect.left,y=e.clientY-rect.top,w=rect.width,h=rect.height
     const k=Math.min(w/1620,h/857),px=810+(x-w/2)/k,py=428.5+(y-h/2)/k
     const i=gl?gl.pick(x/w,y/h):boxes.findIndex(([a,b,c,d],j)=>plan.slots[j]&&px>=a&&px<=a+c&&py>=b&&py<=b+d+24)
-    if(plan.slots[i]){focus(i);events.current.onSelect?.(plan.slots[i])}
+    if(plan.slots[i]){focus(i);events.current.onSelect?.(plan.slots[i],anchors[i][0]/11)}
   })
   for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,e=>touches.delete(e.pointerId))
   on(canvas,'wheel',e=>{
@@ -496,7 +496,7 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange})
     }
   },[controlsRef])
   useEffect(()=>scene.current?.update(plan),[plan])
-  function select(p){scene.current?.api.focus(p.id);onSelect?.(p)}
+  function select(p,i){scene.current?.api.focus(p.id);onSelect?.(p,anchors[i][0]/11)}
   return <div ref={host} className="p146-stage">
     <style>{styles}</style>
     <svg viewBox="0 0 1620 857" aria-hidden="true" ref={poster}>
@@ -532,14 +532,14 @@ export default function StoreScene({items=[],onSelect,controlsRef,onModeChange})
     <div className="p146-pins" ref={pins}>
       {plan.pins.map(i=>{
         const p=plan.slots[i]
-        return <button key={i} type="button" className="p146-pin" data-slot={i} style={{'--c':color(p)}} onClick={()=>select(p)}
+        return <button key={i} type="button" className="p146-pin" data-slot={i} style={{'--c':color(p)}} onClick={()=>select(p,i)}
           aria-label={short(p)+' · '+format(p.stock)+' disponibles'} title={short(p)}>
           <span><em>{short(p)}</em><b>{format(p.stock)}</b></span><i/><s/>
         </button>
       })}
     </div>
     <div className="p146-access">
-      {plan.slots.map((p,i)=>p&&!plan.pins.includes(i)&&<button key={i} type="button" onClick={()=>select(p)}>{short(p)} · {format(p.stock)} disponibles</button>)}
+      {plan.slots.map((p,i)=>p&&!plan.pins.includes(i)&&<button key={i} type="button" onClick={()=>select(p,i)}>{short(p)} · {format(p.stock)} disponibles</button>)}
     </div>
   </div>
 }

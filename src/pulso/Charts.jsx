@@ -111,9 +111,9 @@ function Line({ coords, baseline = 100 }) {
   </svg>;
 }
 
-function Plot({ points, current, preview, select, mode, compact, caption, format, currency, stock, today }) {
+function Plot({ points, current, pinned, cue, preview, select, mode, compact, caption, format, currency, stock, today }) {
   const surface = useRef(null);
-  const held = useRef(null);
+  const held = useRef(null), origin = useRef(0);
   const size = points.length, last = size - 1;
   const values = points.map((p) => p.amount);
   const { coordinate, ticks } = scale(values, mode === 0 && (stock || compact), currency);
@@ -138,6 +138,7 @@ function Plot({ points, current, preview, select, mode, compact, caption, format
     onPointerDown={(e) => {
       if (e.button !== 0 || !e.isPrimary || held.current !== null) return;
       held.current = e.pointerId;
+      origin.current = e.clientX;
       e.currentTarget.setPointerCapture(e.pointerId);
       preview(at(e));
     }}
@@ -145,7 +146,12 @@ function Plot({ points, current, preview, select, mode, compact, caption, format
       if (held.current === e.pointerId || (held.current === null && e.pointerType === 'mouse')) preview(at(e));
     }}
     onPointerUp={(e) => {
-      if (held.current === e.pointerId) { held.current = null; select(at(e)); }
+      if (held.current === e.pointerId) {
+        const hit = at(e);
+        if (hit !== pinned && Math.abs(e.clientX - origin.current) < 6) cue?.('soft', .26);
+        held.current = null;
+        select(hit);
+      }
     }}
     onPointerCancel={cancel} onLostPointerCapture={cancel}
     onPointerLeave={() => { if (held.current === null) preview(null); }}
@@ -174,7 +180,7 @@ function Plot({ points, current, preview, select, mode, compact, caption, format
   </div>;
 }
 
-function MetricPanel({ figures, metric, setMetric, days, setDays, hidden, setHidden, compact, onExpand, onInspect, open }) {
+function MetricPanel({ cue, figures, metric, setMetric, days, setDays, hidden, setHidden, compact, onExpand, onInspect, open }) {
   const [mode, setMode] = useState(compact ? 0 : 2);
   const [pinned, setPinned] = useState(null);
   const [hover, setHover] = useState(null);
@@ -201,7 +207,7 @@ function MetricPanel({ figures, metric, setMetric, days, setDays, hidden, setHid
     onClick={() => setMode(modeNext)}><Type className="i" /></button>;
   const toggle = <button type="button" className="hide145" aria-label={hidden ? 'Mostrar importes' : 'Ocultar importes'}
     aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff className="i" /> : <Eye className="i" />}</button>;
-  const chart = <Plot points={points} current={current} preview={(i) => setHover(i == null ? null : points[i].day)}
+  const chart = <Plot cue={cue} pinned={selected < 0 ? points.length - 1 : selected} points={points} current={current} preview={(i) => setHover(i == null ? null : points[i].day)}
     select={(i) => { setPinned(points[i].day); setHover(null); }} currency={currency} mode={mode} compact={compact} stock={stock}
     today={figures.today} caption={[currency ? 'Ventas netas por día' : 'Número de ventas por día', 'Unidades disponibles al cierre', 'Entregas completadas por día'][metric]}
     format={format} />;
@@ -225,7 +231,7 @@ function MetricPanel({ figures, metric, setMetric, days, setDays, hidden, setHid
           {periods.map((v) => <option key={v} value={v}>{v} días</option>)}
         </select>
       </label>{viewMode}
-      <button type="button" className="expand145" onClick={onExpand} aria-label={'Ver ' + labels[metric] + ' en Inteligencia'}><Maximize2 className="i" /></button>
+      <button type="button" className="expand145" data-cue="rise" onClick={onExpand} aria-label={'Ver ' + labels[metric] + ' en Inteligencia'}><Maximize2 className="i" /></button>
     </div>
     <button type="button" className="figure145" data-long={currency && num(row.amount).length > 8}
       onClick={inspect} aria-label={'Ver ' + labels[metric] + ' · ' + shortDate + ' · ' + format(row.amount)}>
@@ -257,11 +263,11 @@ function MetricPanel({ figures, metric, setMetric, days, setDays, hidden, setHid
     </div>
     {chart}
     <div className="inDetail">
-      <button type="button" onClick={() => setPinned(points[current - 1].day)} disabled={current === 0} aria-label="Día anterior"><ChevronLeft className="i" /></button>
+      <button type="button" onClick={() => setPinned(points[current - 1].day)} disabled={current === 0} data-cue="day" aria-label="Día anterior"><ChevronLeft className="i" /></button>
       <div className="inRead" aria-live="polite" aria-atomic="true">
         <strong>{format(row.amount)}</strong><span>{shortDate}{currency && ' · ' + plural(salesCount, 'venta')}</span>
       </div>
-      <button type="button" onClick={() => setPinned(points[current + 1].day)} disabled={current >= points.length - 1} aria-label="Día siguiente"><ChevronRight className="i" /></button>
+      <button type="button" onClick={() => setPinned(points[current + 1].day)} disabled={current >= points.length - 1} data-cue="day" aria-label="Día siguiente"><ChevronRight className="i" /></button>
       <button type="button" className="inShop" onClick={inspect}>Ver detalle <ChevronRight className="i" /></button>
     </div>
     {tabs}
@@ -334,7 +340,7 @@ function ringSlice(from, to) {
     'L' + at(to, 63) + 'A63,39.06 0 ' + flag + ' 0 ' + at(from, 63) + 'Z';
 }
 
-export function Ring({ segments, total, onSelect, unit = 'uds.' }) {
+export function Ring({ segments, total, onSelect, cue, unit = 'uds.' }) {
   const [active, setActive] = useState(null);
   const shine = useId(), shade = useId();
   const slices = segments.map(({ value, color, label }, i) => {
@@ -359,7 +365,7 @@ export function Ring({ segments, total, onSelect, unit = 'uds.' }) {
       </defs>
       {!slices.length && <ellipse cx="100" cy="68" rx="78" ry="49" fill="none" stroke="#7eacc434" strokeWidth="17" />}
       {slices.map(({ path, index, color, label, value }) => <g key={label} className={'pl-wedge' + (index === active ? ' selected' : '')}
-        fill={color} tabIndex={0} role="button" aria-label={label + ' · ' + integer(value)}
+        fill={color} data-cue={cue} tabIndex={0} role="button" aria-label={label + ' · ' + integer(value)}
         onFocus={() => setActive(index)} onBlur={() => setActive(null)}
         onPointerEnter={() => setActive(index)} onPointerLeave={() => setActive(null)}
         onClick={() => onSelect?.(index)}

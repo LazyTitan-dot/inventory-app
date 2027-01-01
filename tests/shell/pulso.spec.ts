@@ -96,3 +96,51 @@ test('admin can explore inventory, orders and analytics via the separate Pulso U
   await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
   await expect(page.locator('[data-pulso]')).toHaveCount(0);
 });
+
+test.describe('Pulso 14.6 sounds', () => {
+  test.use({ hasTouch: true });
+
+  for (const width of [390, 1440]) {
+    test('original stereo activation, contextual buttons and silent mute at ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.route(ordersRpc, route => route.fulfill({
+        headers: { 'access-control-allow-origin': '*' }, json: [],
+      }));
+      await page.addInitScript(() => {
+        const frames: number[] = [];
+        Object.assign(window, { pulsoFrames: frames });
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const b = this.buffer;
+          if (b) frames.push(b.sampleRate === 32000 && b.numberOfChannels === 2 ? b.length : -1);
+          return start.apply(this, args);
+        };
+      });
+      const frames = () => page.evaluate(() => (window as Window & { pulsoFrames?: number[] }).pulsoFrames);
+      const press = async (label: string) => {
+        const button = page.getByRole('button', { name: label, exact: true });
+        if (width === 390) await button.tap();
+        else await button.click();
+      };
+      await page.goto('/?panel=pulso');
+      await press('Tienda');
+      expect(await frames()).toEqual([]);
+      await press('Activar sonido');
+      await expect(page.getByRole('button', { name: 'Silenciar', pressed: true })).toBeVisible();
+      // 14.6 arrival = 1.86 s + 0.29 s of reflections. No generic click underneath.
+      expect(await frames()).toEqual([68800]);
+      await press('Explorar');
+      await press('Cerrar');
+      await press('Operaciones');
+      await press('Inteligencia');
+      await press('Tienda');
+      const sequence = [68800, 7680, 12960, 40000, 45121, 26881];
+      expect(await frames()).toEqual(sequence);
+      await press('Silenciar');
+      await press('Operaciones');
+      expect(await frames()).toEqual(sequence);
+      await press('Activar sonido');
+      expect(await frames()).toEqual([...sequence, 68800]);
+    });
+  }
+});
