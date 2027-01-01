@@ -340,11 +340,12 @@ function ringSlice(from, to) {
     'L' + at(to, 63) + 'A63,39.06 0 ' + flag + ' 0 ' + at(from, 63) + 'Z';
 }
 
-export function Ring({ segments, total, onSelect, stock = false }) {
+export function Ring({ segments, total, onSelect, stock = false, selectedIndex }) {
   const [hovered, setHovered] = useState(null);
   const [focused, setFocused] = useState(null);
-  const active = hovered ?? focused;
+  const active = hovered ?? focused ?? selectedIndex;
   const interaction = (index) => ({
+    'aria-pressed': selectedIndex === undefined ? undefined : selectedIndex === index,
     onPointerEnter: () => setHovered(index),
     onPointerLeave: () => setHovered(null),
     onPointerCancel: () => setHovered(null),
@@ -360,6 +361,8 @@ export function Ring({ segments, total, onSelect, stock = false }) {
       {!segments.length && <span className="inHint">Sin existencias disponibles</span>}
       {segments.map(({ label, color, value }, i) =>
         <button type="button" key={label} className={i === active ? 'selected' : undefined}
+          aria-label={selectedIndex === undefined ? undefined : label}
+          aria-description={selectedIndex === undefined ? undefined : integer(value)}
           data-cue={stock ? 'shop' : undefined} title={stock ? undefined : label} {...interaction(i)}>
           <i style={{ background: color }} />
           {stock ? <>{label}<b>{integer(value)}</b></> :

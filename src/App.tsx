@@ -68,7 +68,15 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 const Audit = lazy(() => import('./pages/Settings').then((m) => ({ default: m.AuditPage })));
 const Pulso = lazy(() => import('./pulso/Pulso'));
 
-export function Shell() {
+function ClassicRedirect() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.location.replace(pathname === '/inventario' ? '/inventario' + search : '/');
+  }, [pathname, search]);
+  return <StartupScreen title="Abriendo tu espacio de trabajo" message="Cargando vista…" />;
+}
+
+export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
   const { data, refresh, refreshing, lastUpdated, notify } = useRetail();
   const [menu, setMenu] = useState(false);
   const [compact, setCompact] = useState(() => {
@@ -119,6 +127,10 @@ export function Shell() {
       window.localStorage.setItem('smartliving-theme', theme);
     } catch { /* Storage can be unavailable in private browsers. */ }
   }, [theme]);
+  const [pulsoLight, setPulsoLight] = useState(() => {
+    try { return foundation && window.localStorage.getItem('pulso-light') === 'true'; }
+    catch { return false; }
+  });
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
   const p = data.permissions;
@@ -155,6 +167,119 @@ export function Shell() {
     } finally {
       setLoggingOut(false);
     }
+  }
+  // Both presentations share the permission checks and the live retail session.
+  const pageTheme = foundation ? (pulsoLight ? 'light' : 'dark') : theme;
+  const routes = (
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route
+        path="/tienda-online"
+        element={canManageStorefront ? <StorefrontAdmin theme={pageTheme} /> : <Navigate to="/inventario" replace />}
+      />
+      <Route path="/inventario" element={<Catalog pulso={foundation} />} />
+      <Route
+        path="/ventas"
+        element={
+          viewCommerce ? <Commerce kind="sale" /> : <Navigate to="/inventario" replace />
+        }
+      />
+      <Route
+        path="/compras"
+        element={
+          p.purchase ? <Commerce kind="purchase" /> : <Navigate to="/inventario" replace />
+        }
+      />
+      <Route
+        path="/cotizaciones"
+        element={
+          viewCommerce ? <Commerce kind="quote" /> : <Navigate to="/inventario" replace />
+        }
+      />
+      <Route
+        path="/clientes"
+        element={
+          viewCommerce ? (
+            <Contacts kind="customer" />
+          ) : (
+            <Navigate to="/inventario" replace />
+          )
+        }
+      />
+      <Route
+        path="/proveedores"
+        element={
+          p.purchase ? <Contacts kind="supplier" /> : <Navigate to="/inventario" replace />
+        }
+      />
+      <Route
+        path="/posventa"
+        element={viewCommerce ? <AfterSales /> : <Navigate to="/inventario" replace />}
+      />
+      <Route
+        path="/entregas"
+        element={
+          viewCommerce || p.purchase ? (
+            <Deliveries />
+          ) : (
+            <Navigate to="/inventario" replace />
+          )
+        }
+      />
+      <Route
+        path="/promociones"
+        element={viewCommerce ? <Promotions /> : <Navigate to="/inventario" replace />}
+      />
+      <Route
+        path="/reportes"
+        element={p.manage_business ? <Reports /> : <Navigate to="/inventario" replace />}
+      />
+      <Route
+        path="/configuracion"
+        element={p.manage_business ? <Settings /> : <Navigate to="/inventario" replace />}
+      />
+      <Route
+        path="/auditoria"
+        element={p.view_audit ? <Audit /> : <Navigate to="/inventario" replace />}
+      />
+      <Route
+        path="*"
+        element={
+          <section className="panel empty-state">
+            <h1>Esta página no existe</h1>
+            <p>Vuelve al resumen para continuar con tu negocio.</p>
+            <Link className="button primary" to="/">
+              Ir al resumen
+            </Link>
+          </section>
+        }
+      />
+    </Routes>
+  );
+  if (foundation) {
+    if (!p.manage_business) return <ClassicRedirect />;
+    const inventory = /^\/inventario\/*$/i.test(location.pathname);
+    return (
+      <div className="app-layout" data-theme={pageTheme} data-pulso="14.6" data-foundation="1.0"
+        data-pulso-inventory={inventory ? '1.0' : undefined}>
+        <a className="skip-link" href="#contenido">Saltar al contenido</a>
+        <main id="contenido" tabIndex={-1}>
+          <Suspense fallback={<StartupScreen title="Pulso" message="Cargando vista…" />}>
+            <Pulso key={data.profile.id} onLogout={logout} loggingOut={loggingOut}
+              foundation={{ light: pulsoLight, setLight: setPulsoLight }}
+              palette={searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}>
+              {location.pathname !== '/' && (
+                <div key={location.pathname} className={inventory ? 'pf-page' : 'pf-page page-content'}>
+                  <Suspense fallback={<div className="pl-wait" role="status">Cargando vista…</div>}>
+                    {routes}
+                  </Suspense>
+                </div>
+              )}
+            </Pulso>
+          </Suspense>
+        </main>
+      </div>
+    );
   }
   if (location.pathname === '/' && p.manage_business &&
       new URLSearchParams(location.search).get('panel') === 'pulso')
@@ -338,90 +463,7 @@ export function Shell() {
               </div>
             }
           >
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route
-                path="/tienda-online"
-                element={canManageStorefront ? <StorefrontAdmin theme={theme} /> : <Navigate to="/inventario" replace />}
-              />
-              <Route path="/inventario" element={<Catalog />} />
-              <Route
-                path="/ventas"
-                element={
-                  viewCommerce ? <Commerce kind="sale" /> : <Navigate to="/inventario" replace />
-                }
-              />
-              <Route
-                path="/compras"
-                element={
-                  p.purchase ? <Commerce kind="purchase" /> : <Navigate to="/inventario" replace />
-                }
-              />
-              <Route
-                path="/cotizaciones"
-                element={
-                  viewCommerce ? <Commerce kind="quote" /> : <Navigate to="/inventario" replace />
-                }
-              />
-              <Route
-                path="/clientes"
-                element={
-                  viewCommerce ? (
-                    <Contacts kind="customer" />
-                  ) : (
-                    <Navigate to="/inventario" replace />
-                  )
-                }
-              />
-              <Route
-                path="/proveedores"
-                element={
-                  p.purchase ? <Contacts kind="supplier" /> : <Navigate to="/inventario" replace />
-                }
-              />
-              <Route
-                path="/posventa"
-                element={viewCommerce ? <AfterSales /> : <Navigate to="/inventario" replace />}
-              />
-              <Route
-                path="/entregas"
-                element={
-                  viewCommerce || p.purchase ? (
-                    <Deliveries />
-                  ) : (
-                    <Navigate to="/inventario" replace />
-                  )
-                }
-              />
-              <Route
-                path="/promociones"
-                element={viewCommerce ? <Promotions /> : <Navigate to="/inventario" replace />}
-              />
-              <Route
-                path="/reportes"
-                element={p.manage_business ? <Reports /> : <Navigate to="/inventario" replace />}
-              />
-              <Route
-                path="/configuracion"
-                element={p.manage_business ? <Settings /> : <Navigate to="/inventario" replace />}
-              />
-              <Route
-                path="/auditoria"
-                element={p.view_audit ? <Audit /> : <Navigate to="/inventario" replace />}
-              />
-              <Route
-                path="*"
-                element={
-                  <section className="panel empty-state">
-                    <h1>Esta página no existe</h1>
-                    <p>Vuelve al resumen para continuar con tu negocio.</p>
-                    <Link className="button primary" to="/">
-                      Ir al resumen
-                    </Link>
-                  </section>
-                }
-              />
-            </Routes>
+            {routes}
           </Suspense>
         </main>
         <footer className="app-footer">
@@ -481,6 +523,8 @@ export default function App() {
     window.history.replaceState({}, '', '/');
     store.finishRecovery();
   }
+  // A path prefix keeps links, redirects, reloads and browser history in this edition.
+  const foundation = /^\/pulso(?:\/|$)/.test(window.location.pathname);
   if (loading)
     return <StartupScreen title="Abriendo tu espacio de trabajo" message="Comprobando tu sesión…" />;
   return (
@@ -497,8 +541,8 @@ export default function App() {
         />
       ) : (
         <RetailProvider key={session.user.id} userId={session.user.id}>
-          <BrowserRouter>
-            <Shell />
+          <BrowserRouter basename={foundation ? '/pulso' : '/'}>
+            <Shell foundation={foundation} />
           </BrowserRouter>
         </RetailProvider>
       )}

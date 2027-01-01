@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Bell, Boxes, ChartNoAxesCombined, Check, ChevronDown, ChevronRight,
   CircleCheck, ChevronUp, LayoutGrid, LogOut, Map, MapPin,
@@ -13,6 +13,7 @@ import { businessDate, categoryName, dateTime, matches, documentNumber, integer,
 import { canReadOrders, listOrders, storeItems } from './data';
 import { createPulsoSounds } from './uiSound';
 import './Pulso.css';
+import './Foundation.css';
 import { ARPanel, Explore, Guide, guideSteps } from './Explore';
 import Intelligence, { Ring, SalesCard } from './Charts';
 
@@ -38,7 +39,7 @@ class Recovery extends Component {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   render(){
-    return this.state.failed ? <div className="pl-recover" role="alert">No se pudo mostrar esta vista. <Link to="/">Volver al resumen clásico</Link></div> : this.props.children;
+    return this.state.failed ? <div className="pl-recover" role="alert">No se pudo mostrar esta vista. <a href="/">Volver al resumen clásico</a></div> : this.props.children;
   }
 }
 function Panel({title, onClose, children}) {
@@ -160,7 +161,11 @@ function CatalogList({items,pick}) {
     {list.map(p=><Row cue="handled" key={p.id} title={p.name} detail={p.sku} value={integer(p.stock)+' disp.'} onClick={()=>pick(p)}/>)}
   </>;
 }
-function Workspace({onLogout,loggingOut}) {
+function Workspace({onLogout,loggingOut,foundation,palette,children}) {
+  const {pathname,search}=useLocation();
+  const inModule=!!foundation && pathname!=='/';
+  const currentPath=pathname.toLowerCase().replace(/\/+$/,'');
+  const currentDock=currentPath==='/tienda-online'&&new URLSearchParams(search).get('vista')==='pedidos'?WEB:currentPath;
   const {data,lastUpdated,refresh,refreshing,notify}=useRetail();
   const profile=data.profile, p=data.permissions;
   const navigate=useNavigate();
@@ -174,7 +179,8 @@ function Workspace({onLogout,loggingOut}) {
   const [walking,setWalking]=useState(false);
   const [guide,setGuide]=useState(null);
   const stopGuide=useCallback(()=>setGuide(null),[]);
-  const [light,setLight]=useState(()=>read('pulso-light',false)===true);
+  const [localLight,setLocalLight]=useState(()=>read('pulso-light',false)===true);
+  const light=foundation?.light??localLight, setLight=foundation?.setLight??setLocalLight;
   const [sound,setSound]=useState(false);
   const audio=useRef(null), controls=useRef(null);
   const [metric,setMetric]=useState(0), [days,setDays]=useState(7), [hidden,setHidden]=useState(false);
@@ -196,8 +202,17 @@ function Workspace({onLogout,loggingOut}) {
   function close(){setPanel(null);}
   function show(key,title,props={}){setPanel({key,title,...props});}
   function pick(item,pan=0){cue('focus',pan);show('product','Detalle del producto',{id:item.id});}
-  function open(path){if(/^\/(?![\/\\])/.test(path))navigate(path);}
-  function page(index){close();setWide(false);setWalking(false);setTab(index);setMode('idle');window.scrollTo(0,0);}
+  function open(path){
+    if(foundation){
+      if(path==='/'){window.location.assign('/');return;}
+      close();
+    }
+    if(/^\/(?![\/\\])/.test(path))navigate(path);
+  }
+  function page(index){
+    if(inModule)navigate('/');
+    close();setWide(false);setWalking(false);setTab(index);setMode('idle');window.scrollTo(0,0);
+  }
   function select(id){setSelectedId(id);page(1);}
   function update(){refresh().catch(()=>notify('No se pudieron actualizar los datos.'));}
   const cue=useCallback((tag,pan)=>audio.current?.play(tag,pan),[]);
@@ -242,9 +257,9 @@ function Workspace({onLogout,loggingOut}) {
   }
   function buttonCue(e){
     if(!sound)return;
-    const button=e.target.closest('button, [role="button"]');
+    const button=e.target.closest(foundation?'button, [role="button"], a.button, a.pl-logo, summary':'button, [role="button"]');
     if(!button || button.disabled)return;
-    const tag=button.dataset.cue || 'touch';
+    const tag=button.dataset.cue || (foundation&&button.matches('.modal-heading button')?'close':'touch');
     // The toggle, map pins and product selection handle their own sounds.
     if(tag==='handled'||button.closest('.po-hud, .p146-pins, .p146-access'))return;
     if(tag==='shop')return cue('slide',-.36);
@@ -268,6 +283,16 @@ function Workspace({onLogout,loggingOut}) {
     window.addEventListener('keydown',dismiss);
     return ()=>window.removeEventListener('keydown',dismiss);
   },[wide]);
+  // Keep one sound engine and the dashboard preferences alive across module changes.
+  useEffect(()=>{
+    if(!inModule)return;
+    setPanel(null);
+    setWide(false);
+    setWalking(false);
+    setGuide(null);
+    setMode('idle');
+    window.scrollTo(0,0);
+  },[inModule,pathname]);
   const metricProps={data,lastUpdated,open,cue,metric,setMetric,days,setDays,hidden,setHidden,
     onExpand:()=>page(2),onInspect:(day,index)=>show('day',['Ventas netas','Movimientos de inventario','Entregas completadas'][index],{day,index})};
   const cards={
@@ -278,24 +303,36 @@ function Workspace({onLogout,loggingOut}) {
   const product=panel?.key==='product'&&items.find(i=>i.id===panel.id);
   const stamp=lastUpdated.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santo_Domingo'});
   const loading=<div className="pl-wait" role="status">Cargando vista…</div>;
-  return <div className={'pl146'+(light?' pl-light':'')+(wide?' pl-wide':'')}
+  const dock=<nav className="pl-dock ice14" aria-label="Accesos rápidos">
+    {links.map(([title,path,img])=>{
+      const active=inModule&&currentDock===path;
+      return <button key={title} data-cue="panel" className="pl-tool" aria-current={active?'page':undefined}
+        onClick={()=>active?window.scrollTo(0,0):open(path)}>
+        <img alt="" src={'/assets/pulso/'+img+'.webp'}/>{title}
+      </button>;
+    })}
+    <button data-cue="panel" className="pl-more" aria-current={inModule&&!links.some(([,path])=>path===currentDock)?'page':undefined} onClick={()=>show('more','Más opciones')}><LayoutGrid/>Más</button>
+    {p.sell&&<><i/><button data-cue="panel" className="pl-sale" aria-label="Nueva venta" onClick={()=>open('/ventas?nuevo=1')}><Plus/><span>Nueva venta</span></button></>}
+  </nav>;
+  return <div className={'pl146'+(foundation?' pf-shell':'')+(inModule?' pf-module':'')+(light?' pl-light':'')+(wide?' pl-wide':'')}
     style={{'--pl-extra':cfg.width*8+'px','--pl-tall':cfg.size*12+'px'}}
     onClickCapture={buttonCue}>
+    {palette}
     <div className="pl-haze" aria-hidden="true"><div/><i/><b/></div>
     <header className="pl-top">
-      <Link className="pl-logo" to="/" aria-label="Volver al resumen clásico"><img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living"/><span><Activity/>PULSO</span></Link>
+      <Link className="pl-logo" to="/" aria-label={foundation?"Inicio de Pulso":"Volver al resumen clásico"} onClick={foundation?()=>{stopGuide();setTab(0);window.scrollTo(0,0);}:undefined}><img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living"/><span><Activity/>PULSO</span></Link>
       <nav className="pl-tabs ice14" aria-label="Vistas de Pulso">
-        {tabs.map(([title,Glyph],i)=><button key={title} data-cue={['shop','map','rise'][i]} aria-pressed={i===tab} onClick={()=>page(i)}><Glyph/>{title}</button>)}
+        {tabs.map(([title,Glyph],i)=><button key={title} data-cue={['shop','map','rise'][i]} aria-pressed={!inModule&&i===tab} onClick={()=>page(i)}><Glyph/>{title}</button>)}
       </nav>
       <div className="pl-tools">
-        {tab!==1&&<Icon label="Editar paneles" onClick={()=>show('edit','Editar paneles')}><SlidersHorizontal/></Icon>}
+        {inModule?<Icon label="Actualizar información" disabled={refreshing} onClick={update}><RefreshCw className={refreshing?'spin':''}/></Icon>:tab!==1&&<Icon label="Editar paneles" onClick={()=>show('edit','Editar paneles')}><SlidersHorizontal/></Icon>}
         <Icon label="Buscar" data-cue="panel" onClick={()=>window.dispatchEvent(new Event('smartliving:search'))}><Search/></Icon>
         <Icon data-pulso-sound="" label={sound?'Silenciar':'Activar sonido'} data-cue="handled" aria-pressed={sound} onClick={toggleSound}>{sound?<Volume2/>:<VolumeX/>}</Icon>
         <Icon label="Notificaciones" data-cue="panel" onClick={()=>show('tasks','Notificaciones')}><Bell/>{!!(tasks.length+pending.length)&&<i/>}</Icon>
         <button data-cue="panel" className="pl-account" aria-label="Mi cuenta" onClick={()=>show('profile','Mi cuenta')}><b>{initials}</b><ChevronDown size={16}/></button>
       </div>
     </header>
-    {tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
+    {inModule?<>{children}{dock}</>:tab===0?<div className={'pl-shop'+(cfg.left?' pl-left':'')}>
       <section className="pl-floor" aria-label="Tienda principal">
         <div className="pl-title">
           <div className="pl-wide-title"><h1>{walking?'Recorrer tienda':'Tienda principal'}</h1><button className="pl-status" title={dateTime(lastUpdated.toISOString())} disabled={refreshing} onClick={update}><MapPin/>Santo Domingo<i/>{refreshing?'Actualizando…':stamp}</button></div>
@@ -308,11 +345,7 @@ function Workspace({onLogout,loggingOut}) {
           {!walking&&mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
         </div>
       </section>
-      <nav className="pl-dock ice14" aria-label="Accesos rápidos">
-        {links.map(([title,path,img])=><button key={title} data-cue="panel" className="pl-tool" onClick={()=>open(path)}><img alt="" src={'/assets/pulso/'+img+'.webp'}/>{title}</button>)}
-        <button data-cue="panel" className="pl-more" onClick={()=>show('more','Más opciones')}><LayoutGrid/>Más</button>
-        {p.sell&&<><i/><button data-cue="panel" className="pl-sale" aria-label="Nueva venta" onClick={()=>open('/ventas?nuevo=1')}><Plus/><span>Nueva venta</span></button></>}
-      </nav>
+      {dock}
       <div className="pl-boards">{cfg.shop.map(k=>cards[k])}</div>
     </div>:tab===2?<Intelligence {...metricProps} order={cfg.intel}/>:<Suspense fallback={loading}>
       <Operations cue={cue} data={data} open={open} hidden={hidden} selectedId={selectedId} setSelectedId={setSelectedId} {...orderState}/>
@@ -334,7 +367,7 @@ function Workspace({onLogout,loggingOut}) {
       </>}
       {panel.key==='more'&&<>
         <Row title="Todos los productos" icon={<Boxes/>} detail={items.length+' variantes activas'} onClick={()=>show('products','Productos')}/>
-        <Row cue="slide" title="Girar tienda" icon={<Rotate3D/>} onClick={()=>{close();controls.current?.orbit();}}/>
+        {!inModule&&<Row cue="slide" title="Girar tienda" icon={<Rotate3D/>} onClick={()=>{close();controls.current?.orbit();}}/>}
         {modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
       </>}
       {panel.key==='ar'&&<ARPanel items={items}>

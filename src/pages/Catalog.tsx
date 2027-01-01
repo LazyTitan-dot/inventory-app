@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ChevronLeft, ChevronRight, Plus, ScanLine, ZoomIn } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useRetail } from '../state/useRetail';
@@ -22,6 +22,8 @@ import './catalog.css';
 import './inventory-visual-v1.css';
 import './inventory-sales-glass-v2.css';
 import './apple-spacing-v2-1.css';
+
+const PulsoInventory = lazy(() => import('../pulso/Inventory'));
 
 function CatalogThumbnail({ product, onOpen }: { product: Product; onOpen: () => void }) {
   const source = product.images[0];
@@ -106,7 +108,7 @@ function CatalogPhotoPreview({ product, onClose }: { product: Product; onClose: 
   );
 }
 
-export function CatalogPage() {
+export function CatalogPage({ pulso = false }: { pulso?: boolean } = {}) {
   const { data, notify } = useRetail();
   const { run, busy, error } = useOperation();
   const [params, setParams] = useSearchParams();
@@ -279,7 +281,27 @@ export function CatalogPage() {
     }
   }
   return (
-    <div className="inventory-visual-v1 sl-refined-theme">
+    <div className={pulso ? 'inventory-visual-v1 sl-refined-theme pi-workspace' : 'inventory-visual-v1 sl-refined-theme'}>
+      {pulso ? (
+        <Suspense fallback={<p role="status">Cargando inventario…</p>}>
+          <PulsoInventory
+            visible={visible}
+            categories={Array.from(new Set(rows.map(({ product }) => product.category))).sort()}
+            counts={{
+              active: activeRows.length, available: availableRows.length, low_stock: positiveLowRows.length,
+              out: outRows.length, low: lowRows.length, units,
+              reserved: activeRows.reduce((sum, row) => sum + (row.stock?.reserved_web ?? 0), 0),
+            }}
+            financials={data.permissions.view_costs ? { value, revenue, potentialProfit, unpriced } : null}
+            filters={{ query, category, status, sort, setQuery, setCategory, selectStatus, setSort }}
+            actions={{
+              scan: () => setScanner(true), exportRows, openDetail, setPhoto, setEditor, setAdjustment,
+              setIdentifiers: data.features?.includes('serial_barcode_management_v1') ? setIdentifiers : undefined,
+              setArchiving,
+            }}
+          />
+        </Suspense>
+      ) : <>
       <PageHeader
         eyebrow="CATÁLOGO Y EXISTENCIAS"
         title="Inventario"
@@ -560,6 +582,7 @@ export function CatalogPage() {
           />
         )}
       </section>
+      </>}
       {photo && <CatalogPhotoPreview key={photo.id} product={photo} onClose={() => setPhoto(null)} />}
       {scanner && (
         <BarcodeScanner
