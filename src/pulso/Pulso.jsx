@@ -169,6 +169,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   const inModule=!!foundation && pathname!=='/';
   const currentPath=pathname.toLowerCase().replace(/\/+$/,'');
   const inventory=inModule&&currentPath==='/inventario';
+  const selling=inModule&&currentPath==='/ventas';
   const [keepScene,setKeepScene]=useState(!inModule);
   const currentDock=currentPath==='/tienda-online'&&new URLSearchParams(search).get('vista')==='pedidos'?WEB:currentPath;
   const {data,lastUpdated,refresh,refreshing,notify}=useRetail();
@@ -306,11 +307,12 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     window.addEventListener('keydown',dismiss);
     return ()=>window.removeEventListener('keydown',dismiss);
   },[wide]);
-  // Prime the inventory chunks off the critical path. The first tap should animate immediately.
+  // Prime the two product workspaces off the critical path. The first tap should animate immediately.
   useEffect(()=>{
     if(!foundation||inModule||navigator.connection?.saveData)return;
     const id=setTimeout(()=>{
       void import('../pages/Catalog').then(m=>m.CatalogPage.preloadPulso()).catch(()=>{});
+      void import('../pages/Commerce').then(m=>m.CommercePage.preloadPulso()).catch(()=>{});
     },650);
     return ()=>clearTimeout(id);
   },[!!foundation,inModule]);
@@ -344,15 +346,26 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   const dock=<nav key="dock" className="pl-dock ice14" aria-label="Accesos rápidos">
     {links.map(([title,path,img])=>{
       const active=inModule&&currentDock===path;
-      return <button key={title} data-cue="panel" className="pl-tool" aria-current={active?'page':undefined}
-        onClick={()=>active&&!inventory?document.querySelector('.pf-shell .pf-page')?.scrollTo(0,0):open(path)}>
+      return <button key={title} data-cue="panel" className="pl-tool" data-bag={foundation&&img==='bag'?active:undefined} aria-current={active?'page':undefined}
+        onClick={()=>{
+          if(active&&selling){
+            const params=new URLSearchParams(search);
+            for(const key of ['vista','documento'])params.delete(key);
+            open(path+(params.size?'?'+params:''));
+          }else if(active&&!inventory)document.querySelector('.pf-shell .pf-page')?.scrollTo(0,0);
+          else open(path);
+        }}>
         {foundation&&img==='box'?<Parcel open={active}/>:<img alt="" src={'/assets/pulso/'+img+'.webp'}/>}{title}
       </button>;
     })}
     <button data-cue="panel" className="pl-more" aria-current={inModule&&!links.some(([,path])=>path===currentDock)?'page':undefined} onClick={()=>show('more','Más opciones')}><LayoutGrid/>Más</button>
-    {p.sell&&<><i/><button data-cue="panel" className="pl-sale" aria-label="Nueva venta" onClick={()=>open('/ventas?nuevo=1')}><Plus/><span>Nueva venta</span></button></>}
+    {p.sell&&<><i/><button data-cue="panel" className="pl-sale" aria-label="Nueva venta" onClick={()=>{
+        const cashier=selling&&document.getElementById('pv-register');
+        if(cashier)cashier.reset();
+        else open('/ventas?nuevo=1');
+      }}><Plus/><span>Nueva venta</span></button></>}
   </nav>;
-  return <div className={'pl146'+(foundation?' pf-shell':'')+(foundation&&(inModule||tab===0)&&!wide?' pf-desk':'')+(inventory?' pf-stock':inModule?' pf-module':'')+(light?' pl-light':'')+(wide?' pl-wide':'')}
+  return <div className={'pl146'+(foundation?' pf-shell':'')+(foundation&&(inModule||tab===0)&&!wide?' pf-desk':'')+(selling?' pf-stock pf-sales':inventory?' pf-stock':inModule?' pf-module':'')+(light?' pl-light':'')+(wide?' pl-wide':'')}
     style={{'--pl-extra':cfg.width*8+'px','--pl-tall':cfg.size*12+'px'}}
     onClickCapture={buttonCue}>
     {palette}

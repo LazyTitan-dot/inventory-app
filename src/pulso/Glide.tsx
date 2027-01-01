@@ -3,7 +3,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { NavigationChevron } from '../components/NavigationChevron';
 import './Glide.css';
 
-type Props = { children: ReactNode; label: string; kind: 'categories' | 'products' };
+type Props = { children: ReactNode; label: string; kind: 'categories' | 'products'; twoRowHeight?: number };
 type Drag = { id: number; x: number; left: number; time: number; moved: boolean };
 const editing = 'input, select, textarea, [contenteditable], [popover], dialog';
 
@@ -12,7 +12,7 @@ function move(track: HTMLElement, page: number, animate = true) {
   track.scrollTo({ left: page * track.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
 }
 
-export default function Glide({ children, label, kind }: Props) {
+export default function Glide({ children, label, kind, twoRowHeight = 260 }: Props) {
   const id = useId();
   const track = useRef<HTMLDivElement>(null);
   const anchor = useRef(0);
@@ -31,14 +31,14 @@ export default function Glide({ children, label, kind }: Props) {
       const landscape = window.matchMedia('(max-height:540px) and (min-width:540px)').matches;
       const columns = landscape ? (root.clientWidth >= 680 ? 3 : 2)
         : root.clientWidth >= 780 ? 4 : root.clientWidth >= 540 ? 3 : 2;
-      const rows = root.clientHeight < (landscape ? 202 : 260) ? 1 : 2;
+      const rows = root.clientHeight < (landscape ? 202 : twoRowHeight) ? 1 : 2;
       setLayout(last => last.columns === columns && last.rows === rows ? last : { columns, rows });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     measure();
     return () => observer.disconnect();
-  }, []);
+  }, [twoRowHeight]);
 
   useLayoutEffect(() => {
     const node = track.current!;

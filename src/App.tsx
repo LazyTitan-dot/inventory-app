@@ -181,7 +181,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
       <Route
         path="/ventas"
         element={
-          viewCommerce ? <Commerce kind="sale" /> : <Navigate to="/inventario" replace />
+          viewCommerce ? <Commerce kind="sale" pulso={foundation} /> : <Navigate to="/inventario" replace />
         }
       />
       <Route
@@ -259,9 +259,10 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
   if (foundation) {
     if (!p.manage_business) return <ClassicRedirect />;
     const inventory = /^\/inventario\/*$/i.test(location.pathname);
+    const sales = /^\/ventas\/*$/i.test(location.pathname);
     return (
       <div className="app-layout" data-theme={pageTheme} data-pulso="14.6" data-foundation="1.0"
-        data-pulso-inventory={inventory ? '1.0' : undefined}>
+        data-pulso-inventory={inventory ? '1.0' : undefined} data-pulso-sales={sales ? '1.0' : undefined}>
         <a className="skip-link" href="#contenido">Saltar al contenido</a>
         <main id="contenido" tabIndex={-1}>
           <Suspense fallback={<StartupScreen title="Pulso" message="Cargando vista…" />}>
@@ -269,7 +270,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
               foundation={{ light: pulsoLight, setLight: setPulsoLight }}
               palette={searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}>
               {location.pathname !== '/' && (
-                <div key={location.pathname} className={inventory ? 'pf-page' : 'pf-page page-content'}>
+                <div key={location.pathname} className={inventory || sales ? 'pf-page' : 'pf-page page-content'}>
                   <Suspense fallback={<div className="pl-wait" role="status">Cargando vista…</div>}>
                     {routes}
                   </Suspense>

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Activity, Fragment, lazy, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   X,
@@ -79,6 +79,11 @@ import './mobile-sales-visual-v2-4.css';
 import './sales-counter.css';
 import './purchase-visual-v2.css';
 
+const loadPulsoSales = () => import('../pulso/Sales');
+const PulsoSales = lazy(loadPulsoSales);
+const PulsoHistory = lazy(() => loadPulsoSales().then(module => ({ default: module.SalesHistory })));
+CommercePage.preloadPulso = loadPulsoSales;
+
 type Kind = 'sale' | 'purchase' | 'quote';
 type CartLine = { variantId: string; quantity: number; expectedPrice: number; unitCost: number };
 type DetailMode =
@@ -134,7 +139,7 @@ function useNow() {
   return now;
 }
 
-export function CommercePage({ kind }: { kind: Kind }) {
+export function CommercePage({ kind, pulso = false }: { kind: Kind; pulso?: boolean }) {
   const { data } = useRetail();
   const now = useNow();
   const [query, setQuery] = useState('');
@@ -143,6 +148,7 @@ export function CommercePage({ kind }: { kind: Kind }) {
   const [purchaseDate, setPurchaseDate] = useState('');
   const [purchaseAdvancedOpen, setPurchaseAdvancedOpen] = useState(false);
   const [purchaseSort, setPurchaseSort] = useState<'recent' | 'oldest' | 'expected' | 'supplier'>('recent');
+  const [saleNumber, setSaleNumber] = useState(0);
   const [createdSaleId, setCreatedSaleId] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   const creating = params.get('nuevo') === '1';
@@ -165,10 +171,12 @@ export function CommercePage({ kind }: { kind: Kind }) {
   const setSelectedId = (id: string | null) => {
     setCreatedSaleId(null);
     const next = new URLSearchParams(params);
-    next.delete('nuevo');
-    next.delete('contacto');
-    next.delete('variante');
-    next.delete('cantidad');
+    if (!pulso || params.get('vista') !== 'historial') {
+      next.delete('nuevo');
+      next.delete('contacto');
+      next.delete('variante');
+      next.delete('cantidad');
+    }
     next.delete('editar');
     if (id) next.set('documento', id);
     else next.delete('documento');
@@ -276,6 +284,75 @@ export function CommercePage({ kind }: { kind: Kind }) {
     permittedCreate(data, kind) &&
     !selectedId &&
     params.get('vista') !== 'historial';
+  const detail = editingQuote ? (
+    <CreateDocument
+      key={`edit-${editingQuote.id}`}
+      kind="quote"
+      editingDocument={editingQuote}
+      initialContactId={editingQuote.contact_id ?? ''}
+      onClose={() => setSelectedId(editingQuote.id)}
+      onCreated={setSelectedId}
+    />
+  ) : (
+    selected && (
+      <DocumentDetail
+        key={selected.id}
+        document={selected}
+        justCreated={selected.type === 'sale' && selected.id === createdSaleId}
+        onClose={() => setSelectedId(null)}
+        onSelect={setSelectedId}
+        onEdit={() => {
+          const next = new URLSearchParams(params);
+          next.delete('nuevo');
+          next.set('editar', '1');
+          setParams(next);
+        }}
+      />
+    )
+  );
+  if (pulso && kind === 'sale') {
+    // Hide the open order when consulting receipts. A successful sale alone
+    // starts a fresh cashier, including when revisiting the receipt via Back.
+    function showHistory(open: boolean) {
+      const next = new URLSearchParams(params);
+      if (open) next.set('vista', 'historial');
+      else next.delete('vista');
+      next.delete('documento');
+      setParams(next);
+    }
+    return (
+      <div className="pi-workspace pv-workspace">
+        {data.permissions.sell && (
+          <Activity mode={cashier ? 'visible' : 'hidden'}>
+            <CreateDocument inline pulso kind="sale"
+              key={JSON.stringify([saleNumber, params.get('variante'), params.get('cantidad'), params.get('contacto')])}
+              initialContactId={params.get('contacto') ?? ''}
+              initialVariantId={params.get('variante') ?? ''}
+              initialQuantity={params.get('cantidad') ?? '1'}
+              onClose={() => showHistory(true)}
+              onResume={cashier ? undefined : () => showHistory(false)}
+              onCreated={id => {
+                setSaleNumber(n => n + 1);
+                setParams({ documento: id }, { replace: true });
+                setCreatedSaleId(id);
+              }}
+            />
+          </Activity>
+        )}
+        {!cashier && (
+          <PulsoHistory documents={documents} filtered={filtered} todayDocuments={todayDocuments}
+            statuses={statuses} status={status} setStatus={setStatus} query={query} setQuery={setQuery}
+            onSelect={setSelectedId} onNew={data.permissions.sell ? () => showHistory(false) : undefined} />
+        )}
+        {selectedId && !selected && (
+          <Modal title="Documento no disponible" onClose={() => setSelectedId(null)}>
+            <p>Revisa tu acceso o actualiza los datos de la tienda.</p>
+          </Modal>
+        )}
+        {detail}
+      </div>
+    );
+  }
   if (cashier)
     return (
       <div className="sales-visual-v1 sl-refined-theme">
@@ -580,32 +657,7 @@ export function CommercePage({ kind }: { kind: Kind }) {
           onCreated={(id) => { setSelectedId(id); if (kind === 'sale') setCreatedSaleId(id); }}
         />
       )}
-      {editingQuote ? (
-        <CreateDocument
-          key={`edit-${editingQuote.id}`}
-          kind="quote"
-          editingDocument={editingQuote}
-          initialContactId={editingQuote.contact_id ?? ''}
-          onClose={() => setSelectedId(editingQuote.id)}
-          onCreated={setSelectedId}
-        />
-      ) : (
-        selected && (
-          <DocumentDetail
-            key={selected.id}
-            document={selected}
-            justCreated={selected.type === 'sale' && selected.id === createdSaleId}
-            onClose={() => setSelectedId(null)}
-            onSelect={setSelectedId}
-            onEdit={() => {
-              const next = new URLSearchParams(params);
-              next.delete('nuevo');
-              next.set('editar', '1');
-              setParams(next);
-            }}
-          />
-        )
-      )}
+      {detail}
     </>
   );
   return kind === 'purchase' ? <div className="purchase-visual-v1 sl-refined-theme">{content}</div> : kind === 'sale' ? <div className="sales-visual-v1 sl-refined-theme">{content}</div> : <div className="quotes-page sl-refined-theme">{content}</div>;
@@ -614,6 +666,8 @@ export function CommercePage({ kind }: { kind: Kind }) {
 function CreateDocument({
   kind,
   inline = false,
+  pulso = false,
+  onResume,
   initialVariantId = '',
   initialQuantity = '1',
   initialContactId,
@@ -623,6 +677,8 @@ function CreateDocument({
 }: {
   kind: Kind;
   inline?: boolean;
+  pulso?: boolean;
+  onResume?: () => void;
   initialVariantId?: string;
   initialQuantity?: string;
   initialContactId: string;
@@ -633,7 +689,8 @@ function CreateDocument({
   const { data, notify, refresh } = useRetail();
   const { run, busy, error, clearError } = useOperation();
   const now = useNow();
-  const formId = useId();
+  const generatedId = useId();
+  const formId = pulso ? 'pv-register' : generatedId;
   const searchInput = useRef<HTMLInputElement>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [quoteReview, setQuoteReview] = useState(Boolean(editingDocument));
@@ -647,11 +704,11 @@ function CreateDocument({
     const media = window.matchMedia('(max-width: 800px)');
     const update = () => {
       setCompact(media.matches);
-      if (!media.matches) setCheckoutOpen(false);
+      if (!media.matches && !pulso) setCheckoutOpen(false);
     };
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
+  }, [pulso]);
   const ticketRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const panel = ticketRef.current;
@@ -694,7 +751,9 @@ function CreateDocument({
       clearSizing();
     };
   }, [compact, inline, kind]);
-  const [prefill] = useState(() => cashierPrefill(data, kind, initialVariantId, initialQuantity));
+  const [prefill] = useState(() => cashierPrefill(pulso ? {
+    ...data, stocks: data.stocks.map(s => ({ ...s, available: Math.max(0, s.available - (s.reserved_web ?? 0)) })),
+  } : data, kind, initialVariantId, initialQuantity));
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -859,6 +918,19 @@ function CreateDocument({
     return true;
   }
 
+  function addSearchResult() {
+    const exact = exactCashierMatches(variants, query);
+    if (exact.length === 1 && exact[0]) {
+      if (addVariant(exact[0])) setQuery('');
+    } else if (exact.length > 1)
+      reportCatalogError(
+        'El código coincide con más de una variante. Selecciona el artículo correcto de los resultados.',
+      );
+    else if (filtered.length === 1 && filtered[0]) {
+      if (addVariant(filtered[0].id)) setQuery('');
+    } else reportCatalogError('Selecciona una variante de los resultados.');
+  }
+
   function scanCode(value: string) {
     const ids = exactCashierMatches(variants, value);
     setScannerOpen(false);
@@ -883,6 +955,15 @@ function CreateDocument({
       setValidation('No quedan más unidades disponibles de esta variante.');
       return;
     }
+    if (pulso) {
+      setCatalogError('');
+      setScanMessage('');
+      if (next <= 0) setSelectedSerials(previous => {
+        const updated = { ...previous };
+        delete updated[id];
+        return updated;
+      });
+    }
     setCart((lines) =>
       next <= 0
         ? lines.filter((line) => line.variantId !== id)
@@ -905,12 +986,17 @@ function CreateDocument({
     clearError();
     setScanMessage(cart.length ? 'Pedido vaciado.' : '');
     setClearRequested(false);
+    if (pulso) {
+      setQuery('');
+      setCategory('all');
+    }
     setCheckoutOpen(false);
     if (!compact) searchInput.current?.focus();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pulso && !checkoutOpen) return;
     if (kind === 'quote' && compact && !quoteReview) {
       setQuoteReview(true);
       return;
@@ -1474,9 +1560,10 @@ function CreateDocument({
           </button>
         </div>
   );
+  const startSale = () => cart.length || notes || tendered ? setClearRequested(true) : clearCart();
   const newSaleAction = (
     <button type="button" className="button secondary" disabled={busy}
-      onClick={() => cart.length || notes || tendered ? setClearRequested(true) : clearCart()}>
+      onClick={startSale}>
       <Plus size={16} aria-hidden="true" /> Nueva venta
     </button>
   );
@@ -1488,8 +1575,40 @@ function CreateDocument({
       {cart.length > 0 && <ChevronDown size={16} aria-hidden="true" />}
     </button>
   );
+  const checkout = checkoutOpen && (
+    <Modal
+      title="Pedido y cobro"
+      className={'sales-checkout-v1 sl-refined-theme' + (pulso ? ' pv-checkout' : '')}
+      variant="drawer"
+      onClose={busy ? () => undefined : () => setCheckoutOpen(false)}
+    >
+      <fieldset disabled={busy || refreshing} className="commerce-fieldset commerce-cart">
+        {cartContent}
+      </fieldset>
+      <ErrorNotice message={validation || error} />
+      <div className="modal-footer">
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy}
+          onClick={() => setCheckoutOpen(false)}
+        >
+          Seguir agregando
+        </button>
+        <button
+          type="submit"
+          form={formId}
+          className="button primary"
+          disabled={busy || refreshing || !cart.length}
+        >
+          <Check size={17} />
+          {busy ? 'Guardando…' : `Completar venta · ${money(total)}`}
+        </button>
+      </div>
+    </Modal>
+  );
   const showCategoryList = kind === 'sale' || kind === 'purchase';
-  const editor = (
+  const editor = !pulso && (
     <form
       id={formId}
       onSubmit={submit}
@@ -1567,16 +1686,7 @@ function CreateDocument({
                 onKeyDown={(event) => {
                   if (event.key !== 'Enter') return;
                   event.preventDefault();
-                  const exact = exactCashierMatches(variants, query);
-                  if (exact.length === 1 && exact[0]) {
-                    if (addVariant(exact[0])) setQuery('');
-                  } else if (exact.length > 1)
-                    reportCatalogError(
-                      'El código coincide con más de una variante. Selecciona el artículo correcto de los resultados.',
-                    );
-                  else if (filtered.length === 1 && filtered[0]) {
-                    if (addVariant(filtered[0].id)) setQuery('');
-                  } else reportCatalogError('Selecciona una variante de los resultados.');
+                  addSearchResult();
                 }}
               />
               {showCategoryList && query && (
@@ -1705,38 +1815,7 @@ function CreateDocument({
             )}
           </section>
           {inline && compact ? (
-            checkoutOpen && (
-              <Modal
-                title="Pedido y cobro"
-                className="sales-checkout-v1 sl-refined-theme"
-                variant="drawer"
-                onClose={busy ? () => undefined : () => setCheckoutOpen(false)}
-              >
-                <fieldset disabled={busy || refreshing} className="commerce-fieldset commerce-cart">
-                  {cartContent}
-                </fieldset>
-                <ErrorNotice message={validation || error} />
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={busy}
-                    onClick={() => setCheckoutOpen(false)}
-                  >
-                    Seguir agregando
-                  </button>
-                  <button
-                    type="submit"
-                    form={formId}
-                    className="button primary"
-                    disabled={busy || refreshing || !cart.length}
-                  >
-                    <Check size={17} />
-                    {busy ? 'Guardando…' : `Completar venta · ${money(total)}`}
-                  </button>
-                </div>
-              </Modal>
-            )
+            checkout
           ) : (
             <section ref={ticketRef} className="commerce-cart" aria-label="Documento actual">
               {kind === 'sale' ? <div className="sale-ticket-body">{cartContent}</div> : cartContent}
@@ -1769,7 +1848,28 @@ function CreateDocument({
       ) : kind === 'purchase' && !(inline && compact) && regularActions}
     </form>
   );
-  const content: ReactNode = inline ? (
+  const content: ReactNode = pulso ? (
+    <form id={formId} className="pv-register" onSubmit={submit}
+      onReset={event => {
+        event.preventDefault();
+        if (busy || refreshing) return;
+        onResume?.();
+        startSale();
+      }}>
+      <PulsoSales
+        variants={variants} products={products} filtered={filtered} stock={stock} taxRate={taxRate}
+        query={query} category={category} searchInput={searchInput} onSearch={editSearch}
+        onCategory={value => { setCategory(value); editSearch(''); }}
+        onEnter={addSearchResult} onAdd={addVariant} onQuantity={changeQuantity}
+        cart={cart} units={units} total={total} discount={discountAmount}
+        onScan={() => setScannerOpen(true)} onHistory={onClose} onCheckout={() => setCheckoutOpen(true)}
+        locked={busy || refreshing} message={scanMessage}
+        warning={catalogError || validation || error || (changedPrices ? 'Revisa los precios actualizados en el pedido.' : '')}
+        customer={contacts.find(contact => contact.id === contactId)?.name}
+      />
+      {checkout}
+    </form>
+  ) : inline ? (
     <>
       <PageHeader eyebrow={compact ? 'CAJA' : 'S-Mart Living / CAJA'} title="Ventas"
         actions={<>
