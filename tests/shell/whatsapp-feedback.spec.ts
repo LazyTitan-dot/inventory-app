@@ -37,18 +37,30 @@ test('tracking opens a prepared WhatsApp chat without clipboard access', async (
 });
 
 test('contact and receipt entry points share the same editable prepared-chat flow', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/storefront_list_orders_v1', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: [],
+  }));
   for (const entry of [
     { path: `/clientes?contacto=${customerId}`, title: 'Cliente de prueba' },
     { path: `/ventas?documento=${saleId}`, title: 'VEN-PRUEBA-001' },
+    { path: `/pulso/ventas?documento=${saleId}`, title: 'VEN-PRUEBA-001' },
   ]) {
     await page.goto(entry.path);
     const detail = page.getByRole('dialog', { name: entry.title, exact: true });
     await detail.getByRole('button', { name: 'WhatsApp', exact: true }).click();
     const composer = page.getByRole('dialog');
-    await expect(composer.getByRole('link', { name: 'Enviar por WhatsApp', exact: true })).toBeVisible();
+    const send = composer.getByRole('link', { name: 'Enviar por WhatsApp', exact: true });
+    await expect(send).toBeVisible();
     const message = composer.getByRole('textbox', { name: /^Mensaje para el cliente/ });
+    if (entry.path.includes('/ventas')) {
+      const preview = await message.inputValue();
+      expect(preview).toContain('Precio final: RD$9,440.00');
+      expect(preview.match(/RD\$/g)).toHaveLength(1);
+      expect(preview).not.toMatch(/ITBIS|Subtotal|Descuento/i);
+      expect(new URL((await send.getAttribute('href'))!).searchParams.get('text')).toBe(preview);
+    }
     await message.fill('Consulta de prueba: entrega y cambios por este mismo chat.');
-    const href = await composer.getByRole('link', { name: 'Enviar por WhatsApp', exact: true }).getAttribute('href');
+    const href = await send.getAttribute('href');
     expect(new URL(href!).searchParams.get('text')).toBe('Consulta de prueba: entrega y cambios por este mismo chat.');
     await expect(composer.getByRole('button', { name: 'Copiar mensaje' })).toHaveCount(0);
   }

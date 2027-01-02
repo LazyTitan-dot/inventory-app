@@ -206,7 +206,7 @@ describe('mensajes comerciales', () => {
       }
     },
   );
-  it('presenta documento, fecha de RD, variante, precio unitario y totales históricos exactos', () => {
+  it('muestra el detalle de la venta y solo el precio final con el descuento e impuesto aplicados', () => {
     const message = buildSaleReceiptWhatsAppMessage({
       document: document(),
       items: [item()],
@@ -219,25 +219,33 @@ describe('mensajes comerciales', () => {
     expect(message).toContain('11:00');
     expect(message).toContain('(hora de RD)');
     expect(message).toContain('2 × Marca QA Modelo QA · 55 pulgadas · Negro');
-    expect(message).toContain(`Precio unitario sin ITBIS: ${money(500)}`);
-    expect(message).toContain(`Subtotal sin ITBIS: ${money(1000)}`);
-    expect(message).toContain(`Descuento: ${money(100)}`);
-    expect(message).toContain(`ITBIS registrado: ${money(162)}`);
-    expect(message).toContain(`Total original de la venta: ${money(1062)}`);
+    expect(message).not.toMatch(/ITBIS|subtotal|descuento|precio unitario|importe/i);
+    expect(message).toContain(`Precio final: ${money(1062)}`);
+    expect(message.match(/RD\$/g)).toHaveLength(1);
     expect(message).toContain('Medio de pago registrado: Efectivo');
     expect(message).toContain('No es un comprobante fiscal');
     expect(message.toLowerCase()).not.toContain('pagada');
   });
 
-  it('mantiene el impuesto conservado aunque difiera de una tasa histórica', () => {
+  it('evita repetir el precio en una venta sin impuesto ni descuento', () => {
+    const message = buildSaleReceiptWhatsAppMessage({
+      document: document({ subtotal: 25995, discount: 0, tax_rate: 0, tax: 0, total: 25995 }),
+      items: [item({ quantity: 1, unit_price: 25995, discount: 0, tax: 0, line_total: 25995 })],
+      businessName,
+    });
+    expect(message).toContain('Precio final: RD$25,995.00');
+    expect(message.match(/RD\$/g)).toHaveLength(1);
+    expect(message).not.toMatch(/ITBIS|subtotal|descuento/i);
+  });
+
+  it('usa el total guardado aunque difiera de las partidas y de la tasa histórica', () => {
     const message = buildDocumentWhatsAppMessage({
       document: document({ tax: 123.45, total: 1023.45 }),
       items: [item()],
       businessName,
     });
-    expect(message).toContain(`ITBIS registrado: ${money(123.45)}`);
-    expect(message).toContain(`Total original de la venta: ${money(1023.45)}`);
-    expect(message).not.toContain('ITBIS (18%)');
+    expect(message).toContain(`Precio final: ${money(1023.45)}`);
+    expect(message).not.toContain('ITBIS');
   });
 
   it.each([
@@ -256,6 +264,8 @@ describe('mensajes comerciales', () => {
       });
       expect(message).toContain(`Estado: ${label}`);
       expect(message).toContain(explanation);
+      expect(message).toContain(`Total original de la venta: ${money(1062)}`);
+      expect(message).not.toMatch(/Precio final|ITBIS/);
       expect(message.toLowerCase()).not.toMatch(/pagada|saldo pendiente|total a pagar/);
     },
   );
@@ -289,6 +299,11 @@ describe('mensajes comerciales', () => {
     expect(message).toContain(`Estado: ${expected}`);
     expect(message).toContain('Vigencia hasta:');
     expect(message).toContain('no reserva existencias');
+    expect(message).toContain(`Precio unitario sin ITBIS: ${money(500)}`);
+    expect(message).toContain(`Importe con ITBIS: ${money(1062)}`);
+    expect(message).toContain(`Subtotal sin ITBIS: ${money(1000)}`);
+    expect(message).toContain(`Descuento: ${money(100)}`);
+    expect(message).toContain(`ITBIS registrado: ${money(162)}`);
     expect(message).toContain(`Total cotizado: ${money(1062)}`);
     expect(message).not.toContain('Medio de pago');
   });
@@ -331,7 +346,7 @@ describe('mensajes comerciales', () => {
     expect(message).not.toMatch(/secret|storage:|11111111|https:/);
   });
 
-  it('resume muchos artículos sin perder descuento, impuesto ni total', () => {
+  it('resume muchos artículos sin perder ni repetir el precio final', () => {
     const message = buildDocumentWhatsAppMessage({
       document: document(),
       items: Array.from({ length: 80 }, (_, index) => item({ id: `item-${index}` })),
@@ -339,9 +354,8 @@ describe('mensajes comerciales', () => {
     });
     expect(message.length).toBeLessThanOrEqual(MAX_WHATSAPP_MESSAGE_LENGTH);
     expect(message).toMatch(/Resumen: \d+ de 80 partidas\. Se omiten \d+ del detalle/);
-    expect(message).toContain(`Descuento: ${money(100)}`);
-    expect(message).toContain(`ITBIS registrado: ${money(162)}`);
-    expect(message).toContain(`Total original de la venta: ${money(1062)}`);
+    expect(message).toContain(`Precio final: ${money(1062)}`);
+    expect(message.match(/RD\$/g)).toHaveLength(1);
     expect(message.endsWith('Documento interno. No es un comprobante fiscal.')).toBe(true);
     expect(new URL(buildWhatsAppUrl('8490000000', message)).searchParams.get('text')).toBe(message);
   });
@@ -353,7 +367,7 @@ describe('mensajes comerciales', () => {
       businessName: '🏪'.repeat(500),
     });
     expect(message).toContain('…');
-    expect(message).toContain(`Total original de la venta: ${money(1062)}`);
+    expect(message).toContain(`Precio final: ${money(1062)}`);
     expect(() => buildWhatsAppUrl('8490000000', message)).not.toThrow();
   });
 

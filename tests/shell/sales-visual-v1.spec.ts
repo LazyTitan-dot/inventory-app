@@ -98,7 +98,7 @@ test('Ventas V1.1 receipt print and WhatsApp preserve document totals',async({pa
  await detail.getByRole('button',{name:'WhatsApp',exact:true}).click();
  const composer=page.getByRole('dialog',{name:'Recibo de venta por WhatsApp'});
  const message=composer.getByRole('textbox',{name:/Mensaje para el cliente/});
- await expect(message).toHaveValue(/Total original de la venta: RD\$9,440\.00/);
+ await expect(message).toHaveValue(/Precio final: RD\$9,440\.00/);
  const url=new URL((await composer.getByRole('link',{name:'Enviar por WhatsApp',exact:true}).getAttribute('href'))!);
  expect(url.pathname).toBe('/18095550101');
  expect(url.searchParams.get('text')).toBe(await message.inputValue());

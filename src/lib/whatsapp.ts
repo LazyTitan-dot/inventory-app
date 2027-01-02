@@ -244,17 +244,20 @@ export function buildDocumentWhatsAppMessage({
 
   const lines = items
     .filter((item) => item.document_id === document.id)
-    .map(
-      (item) =>
-        `${number(item.quantity)} × ${itemName(item)}\n` +
-        `  Precio unitario sin ITBIS: ${amount(item.unit_price)} · Importe con ITBIS: ${amount(item.line_total)}`,
-    );
-  const footer = [
-    `Subtotal sin ITBIS: ${amount(document.subtotal)}`,
-    `Descuento: ${amount(document.discount)}`,
-    `ITBIS registrado: ${amount(document.tax)}`,
-    `${isQuote ? 'Total cotizado' : 'Total original de la venta'}: ${amount(document.total)}`,
-  ];
+    .map((item) => {
+      const description = `${number(item.quantity)} × ${itemName(item)}`;
+      if (!isQuote) return description;
+      return `${description}\n  Precio unitario sin ITBIS: ${amount(item.unit_price)} · Importe con ITBIS: ${amount(item.line_total)}`;
+    });
+  const saleLabel = document.status === 'completed' ? 'Precio final' : 'Total original de la venta';
+  const footer = isQuote
+    ? [
+        `Subtotal sin ITBIS: ${amount(document.subtotal)}`,
+        `Descuento: ${amount(document.discount)}`,
+        `ITBIS registrado: ${amount(document.tax)}`,
+        `Total cotizado: ${amount(document.total)}`,
+      ]
+    : [`${saleLabel}: ${amount(document.total)}`];
   if (!isQuote && document.payment_method) {
     footer.push(`Medio de pago registrado: ${paymentLabels[document.payment_method] ?? 'Otro'}`);
   }
