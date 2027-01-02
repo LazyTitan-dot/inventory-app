@@ -1,4 +1,4 @@
-import { hitsComputer, hitsFlatComputer } from './StoreComputer'
+import { cursorPath, hitsComputer, hitsFlatComputer, installMonitor, salesArt } from './StoreComputer'
 import { StoreWalk } from './StoreWalk'
 import { loadPhone, release } from './PhoneModel'
 import { isDetailedPhone, storeDisplay } from './storeDisplay'
@@ -301,7 +301,7 @@ function limitPan(view,x,y,halfWidth,halfHeight){
   view.panY=clamp(view.panY,y-halfHeight,y+halfHeight)
 }
 
-function stage(T,canvas,model){
+function stage(T,canvas,model,face,motion,redraw){
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.02,50)
   const V=T.Vector3, box=new T.Box3().setFromObject(model,true),size=box.getSize(new V())
   const group=new T.Group()
@@ -312,6 +312,7 @@ function stage(T,canvas,model){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
   renderer.setClearColor(0,0)
   const {stock,bins,cards,models,installPhone}=configureShop(T,model,renderer)
+  const monitor=face && installMonitor(T,model,face,motion,redraw)
   studio(T,scene,renderer,model)
   const ray=new T.Raycaster()
   const visit=new T.PerspectiveCamera(57,1,.013,90)
@@ -375,6 +376,10 @@ function stage(T,canvas,model){
       const hits=ray.intersectObjects([...cards,...bins,...models.values()].filter(n=>n.visible),true)
       if(hitsComputer(ray,model,hits[0]))return 'sale'
       return hits[0]?.object.userData.slot
+    },
+    overMonitor(x,y){
+      ray.setFromCamera({x:x*2-1,y:1-y*2},activeCamera)
+      return monitor && ray.intersectObject(monitor).length>0 && this.pick(x,y)==='sale'
     },
     dispose(){release(scene);renderer.dispose()}
   }
@@ -538,15 +543,19 @@ function controller(host,canvas,poster,initial,events){
     if(!c)return
     const info=c.getExtension('WEBGL_debug_renderer_info')
     if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(c.getParameter(info.UNMASKED_RENDERER_WEBGL)))return
-    const [T,{GLTFLoader},raw]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),geometry(signal)])
+    const face=new Image()
+    face.src=salesArt
+    const [T,{GLTFLoader},raw,image]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),geometry(signal),
+      face.decode().then(()=>face,()=>null)])
     if(signal.aborted)return
     const {scene}=await new GLTFLoader().parseAsync(raw,assetRoot)
     if(signal.aborted){release(scene);return}
-    gl=stage(T,canvas,scene);refreshShop();draw();void enter()
+    gl=stage(T,canvas,scene,image,motion,draw);refreshShop();draw();void enter()
   }
   const on=(obj,type,fn,options={})=>obj.addEventListener(type,fn,{signal,...options})
   const observer=new ResizeObserver(draw)
   observer.observe(host)
+  on(motion,'change',draw)
   on(document,'visibilitychange',()=>{walker?.suspend(document.hidden);draw()})
   on(canvas,'webglcontextlost',lose)
   const separation=()=>{
@@ -558,6 +567,7 @@ function controller(host,canvas,poster,initial,events){
     const pan=e.button===2
     if((e.button!==0&&!pan)||touches.size>=2)return
     tap=false
+    canvas.style.cursor=''
     changeMode('idle');anim=null;delete view.blend
     canvas.setPointerCapture(e.pointerId)
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY,pan})
@@ -566,7 +576,16 @@ function controller(host,canvas,poster,initial,events){
   })
   on(canvas,'pointermove',e=>{
     const p=touches.get(e.pointerId)
-    if(!p)return
+    if(!p){
+      if(e.pointerType==='mouse'&&!touches.size){
+        const rect=(gl?canvas:poster).getBoundingClientRect()
+        const x=e.clientX-rect.left,y=e.clientY-rect.top,k=Math.min(rect.width/1620,rect.height/857)
+        const sales=gl?gl.overMonitor(x/rect.width,y/rect.height)
+          :hitsFlatComputer(810+(x-rect.width/2)/k,428.5+(y-rect.height/2)/k)
+        canvas.style.cursor=sales?'pointer':''
+      }
+      return
+    }
     const dx=e.clientX-p.x,dy=e.clientY-p.y
     if(!moved && Math.hypot(dx,dy)<5)return
     moved=true;p.x=e.clientX;p.y=e.clientY
@@ -665,6 +684,22 @@ const styles = `
 .p146-stage .p146-access{position:absolute;left:10%;bottom:10px;display:flex;flex-direction:column;pointer-events:none;width:80%}
 .p146-stage .p146-access button:not(:focus){position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 .p146-stage .p146-access button:focus{padding:10px;border-radius:15px;color:#fff;background:#10253c;outline:2px solid #7ceaff}
+.p146-register-cursor{transform:translate(512px,259px)}
+.p146-register-tap{opacity:0;transform-origin:464px 239px}
+@media(prefers-reduced-motion:no-preference){
+ .p146-register-cursor{animation:p146-press 4s ease-in-out infinite}
+ .p146-register-tap{animation:p146-ripple 4s ease-out infinite}
+ @keyframes p146-press{
+   9%,19%{transform:translate(464px,239px)}
+   13%{transform:translate(464px,239px) scale(.84)}
+   30%,100%{transform:translate(512px,259px)}
+ }
+ @keyframes p146-ripple{
+   0%,12%{opacity:0;transform:scale(.18)}
+   13%{opacity:1;transform:scale(.24)}
+   30%,100%{opacity:0;transform:scale(1)}
+ }
+}
 @media(pointer:fine){.p146-stage>canvas{touch-action:none}}
 `
 export default function StoreScene({items=[],onSelect,onSales,controlsRef,onModeChange,walking=false,spotlight}) {
@@ -701,6 +736,11 @@ export default function StoreScene({items=[],onSelect,onSales,controlsRef,onMode
     <svg viewBox="0 0 1620 857" aria-hidden="true" ref={poster}>
       {layers&&<>
         <image width={1620} height={857} href={layers.Fixed}/>
+        <g className="p146-register" transform="matrix(.11974 .0166 -.00688 .11723 724.65 522.33)">
+          <image width="600" height="360" href={salesArt}/>
+          <circle className="p146-register-tap" cx="464" cy="239" r="74" fill="none" stroke="white" strokeWidth="11"/>
+          <path className="p146-register-cursor" d={cursorPath} fill="white" stroke="#071d39" strokeWidth="12" strokeLinejoin="round" paintOrder="stroke"/>
+        </g>
         {boxes.map(([x,y,w,h],i)=>{
           const p=plan.slots[i]
           if(!p||p.stock<=0)return null

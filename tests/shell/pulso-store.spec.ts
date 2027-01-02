@@ -26,7 +26,10 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   const stage = page.locator('.p146-stage');
   await expect(stage.locator('.p146-pin,.p146-pins')).toHaveCount(0);
   await expect(stage.locator('svg')).toContainText('iPhone 16 Pro Max');
-  await expect(stage.locator('svg image')).toHaveCount(7);
+  await expect(stage.locator('svg > image')).toHaveCount(7);
+  const monitor = stage.locator('.p146-register');
+  await expect(monitor.locator('image')).toBeVisible();
+  await expect(monitor.locator('.p146-register-cursor')).toHaveCSS('animation-name', 'none');
   const canvas = stage.locator('canvas');
   const box = (await canvas.boundingBox())!;
   const scale = Math.min(box.width / 1620, box.height / 857);
@@ -55,11 +58,15 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   const poster = stage.locator('svg');
   await expect.poll(async () => (await poster.boundingBox())?.width).toBeCloseTo(box.width, 0);
   await page.mouse.move(x(760), y(547));
+  await expect(canvas).toHaveCSS('cursor', 'pointer');
   await page.mouse.down({ button: 'right' });
   await page.mouse.move(x(760) + 72, y(547) - 36, { steps: 4 });
   await page.mouse.up({ button: 'right' });
   await expect.poll(async () => (await poster.boundingBox())?.x).toBeCloseTo(box.x + 72, 0);
   await expect(page).toHaveURL(/\/pulso$/);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(monitor.locator('.p146-register-cursor')).toHaveCSS('animation-name', 'p146-press');
+  await expect(monitor.locator('.p146-register-tap')).toHaveCSS('animation-name', 'p146-ripple');
   await page.mouse.click(x(760) + 72, y(547) - 36);
   await expect(page).toHaveURL(/\/ventas$/);
 });
