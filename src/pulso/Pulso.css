@@ -23,7 +23,7 @@ html body .app-layout[data-pulso]{display:block;margin:0;padding:0;min-height:10
 .pl146 .pl-haze div{position:absolute;inset:-20%;background:repeating-linear-gradient(115deg,transparent 0 13%,#88eaff0d 14%,transparent 16% 19%,#91d4fc17 22%,transparent 24% 31%);filter:blur(33px);mask-image:linear-gradient(black,transparent 73%)}
 .pl146 .pl-haze i{position:absolute;top:24%;left:34%;width:190%;height:123%;transform:translateX(-50%) perspective(900px) rotateX(61deg) rotateZ(-9deg);transform-origin:50% 38%;background-image:linear-gradient(#7edfff21 1px,transparent 1px),linear-gradient(90deg,#7edfff21 1px,transparent 1px);background-size:78px 78px;mask-image:radial-gradient(ellipse 38% 49% at 46% 42%,black,transparent);opacity:.63}
 .pl146 .pl-haze b{position:absolute;inset:0;opacity:.052;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.89' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h170v170H0' filter='url(%23n)' opacity='.88'/%3E%3C/svg%3E")}
-.pl146 :is(.pl-top,.pl-logo,.pl-tools,.pl-tabs,.pl-title,.pl-lens,.pl-dock,.pl-head,.pl-level,.pl-reorder,.pl-detail){display:flex;align-items:center}
+.pl146 :is(.pl-top,.pl-logo,.pl-tools,.pl-tabs,.pl-title,.pl-lens,.pl-dock,.pl-head,.pl-level,.pl-reorder){display:flex;align-items:center}
 .pl146 .pl-top{height:var(--top);margin-bottom:.6svh;justify-content:space-between;position:relative;z-index:3}
 .pl146 .pl-logo{gap:1.35vw;padding:0;color:inherit;text-decoration:none}
 .pl146 .pl-logo img{width:clamp(130px,11.3vw,190px);max-width:none;filter:drop-shadow(0 4px 16px #0997d425)}
@@ -106,8 +106,6 @@ html body .app-layout[data-pulso]{display:block;margin:0;padding:0;min-height:10
 .pl146 .pl-reorder input{width:40%;accent-color:var(--ice);padding:0}
 .pl146 .pl-save{margin-top:18px;border-radius:15px;min-height:48px;width:100%}
 .pl146 .pl-filter{margin:6px 0;padding:12px 14px;border-radius:15px;color:inherit;font-size:16px;background:#90bed919;border:1px solid var(--line)}
-.pl146 .pl-detail{gap:12px;margin:8px 0}
-.pl146 .pl-detail .product-image{width:80px;height:80px;flex:none}
 .pl146 .pl-wait,.pl-recover{display:grid;place-content:center;min-height:40vh;color:#b1c8dc}
 .pl-recover a{color:#72e7ff}
 .pl146.pl-light{background-color:#cfdfed;color-scheme:light;color:#0d2b43;--ice:#00678a;--mist:#46647c;--line:#19466825;--glass:linear-gradient(140deg,#fff9,#e3f2ffc9)}

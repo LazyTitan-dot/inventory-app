@@ -4,7 +4,7 @@ import {
   Activity, Bell, Boxes, ChartNoAxesCombined, Check, ChevronDown, ChevronRight,
   CircleCheck, ChevronUp, LayoutGrid, LogOut, Map, MapPin,
   Moon, PanelLeft, Plus, RefreshCw, RotateCw, Rotate3D, Search, ShoppingBag,
-  SlidersHorizontal, Store, Sun, Truck, Volume2, VolumeX, X,
+  SlidersHorizontal, Store, Sun, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useRetail } from '../state/useRetail';
 import { ProductImage } from '../components/ProductImage';
@@ -17,6 +17,8 @@ import { createPulsoSounds } from './uiSound';
 import './Pulso.css';
 import './Foundation.css';
 import Parcel from './Parcel';
+import PulsoDialog from './Dialog';
+import { CategoryArt } from './CategoryArt';
 import { ARPanel, Explore, Guide, guideSteps } from './Explore';
 import Intelligence, { Ring, SalesCard } from './Charts';
 
@@ -105,6 +107,37 @@ function Orders({pending,ordersError,ordersLoading,items,allowed,open,select,ref
           <em data-state={order.status}>{order.status==='pending'?'Pendiente':'Reservado'}</em></button>;
       })}</div><button data-cue="map" className="pl-map" onClick={()=>select(null)}><Map size={17}/>Ver mapa de pedidos<ChevronRight size={16}/></button>
   </section>;
+}
+
+function ProductDetails({ product, hidden, permissions, open, inspect, close }) {
+  return <PulsoDialog kind="product" title="Detalle del producto" onClose={close}>
+    {!product ? <p>Esta variante ya no está activa.</p> : <>
+      <div className="pl-item-summary">
+        <div className="pl-item-art">
+          {product.image
+            ? <ProductImage productId={product.productId} source={product.image} alt={product.name}/>
+            : <CategoryArt category={product.category}/>}
+        </div>
+        <div className="pl-item-info">
+          <small>{categoryName(product.category)}</small>
+          <h3>{product.name}</h3>
+          {product.price!==null && <strong>{hidden?'••••':money(product.price)}</strong>}
+        </div>
+      </div>
+      <div className="pl-item-counts" data-stock={product.stock>0}>
+        <span>{integer(product.stock)} {product.stock===1?'disponible':'disponibles'}</span>
+        <span>{' · '}{integer(product.reserved)} {product.reserved===1?'reservada':'reservadas'}</span>
+      </div>
+      <div className="pl-item-sku"><b>SKU</b><span>{product.sku}</span></div>
+      <div className="pl-item-actions">
+        {isDetailedPhone(product)&&<Row icon={<Rotate3D/>} title="Examinar iPhone" onClick={()=>inspect(product)}/>}
+        <Row icon={<img src="/assets/pulso/box.webp" alt=""/>} title="Abrir en inventario" onClick={()=>open('/inventario?variante='+product.id)}/>
+        {permissions.purchase&&<Row icon={<img src="/assets/pulso/cart.webp" alt=""/>} title="Registrar compra" onClick={()=>open('/compras?nuevo=1&variante='+product.id)}/>}
+      </div>
+      {permissions.sell&&product.stock>0&&<button type="button" className="pl-save" data-cue="panel"
+        onClick={()=>open('/ventas?nuevo=1&variante='+product.id)}><Plus size={21}/>Nueva venta</button>}
+    </>}
+  </PulsoDialog>;
 }
 
 function Day({data,items,metric,day,open,hidden}) {
@@ -406,7 +439,9 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     {guide&&<Guide {...guide} advance={i=>visit(guide.steps,i)} stop={stopGuide}/>}
     {panel?.key==='inspect'&&product&&isDetailedPhone(product)?<Suspense fallback={loading}>
       <PhoneInspector product={product} onClose={close} onDetails={()=>pick(product)}/>
-    </Suspense>:panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
+    </Suspense>:panel?.key==='product'||panel?.key==='inspect'?
+      <ProductDetails product={product} hidden={hidden} permissions={p} open={open} inspect={inspect} close={close}/>
+      :panel&&<Panel key={panel.key} title={panel.title} onClose={close}>
       {panel.key==='edit'&&<Editor tab={tab} layout={cfg} apply={v=>{save(layoutKey,v);setCfg(v);close();}}/>}
       {panel.key==='profile'&&<>
         <p><b>{name}</b> · {roleLabels[profile.role]}</p>
@@ -429,18 +464,6 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
         <Suspense fallback={null}><Scene items={items} onSelect={inspect} onSales={sales}/></Suspense>
       </ARPanel>}
       {panel.key==='products'&&<CatalogList items={items} pick={pick}/>}
-      {(panel.key==='product'||panel.key==='inspect')&&(!product?<p>Esta variante ya no está activa.</p>:<>
-        <div className="pl-detail">
-          {product.image&&<ProductImage productId={product.productId} source={product.image} alt={product.name}/>}
-          <div><h3>{product.name}</h3><small>{categoryName(product.category)} · {product.sku}</small></div>
-        </div>
-        <p>{integer(product.stock)} disponibles · {integer(product.reserved)} reservadas</p>
-        {product.price!==null&&<h3>{hidden?'••••':money(product.price)}</h3>}
-        {isDetailedPhone(product)&&<Row icon={<Rotate3D/>} title="Examinar iPhone" onClick={()=>inspect(product)}/>}
-        <Row icon={<Boxes/>} title="Abrir en inventario" onClick={()=>open('/inventario?variante='+product.id)}/>
-        {p.purchase&&<Row title="Registrar compra" icon={<Truck/>} onClick={()=>open('/compras?nuevo=1&variante='+product.id)}/>}
-        {p.sell&&product.stock>0&&<button className="pl-save" onClick={()=>open('/ventas?nuevo=1&variante='+product.id)}><Plus/>Nueva venta</button>}
-      </>)}
       {panel.key==='day'&&<Day data={data} items={items} metric={panel.index} day={panel.day} open={open} hidden={hidden}/>}
     </Panel>}
   </div>;

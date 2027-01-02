@@ -39,7 +39,10 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
     await expect(inspector.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await inspector.getByRole('button', { name: 'Detalle del producto' }).click();
-  await expect(page.getByRole('dialog')).toContainText('PHONE-5');
+  const detail = page.getByRole('dialog', { name: 'Detalle del producto' });
+  await expect(detail).toContainText('PHONE-5');
+  await expect(detail).toContainText('iPhone 16 Pro Max');
+  await expect(detail.getByRole('button', { name: 'Examinar iPhone' })).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await canvas.press('Home');
   const poster = stage.locator('svg');
@@ -52,4 +55,38 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   await expect(page).toHaveURL(/\/pulso$/);
   await page.mouse.click(x(760) + 72, y(547) - 36);
   await expect(page).toHaveURL(/\/ventas$/);
+});
+
+test.describe('Pulso product details on a small phone', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('shows stock and price and opens the exact inventory variant', async ({ page, role }) => {
+    const data = retailFixture(role);
+    const variant = data.variants[0]!;
+    variant.sku = 'FIXTURE-NEVERA-BLANCO-10000000000000000001';
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    await page.route('**/rest/v1/rpc/retail_bootstrap', route => route.fulfill({ headers, json: data }));
+    await page.route('**/rest/v1/rpc/storefront_list_orders_v1', route => route.fulfill({ headers, json: [] }));
+    await page.addInitScript(() => localStorage.setItem('pulso-light', 'true'));
+    await page.goto('/pulso');
+    await page.getByRole('button', { name: 'Más', exact: true }).tap();
+    await page.getByRole('button', { name: /Todos los productos/ }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: /Nevera de prueba/ }).tap();
+    const detail = page.getByRole('dialog', { name: 'Detalle del producto' });
+    await expect(detail).toBeVisible();
+    for (const text of ['Nevera de prueba', 'Blanco', variant.sku, '3 disponibles', '0 reservadas', 'RD$9,440.00']) {
+      await expect(detail).toContainText(text);
+    }
+    expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    for (const name of ['Abrir en inventario', 'Registrar compra', 'Nueva venta']) {
+      const action = detail.getByRole('button', { name, exact: true });
+      await expect(action).toBeVisible();
+      await action.scrollIntoViewIfNeeded();
+      await expect(action).toBeInViewport({ ratio: .99 });
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await detail.getByRole('button', { name: 'Abrir en inventario' }).tap();
+    await expect(page).toHaveURL(url => url.pathname === '/pulso/inventario' && url.searchParams.get('variante') === variant.id);
+    await expect(page.getByRole('dialog', { name: new RegExp(variant.sku) })).toBeVisible();
+  });
 });

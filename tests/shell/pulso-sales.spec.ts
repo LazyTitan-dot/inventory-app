@@ -151,6 +151,21 @@ test.describe('Pulso touch checkout', () => {
       await page.goto(sales + '?nuevo=1&variante=' + featureData.variants[0]!.id);
       const dock = page.getByRole('navigation', { name: 'Accesos rápidos' });
       const originalDock = await dock.elementHandle();
+      await dock.getByRole('button', { name: 'Nueva venta', exact: true }).tap();
+      const clear = page.getByRole('dialog', { name: 'Vaciar pedido' });
+      await expect(clear).toBeVisible();
+      await expect(clear).toContainText('1 unidad');
+      await expect(clear).toContainText('RD$9,440.00');
+      await expect(clear.getByRole('button', { name: 'Conservar pedido' })).toBeFocused();
+      expect(await clear.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      for (const name of ['Conservar pedido', 'Vaciar pedido']) {
+        const action = clear.getByRole('button', { name, exact: true });
+        await expect(action).toBeInViewport({ ratio: .99 });
+        expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await action.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+      await clear.getByRole('button', { name: 'Conservar pedido' }).tap();
+      await expect(clear).toBeHidden();
       await page.getByRole('button', { name: 'Ver pedido', exact: true }).tap();
       const flow = page.getByRole('region', { name: 'Pedido y cobro' });
       const customer = flow.getByRole('button', { name: 'Cliente', exact: true });
@@ -249,11 +264,19 @@ test('Pulso cashier handles barcode input, stock and the dock without submitting
   await expect(page.locator('.pv-product')).toBeDisabled();
   await expect(ticket.getByRole('button', { name: /Agregar otra/ })).toBeDisabled();
   const reset = page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('button', { name: 'Nueva venta' });
+  const clear = page.getByRole('dialog', { name: 'Vaciar pedido' });
   await reset.click();
-  await page.getByRole('button', { name: 'Conservar pedido' }).click();
+  await expect(clear).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(clear).toBeHidden();
+  await expect(reset).toBeFocused();
   await expect(ticket).toContainText('1 unidad');
   await reset.click();
-  await page.getByRole('dialog', { name: 'Vaciar pedido' }).getByRole('button', { name: 'Vaciar pedido' }).click();
+  await clear.getByRole('button', { name: 'Conservar pedido' }).click();
+  await expect(ticket).toContainText('1 unidad');
+  await reset.click();
+  await clear.getByRole('button', { name: 'Vaciar pedido' }).click();
+  await expect(clear).toBeHidden();
   await expect(ticket).toContainText('0 unidades');
   await expect(page.locator('.pv-product')).toBeEnabled();
   await page.goto(sales + '?nuevo=1&variante=' + variant.id + '&cantidad=3');

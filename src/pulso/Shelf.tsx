@@ -4,15 +4,8 @@ import { NavigationChevron } from '../components/NavigationChevron';
 import Glide from './Glide';
 import { ProductImage } from '../components/ProductImage';
 import { parseProductImageSource } from '../lib/media';
+import { CategoryArt } from './CategoryArt';
 import './Inventory.css';
-
-export function CategoryArt({ category }: { category: string }) {
-  return <img src={art(category)} alt="" draggable={false} />;
-}
-
-const models = new Set(['tv', 'phone', 'refrigerator', 'washing_machine', 'dryer', 'blender',
-  'small_appliance', 'air_conditioner', 'stove', 'freezer', 'dishwasher', 'microwave']);
-const art = (category: string) => '/assets/pulso/categories/' + (models.has(category) ? category : 'other') + '.webp';
 
 export function Categories({ rows, onPick }: { rows: { product: Product }[]; onPick: (key: string) => void }) {
   const totals = new Map<string, number>();

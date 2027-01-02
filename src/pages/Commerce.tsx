@@ -1,5 +1,6 @@
 import { Activity, Fragment, lazy, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import PulsoDialog from '../pulso/Dialog';
 import {
   X,
   ChevronLeft,
@@ -1944,8 +1945,23 @@ function CreateDocument({
           onClose={() => setScannerOpen(false)}
         />
       )}
-      {clearRequested && (
-        <Modal title="Vaciar pedido" className={pulso ? 'pv-clear' : undefined} onClose={() => setClearRequested(false)}>
+      {clearRequested && pulso && (
+        <PulsoDialog kind="order" title="Vaciar pedido" onClose={() => setClearRequested(false)}>
+          {units > 0 && <div className="pl-order-value">
+            {units} {units === 1 ? 'unidad' : 'unidades'} <span>·</span> {money(total)}
+          </div>}
+          <p>Se quitarán los artículos y los datos del cobro. Todavía no se ha registrado ninguna venta.</p>
+          <div className="pl-order-actions">
+            <button type="button" className="pl-save" data-initial-focus data-cue="close"
+              onClick={() => setClearRequested(false)}>Conservar pedido</button>
+            <button type="button" className="pl-discard" onClick={clearCart}>
+              <Trash2 size={18} aria-hidden="true" /> Vaciar pedido
+            </button>
+          </div>
+        </PulsoDialog>
+      )}
+      {clearRequested && !pulso && (
+        <Modal title="Vaciar pedido" onClose={() => setClearRequested(false)}>
           <p>
             Se quitarán los artículos y los datos del cobro de este pedido. Todavía no se ha
             registrado ninguna venta.
