@@ -41,37 +41,45 @@ for (const width of [390, 1440]) {
       await search.fill('TEST0001');
       await expect(product).toHaveCount(1);
       await button('Ver pedido').click();
-      const cart = page.getByRole('dialog', { name: 'Pedido y cobro' });
+      const cart = page.getByRole('region', { name: 'Pedido y cobro' });
       const quantity = cart.getByRole('spinbutton', { name: 'Cantidad de Nevera de prueba Blanco' });
       await expect(quantity).toHaveValue('1');
       const increase = cart.getByRole('button', { name: 'Aumentar Nevera de prueba Blanco' });
       await increase.click();
       await expect(increase).toBeDisabled();
-      await expect(cart.locator('.commerce-grand-total')).toContainText('18,880.00');
+      await expect(cart.locator('.pv-flow-total')).toContainText('18,880.00');
       await cart.locator('summary').filter({ hasText: 'Descuentos, cupón y nota' }).click();
       await cart.getByRole('button', { name: 'Porcentaje %' }).click();
       await cart.getByRole('spinbutton', { name: /^Descuento %/ }).fill('10');
+      await expect(cart.locator('.pv-flow-total')).toContainText('16,992.00');
+      await button('Ir al cobro').click();
       await cart.getByText('Transferencia', { exact: true }).click();
-      await expect(cart.locator('.commerce-grand-total')).toContainText('16,992.00');
+      await expect(cart.locator('.pv-flow-total')).toContainText('16,992.00');
       expect(await cart.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await button('Volver al pedido').click();
       await button('Seguir agregando').click();
       await button('Historial de ventas').click();
       await button('Ver VEN-PRUEBA-001').click();
       const receipt = page.getByRole('dialog', { name: 'VEN-PRUEBA-001' });
       await expect(receipt.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
+      await expect(receipt).toBeHidden();
       await button('Volver a la caja').click();
       expect(await node!.evaluate(el => el.isConnected)).toBe(true);
       await button('Ver pedido').click();
       await expect(quantity).toHaveValue('2');
+      await button('Ir al cobro').click();
       await expect(cart.getByRole('radio', { name: 'Transferencia' })).toBeChecked();
-      await expect(cart.locator('.commerce-grand-total')).toContainText('16,992.00');
+      await expect(cart.locator('.pv-flow-total')).toContainText('16,992.00');
     });
   });
 }
 
 test('a prefilled order submits once with its serial and shows the fixture receipt', async ({ page, featureData }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
+  });
   const variant = featureData.variants[0]!.id;
   const serial = { id: '30000000-0000-4000-8000-000000000081', serial: 'SN-001' };
   featureData.features?.push('serial_sales_v2');
@@ -98,19 +106,106 @@ test('a prefilled order submits once with its serial and shows the fixture recei
   });
   await page.goto(`${sales}?nuevo=1&variante=${variant}&contacto=${customerId}`);
   await page.getByRole('button', { name: 'Ver pedido', exact: true }).click();
-  const cart = page.getByRole('dialog', { name: 'Pedido y cobro' });
+  const cart = page.getByRole('region', { name: 'Pedido y cobro' });
   await cart.locator('.sale-serial-details > summary').click();
   await cart.getByRole('button', { name: serial.serial }).click();
+  await cart.getByRole('button', { name: 'Ir al cobro' }).click();
   await cart.getByRole('spinbutton', { name: 'Efectivo recibido RD$' }).fill('10000');
+  expect(commands).toHaveLength(0);
   await cart.getByRole('button', { name: /Completar venta/ }).click();
   const receipt = page.getByRole('dialog', { name: 'VEN-PRUEBA-001' });
   await expect(receipt.getByRole('region', { name: 'Venta registrada' })).toBeVisible();
+  await expect(receipt).toHaveClass(/\bpv-receipt\b/);
+  await expect(receipt.locator('.pv-return')).toContainText('560.00');
+  await receipt.getByRole('button', { name: 'Ver recibo' }).click();
+  await expect(receipt.locator('.retail-print')).not.toHaveAttribute('aria-hidden', 'true');
   await expect(receipt).toContainText('Serie: SN-001');
+  await receipt.getByRole('button', { name: 'Volver al resumen' }).click();
+  await expect(receipt.getByRole('button', { name: 'Imprimir', exact: true })).toBeEnabled();
+  await receipt.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  const pdfLink = receipt.getByRole('link', { name: 'Abrir PDF' });
+  await expect(pdfLink).toHaveAttribute('href', /^blob:/);
+  expect(await pdfLink.evaluate(async a => {
+    const pdf = await (await fetch(a.getAttribute('href')!)).blob();
+    return pdf.slice(0, 5).text();
+  })).toBe('%PDF-');
   expect(commands).toMatchObject([{ p_action: 'create_sale', p_payload: {
     contact_id: customerId, payment_method: 'cash', tendered: 10000, expected_total: 9440,
     items: [{ variant_id: variant, quantity: 1, expected_price: 8000 }],
     serial_assignments: [{ variant_id: variant, serial_ids: [serial.id] }],
   } }]);
+});
+
+test.describe('Pulso touch checkout', () => {
+  test.use({ hasTouch: true });
+  for (const light of [false, true]) {
+    test(`review and payment stay in place without submitting in ${light ? 'light' : 'dark'} mode`, async ({ page, featureData }) => {
+      const writes: string[] = [];
+      await page.route(rpc + 'retail_command', route => {
+        writes.push(route.request().url());
+        return route.abort();
+      });
+      await page.addInitScript(value => localStorage.setItem('pulso-light', JSON.stringify(value)), light);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(sales + '?nuevo=1&variante=' + featureData.variants[0]!.id);
+      const dock = page.getByRole('navigation', { name: 'Accesos rápidos' });
+      const originalDock = await dock.elementHandle();
+      await page.getByRole('button', { name: 'Ver pedido', exact: true }).tap();
+      const flow = page.getByRole('region', { name: 'Pedido y cobro' });
+      const customer = flow.getByRole('button', { name: 'Cliente', exact: true });
+      const pay = flow.getByRole('button', { name: 'Ir al cobro' });
+      const finish = flow.getByRole('button', { name: /Completar venta/ });
+      await expect(pay).toBeEnabled();
+      await expect(pay).toBeInViewport({ ratio: .99 });
+      await expect(finish).toBeHidden();
+      await customer.tap();
+      await flow.getByRole('searchbox', { name: 'Buscar cliente' }).fill('prueba');
+      await flow.getByRole('button', { name: 'Cliente de prueba', exact: true }).tap();
+      await pay.tap();
+      const cash = flow.getByRole('spinbutton', { name: 'Efectivo recibido RD$' });
+      await cash.fill('9441');
+      await expect(flow.getByRole('status')).toContainText('RD$1.00');
+      await cash.press('Enter');
+      await cash.fill('9400');
+      await expect(finish).toBeDisabled();
+      await expect(flow.getByRole('status')).toContainText('RD$40.00');
+      await flow.getByRole('button', { name: /Monto exacto/ }).tap();
+      await expect(finish).toBeEnabled();
+      const swipe = async (from: number, to: number) => {
+        const body = flow.locator('.pv-flow-body');
+        await body.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: from, clientY: 250 }] });
+        await body.dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: to, clientY: 250 }] });
+      };
+      await swipe(240, 70);
+      await expect(finish).toBeEnabled();
+      await swipe(70, 240);
+      await expect(pay).toBeVisible();
+      await swipe(240, 70);
+      await expect(finish).toBeEnabled();
+      await expect(flow.getByRole('spinbutton', { name: 'Efectivo recibido RD$' })).toHaveValue(/^9440(?:\.00)?$/);
+      for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+        await expect(page.locator('.pf-shell.pl-light')).toHaveCount(light ? 1 : 0);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(dock).toBeInViewport({ ratio: .99 });
+        await expect(finish).toBeInViewport({ ratio: .99 });
+        expect(await flow.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      }
+      await page.setViewportSize({ width: 844, height: 390 });
+      const pane = await flow.locator('.pv-review').boundingBox();
+      const summary = await flow.locator('.pv-bill').boundingBox();
+      expect(pane!.x + pane!.width).toBeLessThanOrEqual(summary!.x + 1);
+      await expect(finish).toBeInViewport({ ratio: .99 });
+      await flow.getByRole('button', { name: 'Volver al pedido' }).tap();
+      await expect(flow).toContainText('Cliente de prueba');
+      await flow.getByRole('button', { name: 'Seguir agregando' }).tap();
+      await expect(page.getByRole('searchbox', { name: 'Buscar productos' })).toBeVisible();
+      expect(await originalDock!.evaluate(el => el.isConnected)).toBe(true);
+      expect(writes).toEqual([]);
+    });
+  }
 });
 
 for (const light of [false, true]) {

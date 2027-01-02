@@ -2,6 +2,8 @@ import type { Product } from '../lib/contracts';
 import { categoryName, integer } from '../lib/format';
 import { NavigationChevron } from '../components/NavigationChevron';
 import Glide from './Glide';
+import { ProductImage } from '../components/ProductImage';
+import { parseProductImageSource } from '../lib/media';
 import './Inventory.css';
 
 export function CategoryArt({ category }: { category: string }) {
@@ -37,4 +39,10 @@ export function Scan({ scan, label = 'Escanear código' }: { scan: () => void; l
       <strong>Escanear código <NavigationChevron size={17} /></strong>
     </button>
   );
+}
+
+export function Photo({ product }: { product: Product }) {
+  const source = product.images.find(image => parseProductImageSource(image));
+  return source ? <ProductImage productId={product.id} source={source} alt="" /> :
+    <span className="pv-fallback" title={categoryName(product.category)}><CategoryArt category={product.category} /></span>;
 }

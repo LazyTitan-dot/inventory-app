@@ -1,0 +1,242 @@
+/* The receipt keeps its existing print and PDF markup. Only the signed-in
+   Pulso screen and the adjacent WhatsApp composer get these materials. */
+@media screen {
+  .pf-shell.pf-sales .pv-workspace > dialog.modal:is(.pv-receipt,:has(.whatsapp-composer)) {
+    --pr-ink: #f6fbff;
+    --pr-base: #0b2036;
+    --pr-head: #102c46;
+    --pr-glow: #048bbd36;
+    --pr-good: #80f4da;
+    --pr-ring: inset 0 1px #ffffff1a, 0 6px 16px #00162c17;
+    --pr-gap: clamp(8px,1.7vw,22px);
+    --pr-pad: clamp(12px,3.5vw,24px);
+    --sl-refined-ink: var(--pr-ink);
+    --sl-refined-muted: var(--mist);
+    --sl-refined-edge: var(--line);
+    --sl-refined-soft: var(--glass);
+    --gl-ink: var(--pr-ink);
+    --gl-edge: var(--line);
+    --gl-accent: var(--ice);
+    --gl-glass: var(--glass);
+    --gl-inner: var(--pr-ring);
+    --edge-x: max(var(--pr-gap),env(safe-area-inset-left),env(safe-area-inset-right));
+    --edge-y: max(var(--pr-gap),env(safe-area-inset-top),env(safe-area-inset-bottom));
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(760px,100% - 2 * var(--edge-x));
+    max-width: none;
+    height: fit-content;
+    min-height: 0;
+    max-height: calc(100dvh - 2 * var(--edge-y));
+    padding: 0;
+    border: 1px solid color-mix(in srgb,var(--ice) 21%,var(--line));
+    border-radius: clamp(24px,4vw,32px);
+    color: var(--pr-ink);
+    color-scheme: dark;
+    background:
+      radial-gradient(ellipse 88% 66% at 4% 0%,var(--pr-glow),transparent),
+      radial-gradient(ellipse 74% 58% at -10% 81%,#0de7da15,transparent),
+      radial-gradient(ellipse 54% 60% at 100% 76%,#786bff23,transparent),
+      color-mix(in srgb,var(--pr-base) 79%,transparent);
+    -webkit-backdrop-filter: blur(30px) saturate(142%);
+    backdrop-filter: blur(30px) saturate(142%);
+    box-shadow: inset 0 1px #ffffff25,0 24px 100px #000e2352;
+    font: 450 15px/1.4 var(--ui146);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.014em;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scroll-padding-block: 76px 98px;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
+
+    &::backdrop {
+      background: #03142b50;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+    &:is(.pl-light *) {
+      --pr-ink: #0d2b43;
+      --pr-base: #edf7ff;
+      --pr-head: #f3fbff;
+      --pr-good: #006856;
+      --pr-glow: #35c8ff21;
+      --pr-ring: inset 0 1px #ffffffde,0 5px 12px #0846680a;
+      color-scheme: light;
+    }
+
+    & > .modal-heading, & .commerce-document-actions, & .whatsapp-composer .modal-footer {
+      position: sticky;
+      z-index: 2;
+      gap: 10px;
+      padding: 10px var(--pr-pad);
+      background: color-mix(in srgb,var(--pr-head) 89%,transparent);
+      -webkit-backdrop-filter: blur(22px) saturate(142%);
+      backdrop-filter: blur(22px) saturate(142%);
+      border-color: var(--line);
+      box-shadow: none;
+      color: inherit;
+    }
+    & > .modal-heading { top: 0; }
+    & > .modal-heading h2 { font-size: 18px; font-weight: 610; letter-spacing: -.025em; line-height: 1.22; }
+    & > .modal-body { padding: var(--pr-pad); }
+    & :is(.button,.icon-button) {
+      min-height: 46px;
+      min-width: 0;
+      padding: 10px 15px;
+      justify-content: center;
+      font: 590 14px/1.24 var(--ui146);
+      letter-spacing: -.02em;
+      text-align: center;
+      white-space: normal;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      touch-action: manipulation;
+    }
+    & :is(.button.secondary,.icon-button) {
+      background: var(--glass);
+      color: var(--pr-ink);
+      box-shadow: var(--pr-ring);
+    }
+    & .modal-heading .icon-button {
+      flex: none; width: 44px; height: 44px; min-height: 44px;
+      padding: 0; color: var(--ice);
+    }
+    & .button.primary {
+      color: #072334;
+      background: radial-gradient(ellipse at 35% 0,#e4fbff7a,transparent 62%),linear-gradient(135deg,#80efff,#54d3f2);
+      border-color: transparent;
+      box-shadow: inset 0 1px #fff9,0 4px 18px #15c8ff20;
+    }
+    & .button.ghost:not(.danger) { color: var(--ice); }
+    & :is(button,a,input,textarea,select):focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+    & .toolbar, & .commerce-linked-note { display: flex; flex-wrap: wrap; gap: 8px; }
+    & .toolbar { margin: 12px 0 0; }
+    & .toolbar .button { flex: 1 1 auto; }
+    & .toolbar .button.danger {
+      color: var(--sl-danger); border-color: transparent; background: transparent; box-shadow: none;
+    }
+    & .commerce-linked-note { border-radius: 16px; background: var(--glass); }
+    & .commerce-linked-note > span { flex: 1; min-width: 110px; }
+    & .commerce-document-actions, & .whatsapp-composer .modal-footer {
+      bottom: 0;
+      margin: var(--pr-pad) calc(-1 * var(--pr-pad)) calc(-1 * var(--pr-pad));
+      padding-block: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    & .commerce-document-actions > .button { flex: 1 1 0; }
+    & .commerce-document-actions > .button:only-child { flex-basis: 100%; }
+    & .commerce-document-actions:has(.sales-pdf-ready,.sales-pdf-error,.error-notice) { position: static; }
+    & :is(.sales-pdf-ready,.sales-pdf-error,.receipt-serial-loading,.error-notice) { flex-basis: 100%; }
+    & .receipt-serial-loading { order: 1; color: var(--mist); font-size: 13px; }
+    & .sales-pdf-ready { background: var(--glass); border-radius: 18px; }
+    & .sales-pdf-actions .button { padding: 10px; }
+    & .whatsapp-recipient, & .whatsapp-hint { background: var(--glass); border-radius: 18px; }
+    & .whatsapp-recipient, & .whatsapp-feedback { color: var(--pr-good); }
+    & .whatsapp-composer :is(input,textarea,select) {
+      font-size: 16px; min-height: 46px; border-radius: 16px; border: 1px solid var(--line);
+      padding: 12px; background: var(--glass); color: var(--pr-ink);
+    }
+    & .whatsapp-composer textarea { height: clamp(170px,28dvh,320px); }
+
+    /* Keep the printable article laid out for the mobile PDF even in summary view. */
+    &:has(.pv-finish[data-open=false]) {
+      width:min(470px,100% - 2 * var(--edge-x));
+      background:radial-gradient(ellipse at 50% 10%,#00d1ff40,transparent 58%),color-mix(in srgb,var(--pr-base) 72%,transparent);
+    }
+    & .pv-finish[data-open=false] ~ .retail-print {
+      position:absolute; clip-path:inset(50%); pointer-events:none;
+      overflow:hidden; height:1px; width:calc(100% - 2 * var(--pr-pad));
+    }
+    & .pv-finish[data-open=false] ~ :is(.toolbar,.commerce-linked-note) { display:none; }
+    & .pv-finish {
+      display:flex; flex-direction:column; flex-wrap:nowrap; text-align:center;
+      gap:7px; border:0; padding:0; margin:0; background:none; box-shadow:none;
+    }
+    & .pv-finish img { width:clamp(78px,17dvh,156px); margin-block:6px; filter:drop-shadow(0 9px 19px #0ed5ff42); }
+    & .pv-finish h2 { font-size:clamp(19px,5vw,23px); font-weight:580; color:var(--pr-good); }
+    & .pv-finish > strong { font-size:clamp(29px,8vw,40px); line-height:1.15; letter-spacing:-.044em; }
+    & .pv-finish p { color:var(--mist); font-size:15px; margin:0; }
+    & .pv-finish .pv-return {
+      display:flex; align-items:center; justify-content:space-between; width:100%;
+      border-radius:17px; padding:13px 17px; margin-top:10px; color:var(--ice); background:var(--glass);
+      border:1px solid var(--line); font-size:20px; flex-wrap:wrap;
+    }
+    & .pv-return span { font-size:16px; color:var(--pr-ink); }
+    & .pv-finish button { color:var(--ice); min-height:46px; font-size:16px; font-weight:570; padding-inline:12px; }
+    & .pv-finish button svg { color:inherit; }
+    & .pv-finish button[aria-expanded=true] svg { transform:rotate(180deg); }
+    & .pv-finish[data-open=true] { margin-bottom:8px; }
+    & .retail-print {
+      --receipt-rule: var(--line);
+      --receipt-accent: var(--ice);
+      --receipt-ink: var(--pr-ink);
+      --receipt-secondary: var(--mist);
+      --receipt-padding: clamp(11px,3vw,17px);
+      padding: 0;
+    }
+    & .retail-print .commerce-document-heading { border: none; padding: 0; }
+    & .retail-print .commerce-document-heading h2 { font-size: 22px; font-weight: 620; }
+    & .retail-print .commerce-document-heading p { font-size: 12px; }
+    & .retail-print :is(.commerce-document-contact,.commerce-totals) {
+      background: var(--glass); border-radius: 18px; border: 1px solid var(--line);
+      box-shadow: var(--pr-ring);
+    }
+    & .retail-print .commerce-document-contact { margin-block: 14px; }
+    & .retail-print .commerce-document-contact .muted { font-weight: 550; }
+    & .retail-print > .table-wrap { background: transparent; }
+    & .retail-print .data-table thead th {
+      background: #58ceff16; color: var(--mist); box-shadow: none; font-weight: 560;
+    }
+    & .retail-print .data-table tbody td { background: transparent; }
+    & .retail-print .data-table td:last-child { color: var(--ice); }
+    & .retail-print .commerce-document-summary { margin: 14px 0 0; }
+    & .retail-print .commerce-totals { padding: 12px 4px; gap: 7px; }
+    & .retail-print .commerce-totals > div { flex-wrap: wrap; }
+    & .retail-print .commerce-totals > div > span:last-child { margin-left: auto; }
+    & .retail-print .commerce-grand-total {
+      background: #40d6ff13; color: var(--pr-ink); margin: 0; border-radius: 12px;
+    }
+    & .retail-print .commerce-grand-total strong:last-child { color: var(--ice); letter-spacing: -.035em; }
+
+    @media (max-width:640px) {
+      & .commerce-document-actions > .button {
+        flex-direction: column; border-radius: 18px; font-size: 12px; padding: 9px 2px;
+        letter-spacing: -.025em; gap: 5px; min-height: 62px;
+      }
+      & .commerce-document-actions > .button svg { width: 20px; height: 20px; }
+      & .retail-print .commerce-document-heading h2 { font-size: 19px; }
+      & .retail-print .sales-receipt-logo { max-width: 120px; }
+      & .retail-print .commerce-document-contact { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); }
+      & .retail-print .data-table tbody td { padding-inline: 0; }
+      & .retail-print .data-table tbody td:first-child { padding-top: 0; }
+      & .retail-print .data-table tbody tr + tr { padding-top: 12px; }
+      & .retail-print .commerce-document-summary { gap: 10px; }
+      & .retail-print .commerce-document-notes { font-size: 12px; }
+      & .whatsapp-composer .modal-footer > .button { flex: 1 1 0; padding-inline: 6px; font-size: 13px; }
+    }
+    @media (max-height:500px) {
+      scroll-padding-block: 10px;
+      & > .modal-heading, & .commerce-document-actions, & .whatsapp-composer .modal-footer { position: static; }
+    }
+    @media (hover:hover) {
+      & :is(.button.secondary,.icon-button):hover:not(:disabled) { color: var(--ice); border-color: var(--ice); }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      &[open] { animation: pv-receipt-rise .3s cubic-bezier(.2,.74,.23,1); }
+      & .pv-finish img { animation: pv-sale-check .45s cubic-bezier(.17,.8,.23,1.25) both; }
+      & :is(.button,.icon-button) { transition: scale .18s ease,border-color .18s ease; }
+      & :is(.button,.icon-button):active { scale: .96; }
+    }
+    @media (prefers-reduced-transparency:reduce) {
+      &, &::backdrop, & > .modal-heading, & .modal-footer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+      &, & > .modal-heading, & .modal-footer { background: var(--pr-base); }
+      &::backdrop { background: #04162bac; }
+    }
+  }
+  @keyframes pv-receipt-rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  @keyframes pv-sale-check { from { opacity: 0; transform: scale(.55) rotate(-12deg); } }
+}

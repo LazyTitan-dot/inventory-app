@@ -281,7 +281,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   }
   function buttonCue(e){
     if(!sound)return;
-    const button=e.target.closest(foundation?'button, [role="button"], a.button, a.pl-logo, summary':'button, [role="button"]');
+    const button=e.target.closest(foundation?'button, [role="button"], a.button, a.pl-logo, summary, .pv-pay input[type=radio][data-cue]':'button, [role="button"]');
     if(!button || button.disabled)return;
     const tag=button.dataset.cue || (foundation&&button.matches('.modal-heading button')?'close':'touch');
     // The toggle, map pins and product selection handle their own sounds.

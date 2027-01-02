@@ -81,6 +81,7 @@ import './purchase-visual-v2.css';
 
 const loadPulsoSales = () => import('../pulso/Sales');
 const PulsoSales = lazy(loadPulsoSales);
+const PulsoCheckout = lazy(() => loadPulsoSales().then(module => ({ default: module.SaleCheckout })));
 const PulsoHistory = lazy(() => loadPulsoSales().then(module => ({ default: module.SalesHistory })));
 CommercePage.preloadPulso = loadPulsoSales;
 
@@ -284,6 +285,13 @@ export function CommercePage({ kind, pulso = false }: { kind: Kind; pulso?: bool
     permittedCreate(data, kind) &&
     !selectedId &&
     params.get('vista') !== 'historial';
+  function showHistory(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set('vista', 'historial');
+    else next.delete('vista');
+    next.delete('documento');
+    setParams(next);
+  }
   const detail = editingQuote ? (
     <CreateDocument
       key={`edit-${editingQuote.id}`}
@@ -298,6 +306,8 @@ export function CommercePage({ kind, pulso = false }: { kind: Kind; pulso?: bool
       <DocumentDetail
         key={selected.id}
         document={selected}
+        pulso={pulso}
+        onResumeOrder={pulso && params.get('vista') === 'historial' ? () => showHistory(false) : undefined}
         justCreated={selected.type === 'sale' && selected.id === createdSaleId}
         onClose={() => setSelectedId(null)}
         onSelect={setSelectedId}
@@ -313,13 +323,6 @@ export function CommercePage({ kind, pulso = false }: { kind: Kind; pulso?: bool
   if (pulso && kind === 'sale') {
     // Hide the open order when consulting receipts. A successful sale alone
     // starts a fresh cashier, including when revisiting the receipt via Back.
-    function showHistory(open: boolean) {
-      const next = new URLSearchParams(params);
-      if (open) next.set('vista', 'historial');
-      else next.delete('vista');
-      next.delete('documento');
-      setParams(next);
-    }
     return (
       <div className="pi-workspace pv-workspace">
         {data.permissions.sell && (
@@ -345,7 +348,7 @@ export function CommercePage({ kind, pulso = false }: { kind: Kind; pulso?: bool
             onSelect={setSelectedId} onNew={data.permissions.sell ? () => showHistory(false) : undefined} />
         )}
         {selectedId && !selected && (
-          <Modal title="Documento no disponible" onClose={() => setSelectedId(null)}>
+          <Modal title="Documento no disponible" className="pv-clear" onClose={() => setSelectedId(null)}>
             <p>Revisa tu acceso o actualiza los datos de la tienda.</p>
           </Modal>
         )}
@@ -695,6 +698,7 @@ function CreateDocument({
   const [scannerOpen, setScannerOpen] = useState(false);
   const [quoteReview, setQuoteReview] = useState(Boolean(editingDocument));
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [clearRequested, setClearRequested] = useState(false);
   const [scanMessage, setScanMessage] = useState('');
   const [compact, setCompact] = useState(
@@ -991,12 +995,16 @@ function CreateDocument({
       setCategory('all');
     }
     setCheckoutOpen(false);
+    setPaying(false);
     if (!compact) searchInput.current?.focus();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pulso && !checkoutOpen) return;
+    // Review runs the same order checks as a sale. Only the final payment
+    // button may issue the command, never Enter in a search or an editor.
+    const action = (event.nativeEvent as SubmitEvent).submitter?.dataset.checkout;
+    if (pulso && (!checkoutOpen || busy || action !== (paying ? 'confirm' : 'review'))) return;
     if (kind === 'quote' && compact && !quoteReview) {
       setQuoteReview(true);
       return;
@@ -1092,6 +1100,10 @@ function CreateDocument({
       setValidation('El cupón no está vigente o no aplica a los productos del carrito.');
       return;
     }
+    if (pulso && !paying) {
+      setPaying(true);
+      return;
+    }
     if (
       kind === 'sale' &&
       payment === 'cash' &&
@@ -1167,9 +1179,7 @@ function CreateDocument({
   }
 
   const Adjustments = kind === 'purchase' ? Fragment : 'details';
-  const cartContent = (
-    <>
-      {changedPrices && (
+  const priceUpdate = changedPrices && (
         <div className="commerce-price-change">
           <p>El precio de una variante cambió. Revisa el nuevo total antes de continuar.</p>
           <button
@@ -1189,7 +1199,107 @@ function CreateDocument({
             Aceptar precios actualizados
           </button>
         </div>
+      );
+  const adjustments = (
+      <Adjustments>
+        {kind !== 'purchase' && <summary className="sales-section-label">Descuentos, cupón y nota{(Number(discount) > 0 || coupon.trim() || notes.trim()) && ' · Aplicados'}</summary>}
+      {kind !== 'purchase' && (
+        <div className="form-grid commerce-small-grid">
+          <div className="commerce-discount-mode" role="group" aria-label="Tipo de descuento">
+            <button
+              type="button"
+              aria-pressed={discountMode === 'amount'}
+              onClick={() => {
+                setDiscountMode('amount');
+                setDiscount('0');
+              }}
+            >
+              Importe RD$
+            </button>
+            <button
+              type="button"
+              aria-pressed={discountMode === 'percent'}
+              onClick={() => {
+                setDiscountMode('percent');
+                setDiscount('0');
+              }}
+            >
+              Porcentaje %
+            </button>
+          </div>
+          <Field
+            label={discountMode === 'percent' ? 'Descuento %' : 'Descuento RD$'}
+            hint={
+              coupon.trim()
+                ? 'El cupón reemplaza el descuento manual.'
+                : `Hasta ${money(maxDiscount)}`
+            }
+          >
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              max={
+                discountMode === 'percent'
+                  ? data.permissions.manage_business
+                    ? 100
+                    : data.settings.max_sale_discount_percent
+                  : maxDiscount
+              }
+              value={discount}
+              disabled={Boolean(coupon.trim())}
+              onChange={(event) => setDiscount(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Cupón"
+            hint={
+              coupon.trim()
+                ? promotion && eligible > 0
+                  ? `${promotion.name}: ${money(discountAmount)}`
+                  : 'No aplicable a este carrito'
+                : 'Opcional'
+            }
+          >
+            <input
+              value={coupon}
+              onChange={(event) => setCoupon(event.target.value)}
+              placeholder="Código"
+              maxLength={60}
+            />
+          </Field>
+        </div>
       )}
+      {kind === 'purchase' && purchaseEnhanced && (
+        <Field
+          label="Fecha esperada de recepción"
+          hint="Opcional; permite identificar compras atrasadas."
+        >
+          <input
+            type="date"
+            value={expectedAt}
+            onChange={(event) => setExpectedAt(event.target.value)}
+          />
+        </Field>
+      )}
+      <Field label="Nota" hint="Opcional">
+        <textarea
+          rows={2}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          maxLength={4000}
+          placeholder={
+            kind === 'purchase'
+              ? 'Condiciones o referencia del proveedor'
+              : 'Información adicional del documento'
+          }
+        />
+      </Field>
+      </Adjustments>
+  );
+  const cartContent = !pulso && (
+    <>
+      {priceUpdate}
       <div className="commerce-cart-heading">
         <h3>
           {kind === 'purchase' ? 'Tu orden' : kind === 'quote' ? 'Tu propuesta' : 'Venta actual'}
@@ -1363,101 +1473,7 @@ function CreateDocument({
           />
         </Field>
       )}
-      <Adjustments>
-        {kind !== 'purchase' && <summary className="sales-section-label">Descuentos, cupón y nota{(Number(discount) > 0 || coupon.trim() || notes.trim()) && ' · Aplicados'}</summary>}
-      {kind !== 'purchase' && (
-        <div className="form-grid commerce-small-grid">
-          <div className="commerce-discount-mode" role="group" aria-label="Tipo de descuento">
-            <button
-              type="button"
-              aria-pressed={discountMode === 'amount'}
-              onClick={() => {
-                setDiscountMode('amount');
-                setDiscount('0');
-              }}
-            >
-              Importe RD$
-            </button>
-            <button
-              type="button"
-              aria-pressed={discountMode === 'percent'}
-              onClick={() => {
-                setDiscountMode('percent');
-                setDiscount('0');
-              }}
-            >
-              Porcentaje %
-            </button>
-          </div>
-          <Field
-            label={discountMode === 'percent' ? 'Descuento %' : 'Descuento RD$'}
-            hint={
-              coupon.trim()
-                ? 'El cupón reemplaza el descuento manual.'
-                : `Hasta ${money(maxDiscount)}`
-            }
-          >
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              max={
-                discountMode === 'percent'
-                  ? data.permissions.manage_business
-                    ? 100
-                    : data.settings.max_sale_discount_percent
-                  : maxDiscount
-              }
-              value={discount}
-              disabled={Boolean(coupon.trim())}
-              onChange={(event) => setDiscount(event.target.value)}
-            />
-          </Field>
-          <Field
-            label="Cupón"
-            hint={
-              coupon.trim()
-                ? promotion && eligible > 0
-                  ? `${promotion.name}: ${money(discountAmount)}`
-                  : 'No aplicable a este carrito'
-                : 'Opcional'
-            }
-          >
-            <input
-              value={coupon}
-              onChange={(event) => setCoupon(event.target.value)}
-              placeholder="Código"
-              maxLength={60}
-            />
-          </Field>
-        </div>
-      )}
-      {kind === 'purchase' && purchaseEnhanced && (
-        <Field
-          label="Fecha esperada de recepción"
-          hint="Opcional; permite identificar compras atrasadas."
-        >
-          <input
-            type="date"
-            value={expectedAt}
-            onChange={(event) => setExpectedAt(event.target.value)}
-          />
-        </Field>
-      )}
-      <Field label="Nota" hint="Opcional">
-        <textarea
-          rows={2}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          maxLength={4000}
-          placeholder={
-            kind === 'purchase'
-              ? 'Condiciones o referencia del proveedor'
-              : 'Información adicional del documento'
-          }
-        />
-      </Field>
-      </Adjustments>
+      {adjustments}
       <div className="commerce-totals">
         <div>
           <span>{kind === 'sale' ? 'Subtotal antes de ITBIS' : 'Subtotal'}</span>
@@ -1575,10 +1591,10 @@ function CreateDocument({
       {cart.length > 0 && <ChevronDown size={16} aria-hidden="true" />}
     </button>
   );
-  const checkout = checkoutOpen && (
+  const checkout = !pulso && checkoutOpen && (
     <Modal
       title="Pedido y cobro"
-      className={'sales-checkout-v1 sl-refined-theme' + (pulso ? ' pv-checkout' : '')}
+      className="sales-checkout-v1 sl-refined-theme"
       variant="drawer"
       onClose={busy ? () => undefined : () => setCheckoutOpen(false)}
     >
@@ -1850,24 +1866,50 @@ function CreateDocument({
   );
   const content: ReactNode = pulso ? (
     <form id={formId} className="pv-register" onSubmit={submit}
+      onKeyDown={e => {
+        if (checkoutOpen && e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+      }}
       onReset={event => {
         event.preventDefault();
         if (busy || refreshing) return;
         onResume?.();
         startSale();
       }}>
-      <PulsoSales
-        variants={variants} products={products} filtered={filtered} stock={stock} taxRate={taxRate}
-        query={query} category={category} searchInput={searchInput} onSearch={editSearch}
-        onCategory={value => { setCategory(value); editSearch(''); }}
-        onEnter={addSearchResult} onAdd={addVariant} onQuantity={changeQuantity}
-        cart={cart} units={units} total={total} discount={discountAmount}
-        onScan={() => setScannerOpen(true)} onHistory={onClose} onCheckout={() => setCheckoutOpen(true)}
-        locked={busy || refreshing} message={scanMessage}
-        warning={catalogError || validation || error || (changedPrices ? 'Revisa los precios actualizados en el pedido.' : '')}
-        customer={contacts.find(contact => contact.id === contactId)?.name}
-      />
-      {checkout}
+      <Activity mode={checkoutOpen ? 'hidden' : 'visible'}>
+        <PulsoSales
+          variants={variants} products={products} filtered={filtered} stock={stock} taxRate={taxRate}
+          query={query} category={category} searchInput={searchInput} onSearch={editSearch}
+          onCategory={value => { setCategory(value); editSearch(''); }}
+          onEnter={addSearchResult} onAdd={addVariant} onQuantity={changeQuantity}
+          cart={cart} units={units} total={total} discount={discountAmount}
+          onScan={() => setScannerOpen(true)} onHistory={onClose} onCheckout={() => {
+            setPaying(false);
+            setCheckoutOpen(true);
+          }}
+          locked={busy || refreshing} message={scanMessage}
+          warning={catalogError || validation || error || (changedPrices ? 'Revisa los precios actualizados en el pedido.' : '')}
+          customer={contacts.find(contact => contact.id === contactId)?.name}
+        />
+      </Activity>
+      {checkoutOpen && (
+        <PulsoCheckout
+          paying={paying} busy={busy} locked={busy || refreshing} formId={formId}
+          onBack={() => {
+            clearError();
+            setValidation('');
+            if (paying) setPaying(false);
+            else setCheckoutOpen(false);
+          }}
+          onClear={() => setClearRequested(true)}
+          cart={cart} units={units} products={products} stock={stock}
+          onQuantity={changeQuantity} contacts={contacts} contactId={contactId} setContactId={setContactId}
+          serialEnabled={salesSerialEnabled} serials={selectedSerials}
+          onSerials={(id, ids) => setSelectedSerials(previous => ({ ...previous, [id]: ids }))}
+          adjustments={adjustments} priceUpdate={priceUpdate} error={validation || error}
+          subtotal={subtotal} discount={discountAmount} tax={tax} taxRate={taxRate} total={total}
+          payment={payment} setPayment={setPayment} tendered={tendered} setTendered={setTendered} change={change}
+        />
+      )}
     </form>
   ) : inline ? (
     <>
@@ -1903,7 +1945,7 @@ function CreateDocument({
         />
       )}
       {clearRequested && (
-        <Modal title="Vaciar pedido" onClose={() => setClearRequested(false)}>
+        <Modal title="Vaciar pedido" className={pulso ? 'pv-clear' : undefined} onClose={() => setClearRequested(false)}>
           <p>
             Se quitarán los artículos y los datos del cobro de este pedido. Todavía no se ha
             registrado ninguna venta.
@@ -2002,12 +2044,16 @@ function DocumentContext({
 
 function DocumentDetail({
   document: doc,
+  pulso = false,
+  onResumeOrder,
   justCreated = false,
   onClose,
   onSelect,
   onEdit,
 }: {
   document: RetailDocument;
+  pulso?: boolean;
+  onResumeOrder?: () => void;
   justCreated?: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
@@ -2016,6 +2062,8 @@ function DocumentDetail({
   const { data, notify } = useRetail();
   const operation = useOperation();
   const now = useNow();
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const confirmation = pulso && justCreated && doc.type === 'sale' && doc.status === 'completed';
   const [mode, setMode] = useState<DetailMode>('detail');
   const [whatsAppOpen, setWhatsAppOpen] = useState(false);
   const receiptRef = useRef<HTMLElement>(null);
@@ -2065,6 +2113,11 @@ function DocumentDetail({
     : typeof doc.contact_snapshot.phone === 'string'
       ? doc.contact_snapshot.phone
       : '';
+  const voidAction = doc.type === 'sale' && data.permissions.refund && doc.status === 'completed' && (
+    <button className="button danger" disabled={!canRestoreAll} onClick={() => setMode('void')}>
+      Anular venta
+    </button>
+  );
   if (whatsAppOpen && canShare) {
     return (
       <WhatsAppComposer
@@ -2081,7 +2134,7 @@ function DocumentDetail({
     );
   }
   return (
-    <Modal title={documentNumber(doc)} onClose={operation.busy ? () => undefined : onClose} wide variant={doc.type === 'purchase' || doc.type === 'sale' ? 'drawer' : 'dialog'} backLabel={doc.type === 'purchase' ? 'Volver a Compras' : undefined} className={doc.type === 'purchase' ? 'purchase-detail-v1 receipt-detail sl-refined-theme' : doc.type === 'sale' ? 'sales-detail-v1 receipt-detail sl-refined-theme' : 'quote-detail sl-refined-theme'}>
+    <Modal title={documentNumber(doc)} onClose={operation.busy ? () => undefined : onClose} wide variant={doc.type === 'purchase' || doc.type === 'sale' ? 'drawer' : 'dialog'} backLabel={doc.type === 'purchase' ? 'Volver a Compras' : undefined} className={doc.type === 'purchase' ? 'purchase-detail-v1 receipt-detail sl-refined-theme' : doc.type === 'sale' ? 'sales-detail-v1 receipt-detail sl-refined-theme' + (pulso ? ' pv-receipt' : '') : 'quote-detail sl-refined-theme'}>
       {mode !== 'detail' && (
         <button
           className="button ghost commerce-back"
@@ -2097,8 +2150,25 @@ function DocumentDetail({
       )}
       {mode === 'detail' ? (
         <>
-          {justCreated && doc.type === 'sale' && doc.status === 'completed' && <section className="sales-confirmation" aria-label="Venta registrada"><Check size={26} aria-hidden="true"/><div><strong>Venta registrada</strong><span>{documentNumber(doc)} · Recibo comercial</span></div><strong>{money(doc.total)}</strong></section>}
-          <article ref={receiptRef} className="retail-print commerce-document">
+          {confirmation ? (
+            <section className="sales-confirmation pv-finish" aria-label="Venta registrada" data-open={receiptOpen}>
+              {!receiptOpen && <>
+                <img src="/assets/pulso/bag.webp" alt="" />
+                <h2>Venta registrada</h2>
+                <strong>{money(doc.total)}</strong>
+                <p>{contactName(doc)}{doc.payment_method && ' · ' + paymentLabels[doc.payment_method]}</p>
+                {doc.payment_method === 'cash' && doc.tendered !== null && (
+                  <div className="pv-return"><span>Cambio</span><b>{money(doc.change_amount || 0)}</b></div>
+                )}
+              </>}
+              <button type="button" data-cue="panel" aria-expanded={receiptOpen} aria-controls="pv-receipt-document"
+                onClick={() => setReceiptOpen(value => !value)}>
+                {receiptOpen ? 'Volver al resumen' : 'Ver recibo'} <ChevronDown size={18} aria-hidden="true" />
+              </button>
+            </section>
+          ) : justCreated && doc.type === 'sale' && doc.status === 'completed' && <section className="sales-confirmation" aria-label="Venta registrada"><Check size={26} aria-hidden="true"/><div><strong>Venta registrada</strong><span>{documentNumber(doc)} · Recibo comercial</span></div><strong>{money(doc.total)}</strong></section>}
+          <article ref={receiptRef} className="retail-print commerce-document"
+            id={confirmation ? 'pv-receipt-document' : undefined} aria-hidden={confirmation && !receiptOpen || undefined}>
             {doc.type !== 'sale' && doc.type !== 'purchase' && <DocumentContext document={doc} items={items} />}
             <div className="commerce-document-heading">
               <div>
@@ -2383,6 +2453,7 @@ function DocumentDetail({
                   Programar entrega
                 </Link>
               )}
+              {pulso && voidAction}
             </div>
           )}
           {doc.type === 'purchase' && doc.status === 'draft' && !draftSupplier && (
@@ -2415,7 +2486,9 @@ function DocumentDetail({
             </div>
           )}
           <div className="modal-footer commerce-document-actions">
-            {doc.type === 'sale' && data.permissions.sell && <Link className="button primary" to="/ventas"><Plus size={17}/> Nueva venta</Link>}
+            {doc.type === 'sale' && data.permissions.sell && (onResumeOrder
+              ? <button type="button" className="button primary" onClick={onResumeOrder}><ChevronLeft size={17} aria-hidden="true" /> Ir a caja</button>
+              : <Link className="button primary" to="/ventas"><Plus size={17}/> Nueva venta</Link>)}
             {canShare && (
               <button className="button secondary" onClick={() => setWhatsAppOpen(true)}>
                 <MessageCircle size={17} />
@@ -2467,15 +2540,7 @@ function DocumentDetail({
                   Convertir en venta
                 </button>
               )}
-            {doc.type === 'sale' && data.permissions.refund && doc.status === 'completed' && (
-              <button
-                className="button danger"
-                disabled={!canRestoreAll}
-                onClick={() => setMode('void')}
-              >
-                Anular venta
-              </button>
-            )}
+            {!pulso && voidAction}
           </div>
         </>
       ) : mode === 'receive' ? (

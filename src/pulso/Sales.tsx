@@ -1,18 +1,17 @@
 import { useState, type RefObject } from 'react';
 import { Boxes, History, Minus, Plus, ScanLine, Search, SearchX, ShoppingBag, X } from 'lucide-react';
 import { NavigationChevron } from '../components/NavigationChevron';
-import { ProductImage } from '../components/ProductImage';
 import type { CashierLine } from '../lib/cashier';
 import type { Product, Variant } from '../lib/contracts';
 import { categoryName, integer, money } from '../lib/format';
-import { parseProductImageSource } from '../lib/media';
 import { calculateUnitPrice } from '../lib/pricing';
 import { useRetail } from '../state/useRetail';
 import Glide from './Glide';
 import { storeDisplay } from './storeDisplay';
-import { Categories, CategoryArt, Scan } from './Shelf';
+import { Categories, Photo, Scan } from './Shelf';
 import './Sales.css';
-import './SaleCheckout.css';
+import './SaleReceipt.css';
+export { default as SaleCheckout } from './SaleCheckout';
 export { default as SalesHistory } from './SalesHistory';
 
 interface RegisterProps {
@@ -40,12 +39,6 @@ interface RegisterProps {
   message: string;
   warning: string | null;
   customer?: string;
-}
-
-function Photo({ product }: { product: Product }) {
-  const source = product.images.find(image => parseProductImageSource(image));
-  return source ? <ProductImage productId={product.id} source={source} alt="" /> :
-    <span className="pv-fallback" title={categoryName(product.category)}><CategoryArt category={product.category} /></span>;
 }
 
 // A small copy of the selected photo travels to the visible order surface.
@@ -150,7 +143,7 @@ function Ticket({ sale }: { sale: RegisterProps }) {
         {savings > 0 && <div><span>Ahorro total</span><b>−{money(savings)}</b></div>}
         <div><strong>Total</strong><strong>{money(total)}</strong></div>
       </div>
-      <button type="button" aria-label="Ver pedido" aria-haspopup="dialog" className="pl-save"
+      <button type="button" aria-label="Ver pedido" className="pl-save"
         disabled={locked} data-cue="panel" onClick={onCheckout}>
         <ShoppingBag size={19} />{units ? 'Revisar y cobrar' : 'Ver pedido'}<NavigationChevron size={17} />
       </button>
@@ -223,7 +216,7 @@ export default function Sales(sale: RegisterProps) {
         <div className="pv-feedback" role="status" aria-live="polite" data-error={Boolean(warning)}>
           {warning || message || <><span>{taxRate ? 'Precios finales con ITBIS' : 'Precios finales'}</span><span>Lector USB o Bluetooth · Enter para agregar</span></>}
         </div>
-        <button type="button" className="pv-float ice14" aria-haspopup="dialog" aria-label="Ver pedido" data-cue="panel"
+        <button type="button" className="pv-float ice14" aria-label="Ver pedido" data-cue="panel"
           disabled={locked} onClick={onCheckout} data-filled={!!units}>
           <img src="/assets/pulso/bag.webp" alt="" draggable={false} />
           <span key={units}><b>{units ? integer(units) + (units === 1 ? ' unidad' : ' unidades') : 'Pedido actual'}</b>
