@@ -1,6 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expect, retailFixture, test } from './fixtures';
 
-test('Pulso keeps the detailed phone with its inventory variant, pans and opens the front register', async ({ page }) => {
+async function openStore(page: Page) {
   const data = retailFixture('admin');
   const addPhone = (index: number, model: string, name: string) => {
     const id = '11000000-0000-4000-8000-00000000000' + index;
@@ -27,14 +28,17 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   await expect(stage.locator('.p146-pin,.p146-pins')).toHaveCount(0);
   await expect(stage.locator('svg')).toContainText('iPhone 16 Pro Max');
   await expect(stage.locator('svg > image')).toHaveCount(7);
-  const monitor = stage.locator('.p146-register');
-  await expect(monitor.locator('image')).toBeVisible();
-  await expect(monitor.locator('.p146-register-cursor')).toHaveCSS('animation-name', 'none');
   const canvas = stage.locator('canvas');
   const box = (await canvas.boundingBox())!;
   const scale = Math.min(box.width / 1620, box.height / 857);
   const x = (u: number) => box.x + box.width / 2 + (u - 810) * scale;
   const y = (v: number) => box.y + box.height / 2 + (v - 428.5) * scale;
+  return { stage, canvas, box, x, y };
+}
+
+test('Pulso keeps the detailed phone linked to its inventory variant', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { stage, canvas, box, x, y } = await openStore(page);
   await page.mouse.click(x(261), y(425));
   const detail = page.getByRole('dialog', { name: 'Detalle del producto' });
   const inspector = page.getByRole('dialog', { name: 'iPhone 16 Pro Max' });
@@ -43,7 +47,8 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   await expect(detail).toContainText('iPhone 16 Pro Max');
   await expect(inspector).toHaveCount(0);
   await detail.getByRole('button', { name: 'Examinar iPhone' }).click();
-  await expect(inspector).toBeVisible();
+  // The first frame of the detailed model can stall software WebGL on the CI runner.
+  await expect(inspector).toBeVisible({ timeout: 20_000 });
   await expect(detail).toBeHidden();
   for (const name of ['Trasera', 'Pantalla', 'Cámaras', 'Titanio', 'USB-C']) {
     await expect(inspector.getByRole('button', { name, exact: true })).toBeVisible();
@@ -57,6 +62,14 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   await canvas.press('Home');
   const poster = stage.locator('svg');
   await expect.poll(async () => (await poster.boundingBox())?.width).toBeCloseTo(box.width, 0);
+});
+
+test('The Ventas screen respects reduced motion and opens the register after panning', async ({ page }) => {
+  const { stage, canvas, box, x, y } = await openStore(page);
+  const poster = stage.locator('svg');
+  const monitor = stage.locator('.p146-register');
+  await expect(monitor.locator('image')).toBeVisible();
+  await expect(monitor.locator('.p146-register-cursor')).toHaveCSS('animation-name', 'none');
   await page.mouse.move(x(760), y(547));
   await expect(canvas).toHaveCSS('cursor', 'pointer');
   await page.mouse.down({ button: 'right' });
@@ -68,7 +81,7 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   await expect(monitor.locator('.p146-register-cursor')).toHaveCSS('animation-name', 'p146-press');
   await expect(monitor.locator('.p146-register-tap')).toHaveCSS('animation-name', 'p146-ripple');
   await page.mouse.click(x(760) + 72, y(547) - 36);
-  await expect(page).toHaveURL(/\/ventas$/);
+  await expect(page).toHaveURL(/\/pulso\/ventas$/);
 });
 
 test.describe('Pulso product details on a small phone', () => {
