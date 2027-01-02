@@ -151,6 +151,10 @@ test.describe('Pulso touch checkout', () => {
       await page.goto(sales + '?nuevo=1&variante=' + featureData.variants[0]!.id);
       const dock = page.getByRole('navigation', { name: 'Accesos rápidos' });
       const originalDock = await dock.elementHandle();
+      // The dock is shared across routes and can appear before the register has loaded.
+      const reviewOrder = page.getByRole('button', { name: 'Ver pedido', exact: true });
+      await expect(reviewOrder).toContainText('1 unidad');
+      await expect(reviewOrder).toBeEnabled();
       await dock.getByRole('button', { name: 'Nueva venta', exact: true }).tap();
       const clear = page.getByRole('dialog', { name: 'Vaciar pedido' });
       await expect(clear).toBeVisible();
@@ -166,7 +170,7 @@ test.describe('Pulso touch checkout', () => {
       }
       await clear.getByRole('button', { name: 'Conservar pedido' }).tap();
       await expect(clear).toBeHidden();
-      await page.getByRole('button', { name: 'Ver pedido', exact: true }).tap();
+      await reviewOrder.tap();
       const flow = page.getByRole('region', { name: 'Pedido y cobro' });
       const customer = flow.getByRole('button', { name: 'Cliente', exact: true });
       const pay = flow.getByRole('button', { name: 'Ir al cobro' });
