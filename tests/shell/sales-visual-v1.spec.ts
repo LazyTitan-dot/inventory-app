@@ -36,7 +36,7 @@ for (const [width,theme] of [[1440,'light'],[1024,'dark'],[390,'dark'],[320,'lig
 }
 test('shared Clientes-inspired header material is present across approved modules',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
- for(const route of ['/','/inventario','/compras','/clientes','/ventas']){
+ for(const route of ['/?panel=classic','/inventario','/compras','/clientes','/ventas']){
   await page.goto(route);
   const header=page.locator('.page-header.sl-glass-header').first();
   await expect(header).toBeVisible();

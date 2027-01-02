@@ -95,7 +95,7 @@ for(const [width,theme] of [[320,'light'],[390,'dark'],[1280,'light'],[1440,'dar
 }
 test('Glass V2 does not modify receipt/PDF print media or unrelated modules',async({page})=>{
  await page.setViewportSize({width:1280,height:900});
- for(const [route,selector] of [['/clientes','.customer-workspace'],['/compras','.purchase-visual-v1'],['/','.dashboard-visual-v1']] as const){
+ for(const [route,selector] of [['/clientes','.customer-workspace'],['/compras','.purchase-visual-v1'],['/?panel=classic','.dashboard-visual-v1']] as const){
   await page.goto(route);
   const node=page.locator(selector).first();
   if(await node.count()) expect(await node.evaluate(el=>getComputedStyle(el).getPropertyValue('--gl-hero').trim())).toBe('');

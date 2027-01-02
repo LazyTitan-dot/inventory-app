@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useRetail } from '../state/useRetail';
 import { ProductImage } from '../components/ProductImage';
+import { CLASSIC_HOME } from '../lib/dashboardRoutes';
 import { dashboardTasks } from '../lib/dashboard';
 import { businessDate, categoryName, dateTime, matches, documentNumber, integer, money, roleLabels, shortDate } from '../lib/format';
 import { canReadOrders, listOrders, storeItems } from './data';
@@ -42,7 +43,7 @@ class Recovery extends Component {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   render(){
-    return this.state.failed ? <div className="pl-recover" role="alert">No se pudo mostrar esta vista. <a href="/">Volver al resumen clásico</a></div> : this.props.children;
+    return this.state.failed ? <div className="pl-recover" role="alert">No se pudo mostrar esta vista. <a href={CLASSIC_HOME}>Volver al resumen clásico</a></div> : this.props.children;
   }
 }
 function Panel({title, onClose, children}) {
@@ -208,7 +209,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   ].filter(Boolean);
   const modules=[...links,['Cotizaciones','/cotizaciones'],['Posventa','/posventa'],['Promociones','/promociones'],
     p.purchase&&['Proveedores','/proveedores'],allowed&&['Tienda online','/tienda-online'],['Reportes','/reportes'],
-    p.view_audit&&['Auditoría','/auditoria'],['Configuración','/configuracion'],['Resumen clásico','/']].filter(Boolean);
+    p.view_audit&&['Auditoría','/auditoria'],['Configuración','/configuracion'],['Resumen clásico',CLASSIC_HOME]].filter(Boolean);
   function close(){setPanel(null);}
   function show(key,title,props={}){setPanel({key,title,...props});}
   function pick(item,pan=0){cue('focus',pan);show('product','Detalle del producto',{id:item.id});}
@@ -220,7 +221,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   function sales(){cue('panel');open('/ventas');}
   function open(path){
     if(foundation){
-      if(path==='/'){window.location.assign('/');return;}
+      if(path===CLASSIC_HOME){window.location.assign(CLASSIC_HOME);return;}
       close();
     }
     if(/^\/(?![\/\\])/.test(path))navigate(path);
@@ -371,7 +372,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
     {palette}
     <div className="pl-haze" aria-hidden="true"><div/><i/><b/></div>
     <header className="pl-top">
-      <Link className="pl-logo" to="/" aria-label={foundation?"Inicio de Pulso":"Volver al resumen clásico"} onClick={foundation?()=>{stopGuide();setTab(0);window.scrollTo(0,0);}:undefined}><img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living"/><span><Activity/>PULSO</span></Link>
+      <Link className="pl-logo" to={foundation?'/':CLASSIC_HOME} aria-label={foundation?"Inicio de Pulso":"Volver al resumen clásico"} onClick={foundation?()=>{stopGuide();setTab(0);window.scrollTo(0,0);}:undefined}><img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living"/><span><Activity/>PULSO</span></Link>
       <nav className="pl-tabs ice14" aria-label="Vistas de Pulso">
         {tabs.map(([title,Glyph],i)=><button key={title} data-cue={['shop','map','rise'][i]} aria-pressed={!inModule&&i===tab} onClick={()=>page(i)}><Glyph/>{title}</button>)}
       </nav>
@@ -411,7 +412,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
         <p><b>{name}</b> · {roleLabels[profile.role]}</p>
         <Row title="Actualizar datos" detail={dateTime(lastUpdated.toISOString())} icon={<RefreshCw/>} onClick={()=>{close();update();}}/>
         <Row title={light?'Usar tema oscuro':'Usar tema claro'} icon={light?<Moon/>:<Sun/>} onClick={()=>{save('pulso-light',!light);setLight(!light);close();}}/>
-        <Row title="Volver al resumen clásico" icon={<PanelLeft/>} onClick={()=>open('/')}/>
+        <Row title="Volver al resumen clásico" icon={<PanelLeft/>} onClick={()=>open(CLASSIC_HOME)}/>
         <Row title={loggingOut?'Cerrando sesión…':'Cerrar sesión'} icon={<LogOut/>} onClick={()=>{close();void onLogout();}}/>
       </>}
       {panel.key==='tasks'&&<>

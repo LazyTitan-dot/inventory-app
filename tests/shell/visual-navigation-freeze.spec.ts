@@ -22,7 +22,7 @@ for (const width of [320, 390, 430, 1024, 1440]) {
       await expect(confirm).toBeVisible();
       await confirm.getByRole('button', { name: 'Conservar pedido' }).click();
       await expect(confirm).toHaveCount(0);
-      await page.goto('/');
+      await page.goto('/?panel=classic');
       const summary = page.locator('.sl-dashboard-v1 .page-header');
       await expect(summary.getByRole('heading', { name: 'Resumen', exact: true })).toBeVisible();
       await expect(summary.getByRole('link', { name: 'Nueva venta' })).toBeVisible();
@@ -43,7 +43,7 @@ for (const width of [320, 390, 430, 1024, 1440]) {
       await expect(reference).toBeVisible();
       const material = await reference.evaluate(el => getComputedStyle(el).backgroundImage);
       expect(material).toContain('radial-gradient');
-      for (const route of ['/', '/ventas', '/ventas?vista=historial']) {
+      for (const route of ['/?panel=classic', '/ventas', '/ventas?vista=historial']) {
         await page.goto(route);
         const header = page.locator(':is(.sl-dashboard-v1,.sales-visual-v1) > .page-header.sl-glass-header');
         await expect(header).toBeVisible();
@@ -68,7 +68,7 @@ for (const width of [320, 390, 430, 1024, 1440]) {
           expect(Math.min(box.left,box.right,box.top,box.bottom)).toBeGreaterThanOrEqual(18);
         }
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        await header.screenshot({path:testInfo.outputPath('header-'+(route==='/'?'resumen':route.includes('?')?'historial':'ventas')+'.png')});
+        await header.screenshot({path:testInfo.outputPath('header-'+(route==='/?panel=classic'?'resumen':route.includes('?')?'historial':'ventas')+'.png')});
       }
     });
   }

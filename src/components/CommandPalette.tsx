@@ -7,7 +7,7 @@ import { EmptyState, Modal } from './ui';
 import { NavigationChevron } from './NavigationChevron';
 import './command-palette.css';
 
-export function CommandPalette({ onClose }: { onClose: () => void }) {
+export function CommandPalette({ home, onClose }: { home: string; onClose: () => void }) {
   const { data } = useRetail();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -24,7 +24,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }, [selected, query]);
   function open(result: CommandResult) {
     onClose();
-    navigate(result.to);
+    navigate(result.to === '/' ? home : result.to);
   }
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

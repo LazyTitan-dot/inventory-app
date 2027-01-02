@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { CLASSIC_HOME, PULSO_HOME } from '../lib/dashboardRoutes';
 import { StartupScreen } from './StartupScreen';
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -19,6 +20,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           <button className="button primary" onClick={() => window.location.reload()}>
             Recargar aplicación
           </button>
+          {(window.location.pathname === PULSO_HOME || window.location.pathname.startsWith(PULSO_HOME + '/')) && (
+            <a className="button secondary" href={CLASSIC_HOME}>Volver al resumen clásico</a>
+          )}
         </StartupScreen>
       );
     return this.props.children;

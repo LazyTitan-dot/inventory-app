@@ -5,7 +5,7 @@ for (const [width, colorScheme] of [[320,'light'],[390,'dark'],[430,'light'],[14
     await page.emulateMedia({colorScheme});
     const height = width === 1440 ? 900 : 844;
     await page.setViewportSize({width,height});
-    await page.goto('/');
+    await page.goto('/?panel=classic');
     const dashboard = page.locator('.sl-dashboard-v1');
     await expect(dashboard).toBeVisible();
     await expect(dashboard.getByRole('heading',{name:'Resumen',exact:true})).toBeVisible();

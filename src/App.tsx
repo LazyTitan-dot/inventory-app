@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -40,6 +40,7 @@ import { RetailProvider } from './state/RetailProvider';
 import { useRetail } from './state/useRetail';
 import { BUSINESS_TIMEZONE, roleLabels } from './lib/format';
 import { displayBusinessName } from './lib/brand';
+import { CLASSIC_HOME, entryBase, PULSO_HOME } from './lib/dashboardRoutes';
 import { createAuthSessionStore } from './lib/authSession';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { StartupScreen } from './components/StartupScreen';
@@ -134,6 +135,8 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
   const p = data.permissions;
+  const home = p.manage_business && !foundation ? CLASSIC_HOME : '/';
+  const palette = searchOpen && <CommandPalette home={home} onClose={() => setSearchOpen(false)} />;
   const viewCommerce = p.sell || p.manage_business;
   const canManageStorefront = data.profile.role === 'owner' || data.profile.role === 'admin';
   const spatial = location.pathname === '/' && p.manage_business &&
@@ -248,7 +251,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
           <section className="panel empty-state">
             <h1>Esta página no existe</h1>
             <p>Vuelve al resumen para continuar con tu negocio.</p>
-            <Link className="button primary" to="/">
+            <Link className="button primary" to={home}>
               Ir al resumen
             </Link>
           </section>
@@ -268,7 +271,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
           <Suspense fallback={<StartupScreen title="Pulso" message="Cargando vista…" />}>
             <Pulso key={data.profile.id} onLogout={logout} loggingOut={loggingOut}
               foundation={{ light: pulsoLight, setLight: setPulsoLight }}
-              palette={searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}>
+              palette={palette}>
               {location.pathname !== '/' && (
                 <div key={location.pathname} className={inventory || sales ? 'pf-page' : 'pf-page page-content'}>
                   <Suspense fallback={<div className="pl-wait" role="status">Cargando vista…</div>}>
@@ -286,9 +289,9 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
       new URLSearchParams(location.search).get('panel') === 'pulso')
     return (
       <div className="app-layout" data-theme={theme} data-pulso="14.6">
-        {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}
+        {palette}
         <main id="contenido">
-          <Suspense fallback={<Link to="/">Volver al resumen clásico</Link>}>
+          <Suspense fallback={<Link to={CLASSIC_HOME}>Volver al resumen clásico</Link>}>
             <Pulso key={data.profile.id} onLogout={logout} loggingOut={loggingOut} />
           </Suspense>
         </main>
@@ -297,9 +300,9 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
   if (spatial)
     return (
       <div className="app-layout" data-theme={theme} data-spatial="true">
-        {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}
+        {palette}
         <main id="contenido">
-          <Suspense fallback={<Link to="/">Volver al resumen clásico</Link>}>
+          <Suspense fallback={<Link to={CLASSIC_HOME}>Volver al resumen clásico</Link>}>
             <SpatialDashboard dark={theme === 'dark'} />
           </Suspense>
         </main>
@@ -327,7 +330,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
         aria-modal={menu || undefined}
         aria-label="Menú principal"
       >
-        <Link to="/" className="brand sidebar-brand" onClick={() => setMenu(false)}>
+        <Link to={home} className="brand sidebar-brand" onClick={() => setMenu(false)}>
           <img src="/brand/official-v1-sidebar-transparent.png" alt="S-Mart Living" />
         </Link>
         <button
@@ -352,7 +355,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
             <NavLink
               key={to}
               title={label}
-              to={to}
+              to={to === '/' ? home : to}
               end={to === '/'}
               onClick={() => setMenu(false)}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -385,7 +388,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
           </button>
         </div>
       </aside>
-      {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} />}
+      {palette}
       <div className="app-main" inert={menu}>
         <header className="topbar">
           <div className="toolbar">
@@ -409,7 +412,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
             >
               {compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
-            <Link to="/" className="mobile-brand" aria-label="Inicio · S-Mart Living">
+            <Link to={home} className="mobile-brand" aria-label="Inicio · S-Mart Living">
               <img src="/brand/official-v1-sidebar-transparent.png" alt="" />
             </Link>
             <span className="breadcrumb">
@@ -472,7 +475,7 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
           <span>Pesos dominicanos · Hora de Santo Domingo</span>
         </footer>
         <nav className="sl-bottom-dock" aria-label="Navegación móvil">
-          <NavLink to="/" end className="sl-bottom-tab">
+          <NavLink to={home} end className="sl-bottom-tab">
             <span className="sl-bottom-lens"><LayoutDashboard size={20} /></span>
             <span>Inicio</span>
           </NavLink>
@@ -509,6 +512,30 @@ export function Shell({ foundation = false }: { foundation?: boolean } = {}) {
   );
 }
 
+function RetailRouter() {
+  const { data } = useRetail();
+  const [base, setBase] = useState(() => entryBase(window.location, data.permissions.manage_business));
+
+  // Resolve the default only after authentication and permissions are ready. Replace
+  // this history entry before the router mounts so we reuse the loaded business data.
+  useLayoutEffect(() => {
+    if (base !== null) return;
+    const frame = window.requestAnimationFrame(() => {
+      const { search, hash } = window.location;
+      window.history.replaceState(window.history.state, '', PULSO_HOME + search + hash);
+      setBase(PULSO_HOME);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [base]);
+
+  if (base === null) return <StartupScreen title="Pulso" message="Cargando vista…" />;
+  return (
+    <BrowserRouter basename={base}>
+      <Shell foundation={base === PULSO_HOME} />
+    </BrowserRouter>
+  );
+}
+
 export default function App() {
   const store = useMemo(
     () => createAuthSessionStore(supabase?.auth ?? null, window.location.href),
@@ -524,8 +551,6 @@ export default function App() {
     window.history.replaceState({}, '', '/');
     store.finishRecovery();
   }
-  // A path prefix keeps links, redirects, reloads and browser history in this edition.
-  const foundation = /^\/pulso(?:\/|$)/.test(window.location.pathname);
   if (loading)
     return <StartupScreen title="Abriendo tu espacio de trabajo" message="Comprobando tu sesión…" />;
   return (
@@ -542,9 +567,7 @@ export default function App() {
         />
       ) : (
         <RetailProvider key={session.user.id} userId={session.user.id}>
-          <BrowserRouter basename={foundation ? '/pulso' : '/'}>
-            <Shell foundation={foundation} />
-          </BrowserRouter>
+          <RetailRouter />
         </RetailProvider>
       )}
     </ErrorBoundary>

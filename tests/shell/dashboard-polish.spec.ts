@@ -8,7 +8,7 @@ for (const width of [320, 390, 430, 1440]) {
       purchase.total = 123456789.99;
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/');
+      await page.goto('/?panel=classic');
       const priority = page.getByRole('region', { name: 'Prioridades del negocio' }).getByRole('link');
       const priorities = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Prioridades operativas', exact: true }) });
       const firstTask = priorities.locator('.sl-work-item').first();
@@ -81,7 +81,7 @@ test('a desktop purchase with hidden costs has one disclosure and no audit short
   featureData.permissions.view_costs = false;
   featureData.permissions.view_audit = false;
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   const activity = page.locator('.sl-recent-activity');
   const row = activity.getByRole('link', { name: /Compra registrada/ });
   await expect(activity.getByRole('link', { name: /Ver actividad/ })).toHaveCount(0);

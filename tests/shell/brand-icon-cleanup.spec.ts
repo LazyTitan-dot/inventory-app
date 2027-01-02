@@ -8,7 +8,7 @@ for(const width of [390,1440]){
   test('full-frame business icon and unchanged horizontal wordmark '+width+' '+theme,async({page},testInfo)=>{
    await page.setViewportSize({width,height:900});
    await page.emulateMedia({colorScheme:theme});
-   await page.goto('/');
+   await page.goto('/?panel=classic');
    const business=page.locator('.business-switch .business-avatar img');
    await expect(business).toBeAttached();
    await expect(business).toHaveAttribute('src','/icons/official-v1-full-192.png');
@@ -36,6 +36,9 @@ for(const width of [390,1440]){
 }
 
 test('favicon, PWA and document startup reference official V1.0 variants',async({page})=>{
+ await page.route('https://phase5-fixture.supabase.co/rest/v1/rpc/storefront_list_orders_v1', route => route.fulfill({
+  headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},json:[],
+ }));
  await page.goto('/');
  const icon=page.locator('head link[rel="icon"]');
  await expect(icon).toHaveAttribute('href','/icons/official-v1-symbol-32.png');

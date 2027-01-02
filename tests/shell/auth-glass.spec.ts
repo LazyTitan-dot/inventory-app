@@ -46,7 +46,7 @@ for (const width of [320, 390, 1440]) {
 }
 
 test('login appearance persists into the authenticated shell without changing the login flow', async ({ page, backend }) => {
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
   await expect(page.locator('.auth-glass')).toHaveAttribute('data-theme', 'dark');
   await page.reload();

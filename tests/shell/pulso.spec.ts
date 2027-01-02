@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 
 test('Pulso rail retains accessible navigation and search focus, including after reload', async ({ page }) => {
   await page.setViewportSize({width:1440, height:900});
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   const rail = page.getByRole('navigation', {name:'Navegación principal'});
   const links = rail.getByRole('link');
   await expect(links.first()).toBeVisible();
@@ -74,7 +74,7 @@ test('admin can explore inventory, orders and analytics via the separate Pulso U
       items: [{ variant_id: '10000000-0000-4000-8000-000000000003', label: 'Nevera blanca', quantity: 1, price_minor: 944000 }],
     }],
   }));
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
   await page.goto('/?panel=pulso');
   const tabs = page.getByRole('navigation', { name: 'Vistas de Pulso' });
@@ -93,7 +93,7 @@ test('admin can explore inventory, orders and analytics via the separate Pulso U
   await tabs.getByRole('button', { name: 'Inteligencia' }).click();
   await expect(page.getByRole('heading', { name: 'Más vendidos' })).toBeVisible();
   await page.getByRole('link', { name: 'Volver al resumen clásico' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/?panel=classic');
   await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
   await expect(page.locator('[data-pulso]')).toHaveCount(0);
 });

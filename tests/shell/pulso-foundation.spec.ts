@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('classic routes and the original 14.6 link stay independent of Foundation', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
   await expect(page.locator('[data-foundation]')).toHaveCount(0);
   await page.goto('/inventario');
@@ -26,10 +26,11 @@ test('classic routes and the original 14.6 link stay independent of Foundation',
   await expect(page.locator('[data-foundation]')).toHaveCount(0);
 });
 
-test('admin keeps sound and theme across Pulso routes without changing the classic theme', async ({ page }) => {
+test('admin lands in Pulso and keeps sound and theme separate from classic', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem('smartliving-theme', 'dark'));
-  await page.goto('/pulso');
+  await page.goto('/');
+  await expect(page).toHaveURL('/pulso');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const shell = page.locator('[data-foundation] .pf-shell');
   await expect(button('Silenciar')).toHaveAttribute('aria-pressed', 'true');
@@ -50,13 +51,31 @@ test('admin keeps sound and theme across Pulso routes without changing the class
   await expect(button('Activar sonido')).toHaveAttribute('aria-pressed', 'false');
   await button('Mi cuenta').click();
   await button('Volver al resumen clásico').click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/?panel=classic');
   await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
   await expect(page.locator('.app-layout')).toHaveAttribute('data-theme', 'dark');
 });
 
 test.describe('owner', () => {
   test.use({ role: 'owner' });
+
+  test('home preserves query and hash without a second load, and Más opens a reloadable classic dashboard', async ({ page }) => {
+    const documents: string[] = [];
+    page.on('request', request => {
+      if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname);
+    });
+    await page.goto('/?origen=acceso#contenido');
+    await expect(page).toHaveURL('/pulso?origen=acceso#contenido');
+    await expect(page.getByRole('heading', { name: 'Tienda principal' })).toBeVisible();
+    expect(documents).toEqual(['/']);
+    await page.getByRole('button', { name: 'Más', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Resumen clásico' }).click();
+    await expect(page).toHaveURL('/?panel=classic');
+    await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+    await expect(page).toHaveURL('/?panel=classic');
+  });
 
   test('filtered detail survives refresh and closes back to the low-stock list', async ({ page, role }) => {
     const data = retailFixture(role);
@@ -99,9 +118,12 @@ for (const role of ['viewer', 'inventory', 'sales'] as const) {
     test('non-manager gets only canonical routes and never requests orders', async ({ page }) => {
       const requests: string[] = [];
       page.on('request', request => { if (request.url() === orders) requests.push(request.url()); });
-      await page.goto('/pulso');
-      await expect(page).toHaveURL('/');
-      await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+      for (const path of ['/', '/pulso']) {
+        await page.goto(path);
+        await expect(page).toHaveURL('/');
+        await expect(page.locator('.sl-dashboard-v1')).toBeVisible();
+        await expect(page.locator('[data-pulso]')).toHaveCount(0);
+      }
       await page.goto(inventory);
       await expect(page).toHaveURL('/inventario');
       await expect(page.getByRole('region', { name: 'Catálogo de productos' })).toBeVisible();

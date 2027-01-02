@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRetail } from '../state/useRetail';
+import { CLASSIC_HOME } from '../lib/dashboardRoutes';
 import { spatialSnapshot } from '../lib/spatialSnapshot';
 import './spatial-dashboard.css';
 
@@ -30,7 +31,7 @@ function Frame({ snapshot }: { snapshot: Snapshot }) {
     // Only the fixed actions or relative destinations derived from this snapshot
     // can be opened. Swift never receives a session, network client or arbitrary URL.
     const paths: Record<number, string | false> = {
-      0: '/',
+      0: CLASSIC_HOME,
       1: '/inventario',
       2: '/ventas',
       3: p.purchase && '/compras',
@@ -93,7 +94,7 @@ function Frame({ snapshot }: { snapshot: Snapshot }) {
           <strong>
             {status === 'failed' ? 'No se pudo abrir el panel.' : 'Cargando el resumen…'}
           </strong>
-          <Link to="/">Volver al resumen clásico</Link>
+          <Link to={CLASSIC_HOME}>Volver al resumen clásico</Link>
         </div>
       )}
     </div>

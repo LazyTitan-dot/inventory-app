@@ -55,7 +55,7 @@ for (const role of ['admin', 'sales', 'inventory', 'viewer'] as const) {
   test.describe(`${role} navigation`, () => {
     test.use({ role, viewport: { width: 390, height: 844 } });
     test('dock and More follow existing permissions', async ({ page }) => {
-      await page.goto('/');
+      await page.goto(role === 'admin' ? '/?panel=classic' : '/');
       const dock = page.getByRole('navigation', { name: 'Navegación móvil' });
       await expect(dock).toBeVisible();
       await expect(dock.getByRole('link', { name: 'Inicio' })).toBeVisible();
@@ -82,7 +82,7 @@ for (const role of ['admin', 'sales', 'inventory', 'viewer'] as const) {
 
 test('mobile menu traps focus, closes with Escape, and restores its trigger', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   const more = page.getByRole('button', { name: 'Más secciones' });
   await more.click();
   await expect(page.locator('.sidebar')).toBeVisible();
@@ -109,7 +109,7 @@ test('mobile menu traps focus, closes with Escape, and restores its trigger', as
 
 test('theme toggles and survives a reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await expect(page.locator('.app-layout')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Activar modo claro' }).click();
   await expect(page.locator('.app-layout')).toHaveAttribute('data-theme', 'light');
@@ -120,7 +120,7 @@ test('theme toggles and survives a reload', async ({ page }) => {
 test.describe('blocked appearance storage', () => {
   test.use({ themeStorageBlocked: true });
   test('does not break the shell or appearance toggle', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?panel=classic');
     await page.getByRole('button', { name: 'Activar modo oscuro' }).click();
     await expect(page.locator('.app-layout')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
@@ -156,7 +156,7 @@ test('print excludes shell chrome without hiding page content', async ({ page })
 
 test('client logout rejection stays visible above mobile dock and permits retry', async ({ page, backend }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await page.getByRole('button', { name: 'Más secciones' }).click();
   // Only stub the rejected client result. The installed SDK clears its session on
   // HTTP sign-out failures; changing that existing behavior is outside shell scope.
@@ -183,7 +183,7 @@ test('client logout rejection stays visible above mobile dock and permits retry'
 
 test('desktop resize clears the mobile modal and scroll lock', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?panel=classic');
   await page.getByRole('button', { name: 'Más secciones' }).click();
   await expect(page.getByRole('dialog', { name: 'Menú principal' })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
@@ -198,7 +198,7 @@ test('desktop resize clears the mobile modal and scroll lock', async ({ page }) 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`dashboard dark panel remains readable in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto('/');
+    await page.goto('/?panel=classic');
     const panel = page.locator('.panel.dark-panel');
     await expect(panel).toBeVisible();
     await expectReadable(panel.locator('.delivery-highlight > strong'));
@@ -208,12 +208,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test.describe('signed-out authentication', () => {
   test.use({ signedIn: false });
-  test('login enters the existing authenticated shell', async ({ page, backend }) => {
+  test('manager login from the home address enters Pulso', async ({ page, backend }) => {
+    await page.route('**/rest/v1/rpc/storefront_list_orders_v1', route => route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: [],
+    }));
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('shell@example.test');
     await page.getByLabel('Contraseña', { exact: true }).fill('fixture-only-password');
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-    await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+    await expect(page).toHaveURL('/pulso');
+    await expect(page.getByRole('navigation', { name: 'Vistas de Pulso' })).toBeVisible();
     expect(backend.loginRequests).toBe(1);
   });
   test('expired recovery remains outside the shell and offers a fresh link', async ({ page, backend }) => {

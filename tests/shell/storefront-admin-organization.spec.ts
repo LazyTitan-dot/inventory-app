@@ -197,7 +197,7 @@ for (const width of [320, 390, 430, 1440]) {
       await page.route('**/rest/v1/rpc/' + rpc, route => route.request().method() === 'OPTIONS'
         ? route.fulfill({ status: 204, headers }) : route.fulfill({ json, headers }));
     }
-    await page.goto('/');
+    await page.goto('/?panel=classic');
     const shortcut = page.getByRole('link', { name: 'Pedidos web pendientes', exact: true });
     await expect(shortcut).toBeInViewport();
     await expect(page.locator('.sl-dashboard-v1 > .page-header + a.sl-dashboard-web-orders')).toHaveAccessibleName('Pedidos web pendientes');

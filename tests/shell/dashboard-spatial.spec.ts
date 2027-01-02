@@ -39,7 +39,7 @@ test('a failed WebAssembly load leaves an accessible route back to Resumen', asy
   expect(failed).toBe(true);
   await expect(page.locator('iframe[srcdoc]')).toHaveCount(0);
   await alert.getByRole('link', { name: 'Volver al resumen clásico' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/?panel=classic');
   await expect(classic(page)).toBeVisible();
 });
 
@@ -54,7 +54,7 @@ test('admin sees a single confirmed balance and can switch back to the regular d
     view.getByRole('button', { name: 'Ver detalle de Inventario · 3 uds.' }),
   ).toBeVisible();
   await view.getByRole('button', { name: 'Volver al resumen clásico' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/?panel=classic');
   await expect(classic(page)).toBeVisible();
   await expect(page.locator('iframe[srcdoc]')).toHaveCount(0);
 });
@@ -287,7 +287,7 @@ populated.describe('SwiftUIWeb with an authenticated owner snapshot', () => {
           'Quitar selección, Entregas, 30 dic, 1 entrega',
         );
         await view.getByRole('button', { name: 'Volver al resumen clásico' }).tap();
-        await expect(page).toHaveURL('/');
+        await expect(page).toHaveURL('/?panel=classic');
         await expect(classic(page)).toBeVisible();
       },
     );
