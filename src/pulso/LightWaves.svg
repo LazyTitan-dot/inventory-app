@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="ice" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#2cf5db" stop-opacity="0"/>
+      <stop offset=".34" stop-color="#22e6ee" stop-opacity=".12"/>
+      <stop offset=".63" stop-color="#6ccaff" stop-opacity=".4"/>
+      <stop offset=".91" stop-color="#9eacff" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#71fff3" stop-opacity=".03"/>
+      <stop offset=".24" stop-color="#60f6ff" stop-opacity=".4"/>
+      <stop offset=".48" stop-color="#449bff" stop-opacity=".02"/>
+      <stop offset=".76" stop-color="#99aaff" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#40bfed" stop-opacity=".03"/>
+    </linearGradient>
+    <linearGradient id="tide" x1=".1" y1="1" x2=".9" y2="0">
+      <stop stop-color="#467de4" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#5486ff" stop-opacity=".27"/>
+      <stop offset=".55" stop-color="#a0a3ff" stop-opacity=".06"/>
+      <stop offset=".8" stop-color="#9e93ff" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#7a7cff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+  <g filter="url(#glow)" stroke-width="42" opacity=".68">
+    <path stroke="url(#ice)" d="M0 478C509 798 938 429 1066 -30"/>
+    <path stroke="url(#silk)" d="M0 359C456 816 1040 359 1440 29"/>
+    <path stroke="url(#tide)" d="M123 900C482 444 1194 840 1440 158"/>
+  </g>
+  <path fill="url(#ice)" d="M0 478C509 798 938 429 1066 -30H1202C952 393 614 744 0 478Z" opacity=".36"/>
+  <path stroke="url(#ice)" d="M0 478C509 798 938 429 1066 -30" stroke-width="1.4"/>
+  <path fill="url(#silk)" d="M0 359C456 816 1040 359 1440 29V151C939 384 426 844 0 359Z" opacity=".31"/>
+  <path stroke="url(#silk)" d="M0 359C456 816 1040 359 1440 29"/>
+  <path stroke="url(#silk)" d="M0 352C493 846 1029 318 1440 19" opacity=".4"/>
+  <path fill="url(#tide)" d="M123 900C482 444 1194 840 1440 158V455C1061 758 496 469 123 900Z" opacity=".43"/>
+  <path stroke="url(#tide)" d="M123 900C482 444 1194 840 1440 158" stroke-width="1.5"/>
+</svg>

@@ -246,9 +246,8 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
   function close(){setPanel(null);}
   function show(key,title,props={}){setPanel({key,title,...props});}
   function pick(item,pan=0){cue('focus',pan);show('product','Detalle del producto',{id:item.id});}
-  function inspect(item,pan=0){
-    if(!isDetailedPhone(item))return pick(item,pan);
-    cue('focus',pan);
+  function inspect(item){
+    cue('focus');
     show('inspect','Examinar iPhone',{id:item.id});
   }
   function sales(){cue('panel');open('/ventas');}
@@ -425,7 +424,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
           {wide&&<Icon label={walking?'Finalizar recorrido':'Salir de pantalla completa'} data-cue="close" onClick={endWide}><X/></Icon>}
         </div>
         <div className="pl-stage">
-          <Suspense fallback={loading}><Scene items={items} onSelect={inspect} onSales={sales} controlsRef={controls} onModeChange={setMode}
+          <Suspense fallback={loading}><Scene items={items} onSelect={pick} onSales={sales} controlsRef={controls} onModeChange={setMode}
             walking={walking} spotlight={guide?.steps[guide.index].ids}/></Suspense>
           {!walking&&mode!=='idle'&&<button data-cue="close" className="ice14 pl-stop" onClick={()=>controls.current?.reset()}><X size={16}/>Finalizar recorrido</button>}
         </div>
@@ -461,7 +460,7 @@ function Workspace({onLogout,loggingOut,foundation,palette,children}) {
         {modules.map(([title,path])=><Row title={title} key={path} onClick={()=>open(path)}/>)}
       </>}
       {panel.key==='ar'&&<ARPanel items={items}>
-        <Suspense fallback={null}><Scene items={items} onSelect={inspect} onSales={sales}/></Suspense>
+        <Suspense fallback={null}><Scene items={items} onSelect={pick} onSales={sales}/></Suspense>
       </ARPanel>}
       {panel.key==='products'&&<CatalogList items={items} pick={pick}/>}
       {panel.key==='day'&&<Day data={data} items={items} metric={panel.index} day={panel.day} open={open} hidden={hidden}/>}

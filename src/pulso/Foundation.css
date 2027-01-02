@@ -1,46 +1,44 @@
 /* A single coordinate system for Tienda, Inventario and the module dock. */
 @media screen {
+  /* Keep the same light behind the glass as the workspace changes. */
   .pl146.pf-shell .pl-haze {
     background:
-      radial-gradient(ellipse 88% 94% at 5% -21%, #205682 0%, transparent 64%),
-      radial-gradient(ellipse 59% 66% at 89% 98%, #133858, transparent 76%),
-      linear-gradient(135deg, #071f35, #07172e 59%, #080f23);
+      radial-gradient(ellipse 65% 70% at 8% -15%, #205883, transparent 75%),
+      radial-gradient(ellipse 71% 85% at 90% 102%, #163e67, transparent 74%),
+      linear-gradient(145deg, #082439, #07172e 55%, #080f23);
   }
   .pl146.pf-shell .pl-haze::before {
-    inset: -14%;
+    inset: -10%;
     background:
-      radial-gradient(ellipse 41% 39% at 20% 70%, #00eace4d, transparent 89%),
-      radial-gradient(ellipse 30% 42% at 54% 7%, #079cec62, transparent 90%),
-      radial-gradient(ellipse 35% 45% at 81% 46%, #765bfe54, transparent 92%),
-      radial-gradient(ellipse 36% 25% at 58% 90%, #2275f255, transparent);
+      radial-gradient(ellipse 35% 39% at 23% 69%, #04e1cd59, transparent 92%),
+      radial-gradient(ellipse 29% 55% at 61% 3%, #079cec73, transparent 91%),
+      radial-gradient(ellipse 37% 42% at 84% 49%, #735bfa62, transparent 92%),
+      radial-gradient(ellipse 42% 28% at 57% 88%, #086dec4f, transparent);
   }
   .pl146.pf-shell .pl-haze div {
-    inset: -20% -30%;
+    inset: -10%;
     background:
-      radial-gradient(ellipse 60% 80% at 52% -9%, transparent 56%, #56edff36 65%, transparent 70%),
-      radial-gradient(ellipse 87% 74% at 64% 109%, transparent 62%, #618bff26 72%, transparent 79%),
-      radial-gradient(ellipse 60% 70% at 47% 103%, transparent 64%, #24f5dc24 74%, transparent 85%);
-    transform: rotate(-21deg);
+      url('./LightWaves.svg') center / 100% 100% no-repeat,
+      radial-gradient(ellipse 69% 88% at 6% -22%, transparent 87%, #4acaff16 97%, transparent),
+      radial-gradient(ellipse 73% 60% at 85% 117%, transparent 75%, #7798ff22 90%, transparent);
     mask-image: none;
-    filter: blur(18px);
+    filter: none;
   }
-  .pf-shell .pl-haze::after {
+  .pl146.pf-shell .pl-haze::after {
     content: '';
     position: absolute;
     inset: 0;
-    opacity: .68;
-    background: radial-gradient(ellipse 63% 104% at 22% -47%, transparent 96%, #9ef3ff26 99.8%, transparent 100%),
-      radial-gradient(ellipse 74% 77% at 86% 134%, transparent 96%, #9ba7ff35 99.8%, transparent 100%);
-    mask-image: linear-gradient(90deg,transparent,#000a 42%,#000 72%,transparent);
+    background: radial-gradient(ellipse at 38% 50%, transparent 52%, #010f282b 100%);
   }
   .pl146.pf-shell.pl-light .pl-haze {
-    background: linear-gradient(137deg,#eefcff,#c5e2fa 54%,#dfebfc);
+    background: linear-gradient(142deg, #f6fdff, #c3e5fa 57%, #e8eeff);
   }
-  .pl146.pf-shell.pl-light .pl-haze::before { opacity: .68; }
-  .pl146.pf-shell.pl-light .pl-haze div { filter: brightness(1.43) blur(10px); }
-  .pl146.pf-shell.pl-light .pl-haze::after { filter: brightness(1.7); }
-  .pf-shell .pl-haze i { opacity: .44; }
-  .pf-shell .pl-haze b { opacity: .035; }
+  .pl146.pf-shell.pl-light .pl-haze::before { opacity: .46; }
+  .pl146.pf-shell.pl-light .pl-haze::after {
+    background: radial-gradient(ellipse at 32% 0, #ffffff6b, transparent 65%);
+  }
+  .pl146.pf-shell .pl-haze i { opacity: .4; }
+  .pl146.pf-shell .pl-haze b { opacity: .035; }
   .pf-shell.pf-desk {
     --pad: max(19px, env(safe-area-inset-bottom));
     display: flex;
@@ -182,10 +180,20 @@
   .pf-desk .pl-top .pl-tabs svg { width: 18px; height: 18px; }
 }
 @media screen and (prefers-reduced-motion:no-preference) {
-  .pf-shell .pl-haze::before { animation: pf-light 18s ease-in-out alternate infinite; }
-  .pf-shell .pl-haze div { animation: pf-current 23s ease-in-out alternate infinite; }
-  @keyframes pf-light { from { transform: translate3d(-3%,1%,0); } to { transform: translate3d(6%,-4%,0) scale(1.08); } }
-  @keyframes pf-current { to { transform: translate3d(6%,10%,0) rotate(-9deg) scale(1.1); } }
+  .pf-shell .pl-haze::before { animation: pf-light 26s ease-in-out -6s infinite; }
+  .pf-shell .pl-haze div { animation: pf-current 34s ease-in-out -11s infinite; }
+  @keyframes pf-light {
+    0%, 100% { transform: translate3d(-4%, 3%, 0); }
+    36% { transform: translate3d(5%, 1%, 0) scale(1.04); }
+    70% { transform: translate3d(0, -5%, 0) scale(1.08); }
+  }
+  @keyframes pf-current {
+    0%, 100% { transform: translate3d(4%, -3%, 0); }
+    46% { transform: translate3d(-5%, 4%, 0) scale(1.04, .99); }
+    74% { transform: translate3d(-2%, -1%, 0) scale(1.08, 1.04); }
+  }
+  .pf-shell:has(dialog[open]) .pl-haze::before,
+  .pf-shell:has(dialog[open]) .pl-haze div { animation-play-state: paused; }
   .pf-desk .pl-shop > .pl-floor:not([inert]), .pf-desk .pl-shop > .pl-boards:not([inert]) .board14,
   .pf-desk .pf-page.page-content { animation: pf-arrive .42s cubic-bezier(.2,.74,.23,1) backwards; }
   .pf-desk .pl-shop .pl-floor[inert], .pf-desk .pl-shop > .pl-boards[inert] {

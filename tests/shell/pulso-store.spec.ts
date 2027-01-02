@@ -33,17 +33,24 @@ test('Pulso keeps the detailed phone with its inventory variant, pans and opens 
   const x = (u: number) => box.x + box.width / 2 + (u - 810) * scale;
   const y = (v: number) => box.y + box.height / 2 + (v - 428.5) * scale;
   await page.mouse.click(x(261), y(425));
+  const detail = page.getByRole('dialog', { name: 'Detalle del producto' });
   const inspector = page.getByRole('dialog', { name: 'iPhone 16 Pro Max' });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('PHONE-5');
+  await expect(detail).toContainText('iPhone 16 Pro Max');
+  await expect(inspector).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Examinar iPhone' }).click();
   await expect(inspector).toBeVisible();
+  await expect(detail).toBeHidden();
   for (const name of ['Trasera', 'Pantalla', 'Cámaras', 'Titanio', 'USB-C']) {
     await expect(inspector.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await inspector.getByRole('button', { name: 'Detalle del producto' }).click();
-  const detail = page.getByRole('dialog', { name: 'Detalle del producto' });
+  await expect(inspector).toBeHidden();
   await expect(detail).toContainText('PHONE-5');
   await expect(detail).toContainText('iPhone 16 Pro Max');
   await expect(detail.getByRole('button', { name: 'Examinar iPhone' })).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await detail.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await canvas.press('Home');
   const poster = stage.locator('svg');
   await expect.poll(async () => (await poster.boundingBox())?.width).toBeCloseTo(box.width, 0);
